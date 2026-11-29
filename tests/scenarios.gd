@@ -36,6 +36,7 @@ func _init() -> void:
 	_random_land_and_passengers()
 	_lot_leases()
 	_lore()
+	_street_names()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -838,6 +839,22 @@ func _lore() -> void:
 	var ok: bool = n > 0 and same and differ >= n - 1 and empty == 0 and deer.has("health")
 	_check("Stories: every old farm, church, school and cabin has a history, the same each time in one game and different in a new game; animals have their own records", ok,
 		"%d places, %d told differently in another game, %d without a story. A deer: %s." % [n, differ, empty, str(deer.get("facts", []))], a)
+
+
+func _street_names() -> void:
+	# a street built a block at a time keeps one name from end to end, and older
+	# towns with a different name on every block are fixed when loaded
+	var w: LTWorld = LTWorld.new()
+	w.new_town(7, {}, {"start": "founder"})
+	var n: Callable = func(i, j): return LTGeography.node_id(w, i, j)
+	for pr in [[70, 60, 70, 66], [70, 66, 70, 72], [70, 72, 70, 78], [64, 66, 76, 66], [76, 66, 84, 66]]:
+		w.apply_action({"kind": "plan_road", "a": n.call(pr[0], pr[1]), "b": n.call(pr[2], pr[3]), "live": true})
+	var names: Array = w.streets.slice(1).map(func(s): return str(s["name"]))
+	var built_ok: bool = names.size() == 5 and names[0] == names[1] and names[1] == names[2] and names[3] == names[4] and names[0] != names[3]
+	w.streets[2]["name"] = "Mill Road"
+	LTGeography.unify_street_names(w)
+	var fixed: bool = str(w.streets[2]["name"]) == names[0]
+	_check("Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed", built_ok and fixed, "Streets: %s. A stray block renamed back: %s." % [str(names), fixed], w)
 
 
 func _business_buildings() -> void:

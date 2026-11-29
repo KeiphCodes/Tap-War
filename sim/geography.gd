@@ -716,7 +716,9 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 		return {"ok": false, "message": "Drag farther to draw a road."}
 	if kind == "alley":
 		w.config["alley_i"] = int(w.config.get("alley_i", 0)) + 1
-	var street: Dictionary = {"id": w.streets.size(), "name": _next_road_name(w) if kind != "alley" else "Alley %d" % int(w.config["alley_i"]), "segments": [], "kind": "alley" if kind == "alley" else "street"}
+	# a road drawn straight on from the end of a street is more of that street
+	var cont: String = "" if kind == "alley" else continued_name(w, a, b, ax == bx)
+	var street: Dictionary = {"id": w.streets.size(), "name": cont if cont != "" else (_next_road_name(w) if kind != "alley" else "Alley %d" % int(w.config["alley_i"])), "segments": [], "kind": "alley" if kind == "alley" else "street"}
 	if kind == "alley":
 		street["width"] = "alley"
 	# nothing may run through a lot
@@ -756,6 +758,55 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 		LTProjects._apply_spec(pr)
 	r["street"] = int(street["id"])
 	return r
+
+
+## The name of a town street that runs the same way as a new road and meets it
+## end to end at either of its ends, or "".
+static func continued_name(w: LTWorld, a: int, b: int, vertical: bool) -> String:
+	for nid in [a, b]:
+		var nd: Dictionary = w.road_nodes[nid]
+		for sid in nd["edges"] + nd["planned"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			if bool(sg.get("removed", false)):
+				continue
+			var st: Dictionary = w.streets[int(sg["street"])]
+			if str(st["kind"]) != "street" and str(st["kind"]) != "avenue":
+				continue
+			var p: Dictionary = w.road_nodes[int(sg["a"])]
+			var q: Dictionary = w.road_nodes[int(sg["b"])]
+			if (int(p["x"]) == int(q["x"])) == vertical:
+				return str(st["name"])
+	return ""
+
+
+## Streets in older towns that were built a block at a time get one name from end
+## to end: each straight run takes the name of its first piece.
+static func unify_street_names(w: LTWorld) -> void:
+	for st in w.streets:
+		if str(st["kind"]) != "street" and str(st["kind"]) != "avenue":
+			continue
+		if st["segments"].is_empty():
+			continue
+		var s0: Dictionary = w.roads[int(st["segments"][0])]
+		var p: Dictionary = w.road_nodes[int(s0["a"])]
+		var q: Dictionary = w.road_nodes[int(s0["b"])]
+		var vertical: bool = int(p["x"]) == int(q["x"])
+		# the first street (lowest id) on this line that touches it lends its name
+		for sid in st["segments"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			for nid in [int(sg["a"]), int(sg["b"])]:
+				var nd: Dictionary = w.road_nodes[nid]
+				for oid in nd["edges"] + nd["planned"]:
+					var og: Dictionary = w.roads[int(oid)]
+					var other: Dictionary = w.streets[int(og["street"])]
+					if int(other["id"]) >= int(st["id"]) or bool(og.get("removed", false)):
+						continue
+					if str(other["kind"]) != "street" and str(other["kind"]) != "avenue":
+						continue
+					var op: Dictionary = w.road_nodes[int(og["a"])]
+					var oq: Dictionary = w.road_nodes[int(og["b"])]
+					if (int(op["x"]) == int(oq["x"])) == vertical and str(other["name"]) != str(st["name"]):
+						st["name"] = str(other["name"])
 
 
 static func _next_road_name(w: LTWorld) -> String:

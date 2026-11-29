@@ -765,6 +765,8 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	_path_cache.clear()
 	events_today.clear()
 	LTEconomy.analyze_market(self)
+	# streets built a block at a time in older saves get one name end to end
+	LTGeography.unify_street_names(self)
 	return OK
 
 
