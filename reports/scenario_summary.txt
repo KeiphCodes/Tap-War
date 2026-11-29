@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-11-29T19:41:57 by tests/scenarios.gd.
+Generated 2026-11-29T19:45:42 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: acquitted. Sentence: . Job before: nursing aide, job now: nursing aide. Trail: Charged with burglary: broke into a neighbor's home (test). / Found not guilty.
@@ -68,7 +68,7 @@ Generated 2026-11-29T19:41:57 by tests/scenarios.gd.
   Board of 3. School funding vote: Passed. 10 students. Their education grows faster each school day. The effect shows up years from now when they are adul Appointment: Mayor Sam Carter appointed William Harris as finance officer. The finance officer keeps the city's b After two terms: Linda Martinez took over from Sam Carter. Decree: approval 62 to 47.
 
 [PASS] Map landmarks: each map seed has farms and a country church, an elevator if it has a railroad, a lookout if it has a mountain, the same every time
-  11 landmarks: ["farmstead", "church", "schoolhouse", "windmill", "lookout"]. On water: 0.
+  13 landmarks: ["farmstead", "church", "schoolhouse", "windmill", "ruin", "lookout"]. On water: 0.
 
 [PASS] Railroad and growth: shippers build spurs, the city gets a loading track only through the railroad's agreement and beside the tracks, lines can be abandoned, the right of way stays clear, full lots build up to the height limit, farms buy land
   Spur: rail costs about a third of trucking per ton; the $231,340 spur pays for itself in about 3 years. Right of way: the land is the railroad's right of way, 15 meters each side of the track. Before an agreement: The railroad has to agree to serve it first (Mayor tab, Railroad).. Railroad signed: true. Lot far from the track: A loading track has to sit beside the main line: this lot is 237 meters away. Pick a lot within 60 meters of the track.. Line abandoned and spur gone: true. Up to 2 stories: false, up to 6: true (3 stories). Farm acres: 320.
@@ -78,6 +78,9 @@ Generated 2026-11-29T19:41:57 by tests/scenarios.gd.
 
 [PASS] Land leases: a business on city land pays about 6% a year, owning the land ends the lease, lease-only lots cannot be bought, a closed owner keeps and lists the land
   Rate about 6%: true. Leasing at first: true. Lease-only blocks a sale: true. Bought: true, then no lease: true. After closing, owner kept it for sale: true.
+
+[PASS] Stories: every old farm, church, school and cabin has a history, the same each time in one game and different in a new game; animals have their own records
+  14 places, 14 told differently in another game, 0 without a story. A deer: [["Sex", "female"], ["Age", "4 years"], ["Weight", "about 137 lb"], ["Health", "77%, healthy"], ["Doing now", "feeding at the field edge"], ["Markings", "an old scar on the flank"]].
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 20% of income. FHA: FHA loan: $8,750 down, credit 590, payments 26% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
