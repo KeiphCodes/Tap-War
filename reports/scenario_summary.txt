@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-11-29T19:45:42 by tests/scenarios.gd.
+Generated 2026-11-29T22:20:44 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: acquitted. Sentence: . Job before: nursing aide, job now: nursing aide. Trail: Charged with burglary: broke into a neighbor's home (test). / Found not guilty.
@@ -23,7 +23,7 @@ Generated 2026-11-29T19:45:42 by tests/scenarios.gd.
   Perez Savings Bank lent $1,299 to Kevin Perez. Creditor on the record: Perez Savings Bank. Paid back so far: $95.
 
 [PASS] Plotting land: the mayor lays a new street and an alley at the edge of town, contractors build them, and new lots on them reach the rest of town
-  "Build Elm Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 10.2 minutes. The new street is done, condition 48.
+  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 10.2 minutes. The new street is done, condition 48.
 
 [PASS] City bonds, bus service and the new laws all work, and a small town cannot charter a bank
   Bonds: Sold $200,000 in bonds at 3.8%. $1,191 a month for 20 years. Bus: riders paid $1,167 in fares. Health code: Passed. Food shops, bars, clinics, child care and the motel. Inspectors visit mo Bank charter for 73 people: The state will not charter a bank for a town under 120 people. The town has 73.
@@ -81,6 +81,9 @@ Generated 2026-11-29T19:45:42 by tests/scenarios.gd.
 
 [PASS] Stories: every old farm, church, school and cabin has a history, the same each time in one game and different in a new game; animals have their own records
   14 places, 14 told differently in another game, 0 without a story. A deer: [["Sex", "female"], ["Age", "4 years"], ["Weight", "about 137 lb"], ["Health", "77%, healthy"], ["Doing now", "feeding at the field edge"], ["Markings", "an old scar on the flank"]].
+
+[PASS] Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed
+  Streets: ["Main Street", "Main Street", "Main Street", "Elm Street", "Elm Street"]. A stray block renamed back: true.
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 20% of income. FHA: FHA loan: $8,750 down, credit 590, payments 26% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
