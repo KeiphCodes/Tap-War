@@ -1,13 +1,13 @@
 LIVING TOWN REALISM CHECK
-Generated 2026-11-28T21:20:14 by tests/realism.gd.
+Generated 2026-11-29T04:57:31 by tests/realism.gd.
 
 Weather, 200 simulated years:
-[PASS] Thunderstorm days a year: 39.15  (allowed 30.00 to 50.00; real: about 40 in Sioux Falls)
+[PASS] Thunderstorm days a year: 39.15  (allowed 30.00 to 50.00; real: about 40 on the northern plains)
 [PASS] Days with snow a year: 30.32  (allowed 25.00 to 45.00; real: about 34)
 [PASS] Days with rain, thunder or snow a year: 101.81  (allowed 85.00 to 120.00; real: about 100)
 [PASS] Thunderstorm days in Dec to Feb a year: 0.08  (allowed 0.00 to 0.50; real: almost none)
 [PASS] Severe thunderstorms hitting town a year: 1.50  (allowed 1.00 to 2.00; real: 1 to 2)
-[PASS] Blizzards a year: 1.45  (allowed 1.00 to 2.00; real: 1 to 2 in eastern South Dakota)
+[PASS] Blizzards a year: 1.45  (allowed 1.00 to 2.00; real: 1 to 2 on the northern plains)
 [PASS] Tornadoes hitting town per century: 1.00  (allowed 0.00 to 1.00; real: well under 1)
 
 County economy, 100 simulated years:
@@ -15,18 +15,18 @@ County economy, 100 simulated years:
 
 A town of about 751 people (565 adults, 401 workers, 337 homes, 131 renting, 21 businesses), 3 simulated years:
 Starting population: 704 people.
-[PASS] Share of people under 10 (%): 15.20  (allowed 9.00 to 16.00; real: about 13 in rural South Dakota)
-[PASS] Share of people 60 and over (%): 25.99  (allowed 17.00 to 32.00; real: about 25 in rural South Dakota)
-[INFO] Births per 1,000 people a year: 17.30  (people: 12.4 in South Dakota)
-[INFO] Deaths per 1,000 people a year: 13.75  (people: 9.5 in South Dakota)
+[PASS] Share of people under 10 (%): 15.20  (allowed 9.00 to 16.00; real: about 12 in the US)
+[PASS] Share of people 60 and over (%): 25.99  (allowed 17.00 to 32.00; real: about 24 in the US, more in rural towns)
+[INFO] Births per 1,000 people a year: 17.30  (people: about 11 in the US)
+[INFO] Deaths per 1,000 people a year: 13.75  (people: about 9 in the US)
 [INFO] Marriages per 1,000 people a year: 5.32  (people: 6.1)
 [INFO] Divorces per 1,000 people a year: 2.22  (people: 2.4)
-[INFO] Property crimes per 1,000 people a year: 1.33  (people: about 18 in South Dakota, less in small towns)
+[INFO] Property crimes per 1,000 people a year: 1.33  (people: about 19 in the US, less in small towns)
 [INFO] Burglaries per 1,000 people a year: 0.00  (people: about 3)
 [INFO] Assaults with injury per 1,000 people a year: 0.00  (people: about 2 to 4)
 [PASS] Work injuries per 100 workers a year: 2.41  (allowed 1.00 to 5.00; real: 2.7 (BLS))
 [INFO] New depression cases per 100 adults a year: 4.01  (people: about 3)
-[INFO] Bankruptcies per 1,000 adults a year: 3.54  (people: about 1 in South Dakota)
+[INFO] Bankruptcies per 1,000 adults a year: 3.54  (people: about 1 in the US)
 [INFO] Foreclosures per 1,000 homes a year: 8.90  (people: about 2 to 3)
 [INFO] Evictions per 100 renting households a year: 3.80  (people: about 3 to 4 filings)
 [PASS] Building fires per 1,000 homes a year (expected): 3.24  (allowed 0.50 to 6.00; real: about 2.5 home fires plus some businesses)

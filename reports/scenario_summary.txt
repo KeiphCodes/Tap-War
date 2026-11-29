@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-11-28T21:15:06 by tests/scenarios.gd.
+Generated 2026-11-29T04:51:31 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: acquitted. Sentence: . Job before: nursing aide, job now: nursing aide. Trail: Charged with burglary: broke into a neighbor's home (test). / Found not guilty.
@@ -44,10 +44,10 @@ Generated 2026-11-28T21:15:06 by tests/scenarios.gd.
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 28.
 
 [PASS] Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes
-  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 354. Residents after two years: 42. Election: Sam Dakota won the town's first election with 88% of the vote against Anthony Hernandez. Milestones: ["first_settler", "home", "incorporated", "balanced", "first_business"]
+  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 354. Residents after two years: 42. Election: Sam Carter won the town's first election with 88% of the vote against Anthony Hernandez. Milestones: ["first_settler", "home", "incorporated", "balanced", "first_business"]
 
 [PASS] Real calendar: day one is today's date, and the date to match is found exactly
-  Day one reads 11-28. The game day for today is 1. Forty days later it reads month 1 of 2027.
+  Day one reads 11-29. The game day for today is 1. Forty days later it reads month 1 of 2027.
 
 [PASS] Contracts and lot details: drawn roads are drafts until the mayor presses Go live; the mayor sets surface, width, sidewalks, lights, deadline and budget, and lot price and hold, and each one changes the outcome
   Draft stayed private for 19 days: true. After Go live: "Build Main Street (60 m)" is live. Contractors have until Feb 2, Y1 to bid., 3 bids. Fair price for 6 blocks: standard $74,000, concrete avenue with sidewalks and lights $172,419, gravel lane $29,600. Built: concrete avenue quality 33, 0.1 minutes a block; gravel lane quality 18, 0.2 minutes a block. Deadline 30 days: bids promised [21, 22, 23] days. Changing terms after bids: Contract updated: Two lane street, asphalt. Budget ceiling $107,300. The bids were for the old terms, so they were set aside and the contract is a draft again. Press Go live to send it back out to bid. Signed contract: The contract is signed. Its terms can no longer change. Lots: held lot kept by the city: true, half price lot sold: true.
@@ -65,7 +65,7 @@ Generated 2026-11-28T21:15:06 by tests/scenarios.gd.
   Without their own rooms or equipment: []. Balanced cafe serves 165 a day; one with seats crammed in serves 125 (60 seats, but the kitchen only keeps up with about 125 customers a day).
 
 [PASS] Town government: an elected board votes on laws and appointments, two terms and out, and ruling by decree costs the town's trust
-  Board of 3. School funding vote: Passed. 10 students. Their education grows faster each school day. The effect shows up years from now when they are adul Appointment: Mayor Sam Dakota appointed William Harris as finance officer. The finance officer keeps the city's b After two terms: Linda Martinez took over from Sam Dakota. Decree: approval 62 to 47.
+  Board of 3. School funding vote: Passed. 10 students. Their education grows faster each school day. The effect shows up years from now when they are adul Appointment: Mayor Sam Carter appointed William Harris as finance officer. The finance officer keeps the city's b After two terms: Linda Martinez took over from Sam Carter. Decree: approval 62 to 47.
 
 [PASS] Map landmarks: each map seed has farms and a country church, an elevator if it has a railroad, a lookout if it has a mountain, the same every time
   11 landmarks: ["farmstead", "church", "schoolhouse", "windmill", "lookout"]. On water: 0.
