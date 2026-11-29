@@ -309,25 +309,65 @@ func _page_new() -> void:
 	for k in ["margin_top", "margin_bottom"]:
 		pad.add_theme_constant_override(k, 28)
 	center.add_child(pad)
+	var cols: HBoxContainer = HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 22)
+	pad.add_child(cols)
+	var card: PanelContainer = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(Color(PANEL, 0.96), LINE))
+	card.custom_minimum_size = Vector2(360, 0)
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cols.add_child(card)
+	var cv: VBoxContainer = VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	card.add_child(cv)
+	_game_card(cv)
+	var right: VBoxContainer = VBoxContainer.new()
+	right.add_theme_constant_override("separation", 14)
+	cols.add_child(right)
 	var paper: PanelContainer = PanelContainer.new()
 	var ps: StyleBoxFlat = StyleBoxFlat.new()
 	ps.bg_color = PAPER
 	ps.border_color = PAPER_EDGE
-	ps.set_border_width_all(2)
-	ps.set_corner_radius_all(4)
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(2)
 	ps.shadow_color = Color(0, 0, 0, 0.5)
 	ps.shadow_size = 18
-	ps.content_margin_left = 56
-	ps.content_margin_right = 56
-	ps.content_margin_top = 40
-	ps.content_margin_bottom = 40
+	ps.content_margin_left = 48
+	ps.content_margin_right = 48
+	ps.content_margin_top = 30
+	ps.content_margin_bottom = 34
 	paper.add_theme_stylebox_override("panel", ps)
-	paper.custom_minimum_size = Vector2(880, 0)
-	pad.add_child(paper)
+	paper.custom_minimum_size = Vector2(800, 0)
+	var th: Theme = Theme.new()
+	th.default_font = _serif()
+	paper.theme = th
+	right.add_child(paper)
 	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	paper.add_child(v)
 	_deed_body(v)
+	right.add_child(_deed_buttons())
+
+
+var _serif_font: Font
+
+
+## A printed form's typeface: whatever serif the device has.
+func _serif() -> Font:
+	if _serif_font == null:
+		var sf: SystemFont = SystemFont.new()
+		sf.font_names = PackedStringArray(["Times New Roman", "Liberation Serif", "Noto Serif", "DejaVu Serif", "Georgia", "serif"])
+		_serif_font = sf
+	return _serif_font
+
+
+## Handwriting: the same face, slanted and heavier.
+func _hand() -> Font:
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = ThemeDB.fallback_font
+	fv.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(0.32, 1.0), Vector2.ZERO)
+	fv.variation_embolden = 0.4
+	return fv
 
 
 func _ink(text: String, size: int = 18, color: Color = INK, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -462,151 +502,314 @@ func _survey(seed_v: int) -> String:
 	return "%s, with %s" % [LTTerrain.kind_name(wt), LTHomes._join(bits)]
 
 
+## The settings of the game, beside the paperwork.
+func _game_card(cv: VBoxContainer) -> void:
+	var d: Dictionary = _deed
+	var redo: Callable = func(): _page_new()
+	var head: Callable = func(t: String) -> void:
+		var l: Label = _label(t, 14, TEXT_2)
+		cv.add_child(l)
+	cv.add_child(_label("Your game", 24, TEXT))
+	head.call("How it begins")
+	var st: OptionButton = OptionButton.new()
+	st.add_item("Found a new town on open prairie")
+	st.add_item("Take office in Prairie Hollow (about 100 people)")
+	st.selected = int(d["start"])
+	st.item_selected.connect(func(i):
+		d["start"] = i
+		if i == 1:
+			d["runner"] = 0
+		redo.call())
+	cv.add_child(st)
+	var rn: OptionButton = OptionButton.new()
+	rn.add_item("I run the town")
+	rn.add_item("A Sim wins the land and runs it; I watch")
+	rn.selected = int(d["runner"])
+	rn.item_selected.connect(func(i):
+		d["runner"] = i
+		if i == 1:
+			d["start"] = 0
+		redo.call())
+	cv.add_child(rn)
+	var sim: bool = int(d["runner"]) == 1
+	if not sim:
+		head.call("Mayor")
+		var el: OptionButton = OptionButton.new()
+		el.add_item("Permanent mayor")
+		el.add_item("Elected mayor, two four-year terms")
+		el.selected = 1 if bool(d["elected"]) else 0
+		el.item_selected.connect(func(i): d["elected"] = i == 1)
+		cv.add_child(el)
+		head.call("About you")
+		var hb: HBoxContainer = HBoxContainer.new()
+		var pr: OptionButton = OptionButton.new()
+		for x in ["they/them", "she/her", "he/him"]:
+			pr.add_item(x)
+		pr.selected = int(d["pronouns"])
+		pr.item_selected.connect(func(i): d["pronouns"] = i)
+		hb.add_child(pr)
+		var al: Label = _label("  age", 16)
+		al.autowrap_mode = TextServer.AUTOWRAP_OFF
+		al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(al)
+		pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var ag: SpinBox = SpinBox.new()
+		ag.min_value = 18
+		ag.max_value = 99
+		ag.value = int(d["age"])
+		ag.value_changed.connect(func(x): d["age"] = int(x))
+		ag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(ag)
+		cv.add_child(hb)
+	else:
+		head.call("The Sim who buys the land (mayor seed)")
+		var ms: LineEdit = LineEdit.new()
+		ms.text = str(d["mayor_seed"])
+		ms.text_changed.connect(func(t):
+			if t.strip_edges().is_valid_int():
+				d["mayor_seed"] = int(t.strip_edges()))
+		ms.text_submitted.connect(func(_t): redo.call())
+		cv.add_child(ms)
+		var who: Dictionary = LTMayorAI.make_persona(int(d["mayor_seed"]))
+		cv.add_child(_label("%s, %d, of %s: %s." % [who["name"], int(who["age"]), who["hometown"], LTMayorAI.describe(who)], 15, TEXT))
+		cv.add_child(_menu_btn("Draw another Sim", "", func():
+			d["mayor_seed"] = randi() % 999999 + 1
+			redo.call()))
+	if int(d["start"]) == 0:
+		head.call("Name of the town")
+		var tn: LineEdit = LineEdit.new()
+		tn.text = str(d["town"])
+		tn.text_changed.connect(func(t): d["town"] = t)
+		cv.add_child(tn)
+		head.call("Money left after buying the land")
+		var lo: OptionButton = OptionButton.new()
+		for x in ["$250,000 (hard)", "$1,000,000", "$5,000,000 (easy)"]:
+			lo.add_item(x)
+		lo.selected = int(d["lottery"])
+		lo.item_selected.connect(func(i): d["lottery"] = i)
+		cv.add_child(lo)
+	var cal: CheckBox = CheckBox.new()
+	cal.text = "Real calendar, starting today"
+	cal.button_pressed = bool(d["calendar"])
+	cal.toggled.connect(func(on): d["calendar"] = on)
+	cv.add_child(cal)
+
+
+var _sig: Label
+var _stamp_box: PanelContainer
+var _stamp: Label
+var _filed: Label
+var _go: Button
+var _back_btn: Button
+
+
+func _day_text() -> String:
+	var dt: Dictionary = Time.get_date_dict_from_system()
+	var n: int = int(dt["day"])
+	var suf: String = "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suf = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+	return "%d%s day of %s, %d" % [n, suf, ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][int(dt["month"]) - 1], int(dt["year"])]
+
+
+## The land as a surveyor writes it, from the parcel number (the map seed).
+func _legal(seed_v: int, county: String) -> String:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var q: Array = [["Northeast", "NE"], ["Northwest", "NW"], ["Southeast", "SE"], ["Southwest", "SW"]][rng.randi_range(0, 3)]
+	return "The %s Quarter (%s 1/4) of Section %d, Township %d North, Range %d West of the Fifth Principal Meridian, %s, South Dakota, containing 160 acres, more or less, lying along County Road 12." % [q[0], q[1], rng.randi_range(1, 36), rng.randi_range(95, 125), rng.randi_range(47, 79), county]
+
+
+func _grantors(seed_v: int) -> Array:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_v * 31 + 7
+	var last: String = LTPeople.LAST_NAMES[rng.randi_range(0, LTPeople.LAST_NAMES.size() - 1)]
+	var he: String = LTPeople.MALE_FIRST[rng.randi_range(0, LTPeople.MALE_FIRST.size() - 1)]
+	var she: String = LTPeople.FEMALE_FIRST[rng.randi_range(0, LTPeople.FEMALE_FIRST.size() - 1)]
+	var mid: String = "ABCDEFGHJKLMNPRSTW"
+	return ["%s %s. %s" % [he, mid[rng.randi_range(0, mid.length() - 1)], last], "%s %s. %s" % [she, mid[rng.randi_range(0, mid.length() - 1)], last]]
+
+
 func _deed_body(v: VBoxContainer) -> void:
 	var d: Dictionary = _deed
 	var county: String = "%s County" % COUNTIES[int(d["seed"]) % COUNTIES.size()]
 	var sim: bool = int(d["runner"]) == 1
 	var classic: bool = int(d["start"]) == 1 and not sim
 	var redo: Callable = func(): _page_new()
-	# how this game begins
-	v.add_child(_checks(["Found a new town on open prairie", "Take office in Prairie Hollow (about 100 people)"], 1 if classic else 0, func(i):
-		d["start"] = i
-		if i == 1:
-			d["runner"] = 0
-		redo.call()))
-	v.add_child(_checks(["I will run it", "A Sim wins the lottery and runs it (I watch, and can take over)"], int(d["runner"]), func(i):
-		d["runner"] = i
-		if i == 1:
-			d["start"] = 0
-		redo.call()))
-	v.add_child(HSeparator.new())
-	if classic:
-		v.add_child(_ink("OATH OF OFFICE", 34, INK, HORIZONTAL_ALIGNMENT_CENTER))
-		v.add_child(_ink("Town of Prairie Hollow  ·  %s, South Dakota" % county, 15, INK_2, HORIZONTAL_ALIGNMENT_CENTER))
-		_row(v, [_ink("I,"), _blank(str(d["name"]), 280, func(t): d["name"] = t, "your full name"), _ink(", age"), _age_box()])
-		_row(v, [_ink("of"), _blank(str(d["home"]), 220, func(t): d["home"] = t, "hometown"), _ink("   pronouns"), _checks(["they/them", "she/her", "he/him"], int(d["pronouns"]), func(i): d["pronouns"] = i)])
-		v.add_child(_ink("do solemnly swear that I will support the Constitution of the United States and of the State of South Dakota, and faithfully discharge the duties of Mayor of Prairie Hollow to the best of my ability.", 18))
-	else:
-		v.add_child(_ink("WARRANTY DEED", 38, INK, HORIZONTAL_ALIGNMENT_CENTER))
-		v.add_child(_ink("State of South Dakota  ·  %s  ·  Register of Deeds  ·  Document No. %d" % [county, int(d["doc"])], 15, INK_2, HORIZONTAL_ALIGNMENT_CENTER))
-		var money: String = ["two hundred fifty thousand dollars ($250,000)", "one million dollars ($1,000,000)", "five million dollars ($5,000,000)"][int(d["lottery"])]
-		v.add_child(_ink("KNOW ALL BY THESE PRESENTS, that %s, Grantor, for and in consideration of %s in lottery winnings, paid in hand, does hereby grant, convey and warrant unto" % [county.to_upper(), money], 18))
-		if sim:
-			v.add_child(_ink("GRANTEE: a lottery winner drawn by mayor seed", 19))
-			var rs: HBoxContainer = _row(v, [_ink("Mayor seed No."), _blank(str(d["mayor_seed"]), 160, func(t):
-				if t.strip_edges().is_valid_int():
-					d["mayor_seed"] = int(t.strip_edges()), "")])
-			rs.add_child(_paper_btn("Draw another winner", func():
-				d["mayor_seed"] = randi() % 999999 + 1
-				redo.call()))
-			var who: Dictionary = LTMayorAI.make_persona(int(d["mayor_seed"]))
-			v.add_child(_ink("The winner: %s, %d, of %s, who is %s." % [who["name"], int(who["age"]), who["hometown"], LTMayorAI.describe(who)], 18, Color("1d2a6b")))
-		else:
-			_row(v, [_ink("GRANTEE:"), _blank(str(d["name"]), 300, func(t): d["name"] = t, "your full name"), _ink("age"), _age_box()])
-			_row(v, [_ink("of"), _blank(str(d["home"]), 220, func(t): d["home"] = t, "hometown"), _ink("   pronouns"), _checks(["they/them", "she/her", "he/him"], int(d["pronouns"]), func(i): d["pronouns"] = i)])
-		v.add_child(_ink("the following described real estate in %s:" % county, 18))
-		var land: HBoxContainer = _row(v, [_ink("Parcel (map seed) No."), _blank(str(d["seed"]), 150, func(t):
-			if t.strip_edges().is_valid_int():
-				d["seed"] = int(t.strip_edges()), "")])
-		land.add_child(_paper_btn("Survey another parcel", func():
-			d["seed"] = randi() % 999999 + 1
-			redo.call()))
-		v.add_child(_ink("Surveyed as: %s, on County Road 12." % _survey(int(d["seed"])), 18, Color("1d2a6b")))
-		_row(v, [_ink("to be platted as the Town of"), _blank(str(d["town"]), 260, func(t): d["town"] = t, "name your town")])
-		v.add_child(_ink("Consideration paid:", 17, INK_2))
-		v.add_child(_checks(["$250,000 (hard)", "$1,000,000", "$5,000,000 (easy)"], int(d["lottery"]), func(i):
-			d["lottery"] = i
-			redo.call()))
-	v.add_child(HSeparator.new())
-	if not sim:
-		v.add_child(_ink("Terms of governance:", 17, INK_2))
-		v.add_child(_checks(["Permanent mayor", "Elected mayor (two four-year terms)"], 1 if bool(d["elected"]) else 0, func(i): d["elected"] = i == 1))
-	var cal: CheckBox = CheckBox.new()
-	_paper_check(cal)
-	cal.text = "Date this document today, and keep the town on the real calendar"
-	cal.button_pressed = bool(d["calendar"])
-	cal.add_theme_color_override("font_color", INK)
-	cal.add_theme_color_override("font_pressed_color", INK)
-	cal.toggled.connect(func(on): d["calendar"] = on)
-	v.add_child(cal)
-	# the signature line
-	var sig_row: HBoxContainer = HBoxContainer.new()
-	sig_row.add_theme_constant_override("separation", 16)
-	v.add_child(sig_row)
-	var sig_box: VBoxContainer = VBoxContainer.new()
-	sig_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sig_row.add_child(sig_box)
-	var sig: Label = _ink("", 34, Color("1d2a6b"))
-	var fv: FontVariation = FontVariation.new()
-	fv.base_font = ThemeDB.fallback_font
-	fv.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(0.32, 1.0), Vector2.ZERO)
-	fv.variation_embolden = 0.4
-	sig.add_theme_font_override("font", fv)
-	sig.custom_minimum_size = Vector2(0, 48)
-	sig_box.add_child(sig)
-	var line: ColorRect = ColorRect.new()
-	line.color = INK
-	line.custom_minimum_size = Vector2(0, 2)
-	sig_box.add_child(line)
-	sig_box.add_child(_ink("Grantee" if not classic else "Mayor", 14, INK_2))
-	var holder: Control = Control.new()
-	holder.custom_minimum_size = Vector2(250, 70)
-	sig_row.add_child(holder)
-	var stamp_box: PanelContainer = PanelContainer.new()
+	var who: Dictionary = LTMayorAI.make_persona(int(d["mayor_seed"]))
+	# the recording box, top right, the way every recorded deed has one
+	var top: HBoxContainer = HBoxContainer.new()
+	v.add_child(top)
+	var prep: VBoxContainer = VBoxContainer.new()
+	prep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(prep)
+	prep.add_child(_ink("Prepared by and return to:", 13, INK_2))
+	prep.add_child(_ink("%s Abstract & Title Co." % county.replace(" County", ""), 14))
+	prep.add_child(_ink("Courthouse Square, %s" % county, 13, INK_2))
+	var rec: PanelContainer = PanelContainer.new()
+	var rs: StyleBoxFlat = StyleBoxFlat.new()
+	rs.bg_color = Color(0, 0, 0, 0)
+	rs.border_color = INK
+	rs.set_border_width_all(1)
+	rs.set_content_margin_all(8)
+	rec.add_theme_stylebox_override("panel", rs)
+	rec.custom_minimum_size = Vector2(330, 0)
+	top.add_child(rec)
+	var rv: VBoxContainer = VBoxContainer.new()
+	rec.add_child(rv)
+	rv.add_child(_ink("STATE OF SOUTH DAKOTA  ) ss.\nCOUNTY OF %s  )" % county.replace(" County", "").to_upper(), 12))
+	_filed = _ink("Filed for record this ____ day of __________, 20___, at ____ o'clock __.M., and recorded in Book ____ of Deeds, page ____.", 12)
+	rv.add_child(_filed)
+	var rov: HBoxContainer = HBoxContainer.new()
+	rv.add_child(rov)
+	var rl: Label = _ink("Register of Deeds", 12, INK_2)
+	rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rov.add_child(rl)
+	_stamp_box = PanelContainer.new()
 	var ss: StyleBoxFlat = StyleBoxFlat.new()
 	ss.bg_color = Color(0, 0, 0, 0)
 	ss.border_color = STAMP
-	ss.set_border_width_all(4)
-	ss.set_corner_radius_all(6)
-	ss.content_margin_left = 14
-	ss.content_margin_right = 14
-	stamp_box.add_theme_stylebox_override("panel", ss)
-	stamp_box.position = Vector2(10, 6)
-	stamp_box.size = Vector2(230, 58)
-	stamp_box.pivot_offset = Vector2(115, 29)
-	stamp_box.rotation = -0.18
-	stamp_box.visible = false
-	holder.add_child(stamp_box)
-	var stamp: Label = _ink("", 34, STAMP, HORIZONTAL_ALIGNMENT_CENTER)
-	stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
-	stamp_box.add_child(stamp)
+	ss.set_border_width_all(3)
+	ss.set_corner_radius_all(5)
+	ss.content_margin_left = 10
+	ss.content_margin_right = 10
+	_stamp_box.add_theme_stylebox_override("panel", ss)
+	_stamp_box.visible = false
+	_stamp = _ink("RECORDED", 22, STAMP, HORIZONTAL_ALIGNMENT_CENTER)
+	_stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_stamp_box.add_child(_stamp)
+	# a holder, so the stamp can sit crooked the way a rubber stamp does
+	var holder: Control = Control.new()
+	holder.custom_minimum_size = Vector2(150, 34)
+	rov.add_child(holder)
+	holder.add_child(_stamp_box)
+	_stamp_box.position = Vector2(4, -4)
+	v.add_child(_ink("(Space above this line for recording data)", 11, INK_2, HORIZONTAL_ALIGNMENT_RIGHT))
+	if classic:
+		v.add_child(_ink("OATH OF OFFICE", 32, INK, HORIZONTAL_ALIGNMENT_CENTER))
+		v.add_child(_ink("TOWN OF PRAIRIE HOLLOW", 15, INK, HORIZONTAL_ALIGNMENT_CENTER))
+		_row(v, [_ink("I,"), _blank(str(d["name"]), 330, func(t): d["name"] = t, "your full name"), _ink(", of"), _blank(str(d["home"]), 200, func(t): d["home"] = t, "city")])
+		v.add_child(_ink("do solemnly swear that I will support the Constitution of the United States and the Constitution of the State of South Dakota, and that I will faithfully discharge the duties of the office of Mayor of the Town of Prairie Hollow according to the best of my ability.", 17))
+		v.add_child(_ink("Subscribed and sworn to before me this %s." % _day_text(), 16))
+	else:
+		v.add_child(_ink("WARRANTY DEED", 34, INK, HORIZONTAL_ALIGNMENT_CENTER))
+		var g: Array = _grantors(int(d["seed"]))
+		v.add_child(_ink("%s and %s, husband and wife, GRANTORS, of Rural Route 2, %s, South Dakota, for and in consideration of TEN DOLLARS ($10.00) and other good and valuable consideration in hand paid, GRANT, CONVEY AND WARRANT to" % [g[0], g[1], county], 17))
+		if sim:
+			v.add_child(_ink("%s, GRANTEE, whose post office address is %s," % [who["name"], who["hometown"]], 17, Color("1d2a6b")))
+		else:
+			_row(v, [_blank(str(d["name"]), 330, func(t): d["name"] = t, "your full name"), _ink(", GRANTEE, whose address is")])
+			_row(v, [_blank(str(d["home"]), 260, func(t): d["home"] = t, "city"), _ink(", the following described real estate:")])
+		var lg: Label = _ink(_legal(int(d["seed"]), county), 17)
+		var lgm: MarginContainer = MarginContainer.new()
+		lgm.add_theme_constant_override("margin_left", 30)
+		lgm.add_theme_constant_override("margin_right", 30)
+		lgm.add_child(lg)
+		v.add_child(lgm)
+		var pr: HBoxContainer = _row(v, [_ink("Parcel No.", 15, INK_2), _blank(str(d["seed"]), 130, func(t):
+			if t.strip_edges().is_valid_int():
+				d["seed"] = int(t.strip_edges()), ""), _ink("  " + _survey(int(d["seed"])) + "  ", 14, Color("1d2a6b"))])
+		pr.add_child(_paper_btn("Survey another parcel", func():
+			d["seed"] = randi() % 999999 + 1
+			redo.call()))
+		v.add_child(_ink("Subject to easements, reservations and restrictions of record, and to the rights of the public in County Road 12.", 15))
+		v.add_child(_ink("Dated this %s." % _day_text(), 16))
+		# the sellers have already signed
+		var sg: HBoxContainer = HBoxContainer.new()
+		sg.add_theme_constant_override("separation", 30)
+		v.add_child(sg)
+		for nm in g:
+			var col: VBoxContainer = VBoxContainer.new()
+			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var hs: Label = _ink(str(nm), 24, Color("1d2a6b"))
+			hs.add_theme_font_override("font", _hand())
+			col.add_child(hs)
+			var ln: ColorRect = ColorRect.new()
+			ln.color = INK
+			ln.custom_minimum_size = Vector2(0, 1)
+			col.add_child(ln)
+			col.add_child(_ink("%s, Grantor" % nm, 12, INK_2))
+			sg.add_child(col)
+		# the notary's acknowledgment, with a seal
+		var ack: HBoxContainer = HBoxContainer.new()
+		ack.add_theme_constant_override("separation", 16)
+		v.add_child(ack)
+		var at: Label = _ink("STATE OF SOUTH DAKOTA ) ss. COUNTY OF %s )\nOn this %s, before me, the undersigned officer, personally appeared %s and %s, known to me to be the persons described in the foregoing instrument, and acknowledged that they executed the same.   Notary Public, South Dakota. My commission expires %d." % [county.replace(" County", "").to_upper(), _day_text(), g[0], g[1], int(Time.get_date_dict_from_system()["year"]) + 4], 12, INK)
+		at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ack.add_child(at)
+		var seal: PanelContainer = PanelContainer.new()
+		var sls: StyleBoxFlat = StyleBoxFlat.new()
+		sls.bg_color = Color(0, 0, 0, 0)
+		sls.border_color = INK_2
+		sls.set_border_width_all(2)
+		sls.set_corner_radius_all(45)
+		seal.add_theme_stylebox_override("panel", sls)
+		seal.custom_minimum_size = Vector2(90, 90)
+		seal.add_child(_ink("NOTARY\nPUBLIC\nSEAL", 11, INK_2, HORIZONTAL_ALIGNMENT_CENTER))
+		ack.add_child(seal)
+	# the new owner's signature
+	var sig_box: VBoxContainer = VBoxContainer.new()
+	v.add_child(sig_box)
+	_sig = _ink("", 32, Color("1d2a6b"))
+	_sig.add_theme_font_override("font", _hand())
+	_sig.custom_minimum_size = Vector2(0, 44)
+	sig_box.add_child(_sig)
+	var line: ColorRect = ColorRect.new()
+	line.color = INK
+	line.custom_minimum_size = Vector2(420, 1)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sig_box.add_child(line)
+	sig_box.add_child(_ink("Mayor" if classic else "Grantee, accepting this deed", 12, INK_2))
+
+
+func _deed_buttons() -> HBoxContainer:
+	var d: Dictionary = _deed
+	var sim: bool = int(d["runner"]) == 1
+	var classic: bool = int(d["start"]) == 1 and not sim
 	var btns: HBoxContainer = HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_END
 	btns.add_theme_constant_override("separation", 12)
-	v.add_child(btns)
-	var back: Button = _paper_btn("Back", func():
+	_back_btn = _menu_btn("Back", "", func():
 		deed_layer.queue_free()
 		deed_layer = null
 		side.visible = true
 		_page_main())
-	back.custom_minimum_size = Vector2(120, 48)
-	btns.add_child(back)
-	var go: Button = Button.new()
-	go.text = "Sign the deed" if not classic and not sim else ("Take the oath" if classic else "Record the deed")
-	go.custom_minimum_size = Vector2(220, 48)
-	go.add_theme_stylebox_override("normal", _box(Color("1d2a6b"), Color("1d2a6b"), 8))
-	go.add_theme_stylebox_override("hover", _box(Color("2a3a8a"), Color("2a3a8a"), 8))
-	go.add_theme_color_override("font_color", Color.WHITE)
-	btns.add_child(go)
-	go.pressed.connect(func():
-		var nm: String = str(d["name"]).strip_edges()
-		if not sim and nm == "":
-			main.hud.show_toast("Write your name on the deed first.")
-			return
-		go.disabled = true
-		back.disabled = true
-		sig.text = nm if not sim else str(LTMayorAI.make_persona(int(d["mayor_seed"]))["name"])
-		stamp.text = "SWORN" if classic else "RECORDED"
-		stamp_box.visible = true
-		stamp_box.scale = Vector2(1.7, 1.7)
-		stamp_box.modulate.a = 0.0
-		var tw: Tween = create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(stamp_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
-		tw.tween_property(stamp_box, "modulate:a", 0.9, 0.12)
-		tw.set_parallel(false)
-		tw.tween_interval(0.9)
-		tw.tween_callback(func(): _enter(func(): _start_from_deed())))
+	_back_btn.custom_minimum_size = Vector2(140, 54)
+	btns.add_child(_back_btn)
+	_go = _menu_btn("Take the oath" if classic else ("Record the deed" if sim else "Sign the deed"), "", func(): _sign(), true)
+	_go.custom_minimum_size = Vector2(240, 54)
+	btns.add_child(_go)
+	return btns
+
+
+func _sign() -> void:
+	var d: Dictionary = _deed
+	var sim: bool = int(d["runner"]) == 1
+	var classic: bool = int(d["start"]) == 1 and not sim
+	var nm: String = str(d["name"]).strip_edges()
+	if not sim and nm == "":
+		main.hud.show_toast("Write your name on the deed first.")
+		return
+	_go.disabled = true
+	_back_btn.disabled = true
+	_sig.text = nm if not sim else str(LTMayorAI.make_persona(int(d["mayor_seed"]))["name"])
+	var t: Dictionary = Time.get_time_dict_from_system()
+	var dt: Dictionary = Time.get_date_dict_from_system()
+	var hr: int = int(t["hour"])
+	_filed.text = "Filed for record this %s, at %d:%02d o'clock %s.M., and recorded in Book %d of Deeds, page %d." % [_day_text(), (hr + 11) % 12 + 1, int(t["minute"]), "A" if hr < 12 else "P", 180 + int(d["doc"]) % 90, 100 + int(d["doc"]) % 800]
+	_stamp.text = "SWORN" if classic else "RECORDED"
+	_stamp_box.visible = true
+	_stamp_box.pivot_offset = _stamp_box.size * 0.5
+	_stamp_box.rotation = -0.15
+	_stamp_box.scale = Vector2(1.7, 1.7)
+	_stamp_box.modulate.a = 0.0
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_stamp_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(_stamp_box, "modulate:a", 0.9, 0.12)
+	tw.set_parallel(false)
+	tw.tween_interval(1.1)
+	tw.tween_callback(func(): _enter(func(): _start_from_deed()))
 
 
 func _start_from_deed() -> void:
