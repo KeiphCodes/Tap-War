@@ -918,12 +918,12 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 	card.add_child(vb)
 	vb.add_child(_h("Start a new town"))
 	var start: OptionButton = OptionButton.new()
-	start.add_item("Found a town: you, your lottery money, and empty prairie")
+	start.add_item("Found a town: you, your savings, and empty prairie")
 	start.add_item("Prairie Hollow: about 100 people already live here")
 	vb.add_child(start)
 	var runner: OptionButton = OptionButton.new()
 	runner.add_item("You run the town")
-	runner.add_item("A random Sim wins the lottery and runs it (take over any time)")
+	runner.add_item("Automated: a Sim runs the town, you watch (take over any time)")
 	runner.tooltip_text = "The Sim mayor makes every decision from their own personality: government, roads, lots, contracts, taxes and laws. Each one goes in the town history with the reason."
 	vb.add_child(runner)
 	var rule: OptionButton = OptionButton.new()
@@ -931,9 +931,9 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 	rule.add_item("Elected mayor: win the vote and keep the people's trust")
 	vb.add_child(rule)
 	var lotto: OptionButton = OptionButton.new()
-	lotto.add_item("Lottery win of $250,000 (hard)")
-	lotto.add_item("Lottery win of $1,000,000")
-	lotto.add_item("Lottery win of $5,000,000 (easy)")
+	lotto.add_item("Hard: $250,000 to start")
+	lotto.add_item("Medium: $1,000,000 to start")
+	lotto.add_item("Easy: $5,000,000 to start")
 	lotto.selected = 1
 	vb.add_child(lotto)
 	start.item_selected.connect(func(i): lotto.visible = i == 0)
@@ -1030,11 +1030,11 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 func _welcome() -> void:
 	if LTMayorAI.is_on(w()):
 		var pl: Dictionary = w().player
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, won %s in the lottery and bought a stretch of prairie on the county road. %s is %s.\nYou are watching. The Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.\nTake over from the [b]Menu[/b] whenever you like, and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]Normal[/b] or a faster speed to start." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)]
+		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s.\nYou are watching. The Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.\nTake over from the [b]Menu[/b] whenever you like, and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]Normal[/b] or a faster speed to start." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)]
 		notice.visible = true
 		return
 	if str(w().mode.get("start", "classic")) == "founder":
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s won %s in the lottery and bought a stretch of prairie on the county road. For now you live in a camper.\nUse [b]Draw road[/b] (right side) to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it. Then [b]Plot lots[/b] beside your roads and pick a zone. Settlers will come, buy residential lots, and build their own homes. Draft the mayor's house on the Projects tab and send it live. At %d residents the town incorporates and city taxes begin%s.\nYou cannot build businesses or hire anyone. Settlers decide that, and every big decision is written in their history with the reason.\nPress [b]Normal[/b] to start time, [b]Live[/b] for real time, or [b]Today[/b] to match your own date and clock." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"])), LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else ""]
+		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper.\nUse [b]Draw road[/b] (right side) to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it. Then [b]Plot lots[/b] beside your roads and pick a zone. Settlers will come, buy residential lots, and build their own homes. Draft the mayor's house on the Projects tab and send it live. At %d residents the town incorporates and city taxes begin%s.\nYou cannot build businesses or hire anyone. Settlers decide that, and every big decision is written in their history with the reason.\nPress [b]Normal[/b] to start time, [b]Live[/b] for real time, or [b]Today[/b] to match your own date and clock." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"])), LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else ""]
 		notice.visible = true
 		return
 	notice_text.text = "[b]Welcome, Mayor of %s.[/b]\nAbout %d people live here. Most drive to the next town to work and shop. There is no grocery, no school, no clinic.\nYou cannot build any of that yourself. Zone land, set laws, answer petitions, and put public projects out to bid. The people decide the rest, and every big decision they make is written in their history with the reason.\nPress [b]Normal[/b] to start time, [b]Live[/b] for real time, or [b]Watch[/b] to see a single day up close. The Help tab has the controls.%s" % [w().city["name"], w().alive_count(), "\nThis town holds elections. Keep the people's trust to stay mayor." if bool(w().mode.get("elections", false)) else ""]

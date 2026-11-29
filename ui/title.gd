@@ -282,7 +282,7 @@ var _deed: Dictionary = {}
 
 
 ## A new game starts with paperwork, as owning land really does: the warranty
-## deed for the prairie (or an oath of office, or a deed to a Sim lottery winner).
+## deed for the prairie (or an oath of office, or a deed to a Sim who runs the town).
 func _page_new() -> void:
 	if _deed.is_empty():
 		_deed = {"start": 0, "runner": 0, "elected": false, "lottery": 1, "calendar": true, "name": "", "pronouns": 0, "age": 38, "home": "Riverton", "town": "New Hope", "seed": randi() % 999999 + 1, "mayor_seed": randi() % 999999 + 1, "doc": randi() % 90000 + 10000}
@@ -692,14 +692,14 @@ func _exhibit(v: VBoxContainer, classic: bool, sim: bool) -> void:
 		r1.add_child(tb)
 		n += 1
 		item.call(n, "The townsite will be laid out by:")
-		v.add_child(_indent(_checks(["the Grantee, who will serve as its mayor", "a lottery winner (a Sim), with the Grantee watching"], int(d["runner"]), func(i):
+		v.add_child(_indent(_checks(["the Grantee, who will run the town as its mayor", "automated by a Sim mayor, with the Grantee watching"], int(d["runner"]), func(i):
 			d["runner"] = i
 			redo.call())))
 		if sim:
-			var rs: HBoxContainer = _row(v, [_ink("        Winner by mayor seed No.", 15, INK_2), _blank(str(d["mayor_seed"]), 140, func(t):
+			var rs: HBoxContainer = _row(v, [_ink("        Sim mayor by seed No.", 15, INK_2), _blank(str(d["mayor_seed"]), 140, func(t):
 				if t.strip_edges().is_valid_int():
 					d["mayor_seed"] = int(t.strip_edges()), "")])
-			rs.add_child(_paper_btn("Draw another winner", func():
+			rs.add_child(_paper_btn("Draw another Sim", func():
 				d["mayor_seed"] = randi() % 999999 + 1
 				redo.call()))
 		n += 1
@@ -720,8 +720,8 @@ func _exhibit(v: VBoxContainer, classic: bool, sim: bool) -> void:
 		r3.add_child(pc)
 		n += 1
 	if not classic:
-		item.call(n, "Funds remaining to the Grantee after closing, for the townsite:")
-		v.add_child(_indent(_checks(["$250,000 (a hard start)", "$1,000,000", "$5,000,000 (an easy start)"], int(d["lottery"]), func(i): d["lottery"] = i)))
+		item.call(n, "Difficulty:")
+		v.add_child(_indent(_checks(["Easy ($5,000,000 to start)", "Medium ($1,000,000)", "Hard ($250,000)"], 2 - int(d["lottery"]), func(i): d["lottery"] = 2 - i)))
 		n += 1
 	var cal: CheckBox = CheckBox.new()
 	_paper_check(cal)
@@ -909,6 +909,15 @@ func _page_settings() -> void:
 		st["steps"] = on
 		main.save_settings())
 	row.call("Next steps", steps)
+	var dn: CheckButton = CheckButton.new()
+	dn.flat = true
+	dn.text = "On" if bool(st.get("daynight", true)) else "Always daytime"
+	dn.button_pressed = bool(st.get("daynight", true))
+	dn.toggled.connect(func(on):
+		dn.text = "On" if on else "Always daytime"
+		st["daynight"] = on
+		main.save_settings())
+	row.call("Day and night", dn)
 	body.add_child(_label("Settings are kept on this device and apply right away.", 14, TEXT_2))
 	body.add_child(_back())
 

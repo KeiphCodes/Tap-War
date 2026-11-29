@@ -43,7 +43,9 @@ var slot: int = 1
 var demo: bool = false
 const SLOTS: int = 3
 const SETTINGS_PATH: String = "user://settings.cfg"
-var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true}
+var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true}
+## Real seconds for one turn of day and night on screen at Normal, Fast and Turbo.
+const DAY_SECONDS: float = 240.0
 
 
 func _ready() -> void:
@@ -108,6 +110,8 @@ func apply_settings() -> void:
 	vp.scaling_3d_scale = [1.0, 1.0, 0.75][g]
 	if view != null and view.sun != null:
 		view.sun.shadow_enabled = g < 2
+	if view != null:
+		view.day_cycle = bool(settings.get("daynight", true))
 	if hud != null:
 		hud.steps_hidden = not bool(settings["steps"])
 		hud.refresh_menu()
@@ -370,7 +374,14 @@ func _process(delta: float) -> void:
 		view.animate(delta, hour, true)
 		hud.refresh_clock()
 		return
-	hour = view.FREEZE_HOUR
+	if bool(settings.get("daynight", true)):
+		# the picture keeps its own day and night at every speed: about four
+		# minutes from one sunrise to the next, however fast the days are running
+		hour += delta * 24.0 / DAY_SECONDS
+		if hour >= 24.0:
+			hour -= 24.0
+	else:
+		hour = view.FREEZE_HOUR
 	view.animate(delta, hour, false)
 	if _accum >= float(sp["seconds"]):
 		# on a slow machine, catch up a little instead of falling behind

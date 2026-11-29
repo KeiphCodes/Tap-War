@@ -132,6 +132,9 @@ func rebuild(keep_camera: bool = false) -> void:
 	pine_mm = null
 	leaf_mm = null
 	wildlife_root = null
+	_bld.clear()
+	_lights_mm = null
+	_lights_dirty = true
 	for r in [ground_root, road_root, lot_root, people_root, extra_root]:
 		if r != null:
 			r.queue_free()
@@ -305,6 +308,16 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, glow: bool = fa
 	if _batching:
 		var unit: BoxMesh = BoxMesh.new()
 		var xf: Transform3D = Transform3D(Basis.from_euler(rot) * Basis.from_scale(size), pos)
+		# walls big enough to live or work in: where the lights go at night
+		if _collect_mass and size.y >= 2.4 and size.x >= 2.5 and size.z >= 2.5:
+			var gx: Transform3D = _bxf * xf
+			var a: AABB = AABB(gx * Vector3(-0.5, -0.5, -0.5), Vector3.ZERO)
+			for cx in [-0.5, 0.5]:
+				for cy in [-0.5, 0.5]:
+					for cz in [-0.5, 0.5]:
+						a = a.expand(gx * Vector3(cx, cy, cz))
+			if a.position.y < 40.0:
+				_mass.append(a)
 		_batch_add(unit, "box", xf, c, glow)
 		return null
 	var mi: MeshInstance3D = MeshInstance3D.new()
@@ -1172,6 +1185,8 @@ func _build_lot(l: Dictionary) -> void:
 	_ld = LTGeography.lot_depth(l)
 	_bxf = Transform3D.IDENTITY
 	_batch_begin()
+	_mass.clear()
+	_collect_mass = true
 	var pad_col: Color = _zone_color(str(l["zone"]))
 	if _snow:
 		pad_col = pad_col.lerp(Color(0.9, 0.92, 0.95), 0.3)
@@ -1215,6 +1230,8 @@ func _build_lot(l: Dictionary) -> void:
 					_cyl(root, 0.2, 2.0, tp + Vector3(0, 1.0, 0), Color(0.35, 0.25, 0.15))
 					_ball(root, 1.4, tp + Vector3(0, 2.6, 0), _leaf_color())
 	_bxf = Transform3D.IDENTITY
+	_collect_mass = false
+	_note_building(l, root)
 	_batch_end(root)
 
 
@@ -2448,6 +2465,7 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 	env.background_color = env.background_color.lerp(sky, clampf(delta * 2.0, 0.0, 1.0))
 	env.fog_light_color = env.background_color
 	env.ambient_light_energy = (0.25 if night else 0.55) * amb_scale
+	_update_lights(delta, hour)
 	people_root.visible = dist < PEOPLE_DIST
 	_tier_timer += delta
 	if _tier_timer > 1.5:
@@ -2464,7 +2482,7 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 			n.visible = false
 			continue
 		# day by day speeds show everyone still, where they are at one time of day
-		var plan: Dictionary = sim_plan(c, hour if watch else FREEZE_HOUR)
+		var plan: Dictionary = sim_plan(c, hour if watch or day_cycle else FREEZE_HOUR)
 		var was_visible: bool = n.visible
 		n.visible = bool(plan["visible"])
 		var car: Node3D = n.get_node("Car")
@@ -3319,3 +3337,216 @@ func _farmstead(m: Dictionary, rng: RandomNumberGenerator, leaf: Color, rz: floa
 	var dist: float = absf(rz - float(m["z"])) - 9.0
 	if dist > 4.0 and dist < 320.0:
 		_box(landmark_root, Vector3(3.6, 0.06, dist), Vector3(-2.0, 0.07, 4.0 + dist * 0.5), Color(0.62, 0.58, 0.5))
+
+
+
+# ------------------------------------------------------------------ lights at night
+
+## True when the picture runs its own day and night at every speed.
+var day_cycle: bool = true
+var _bld: Dictionary = {}          # lot id -> {xf, masses}
+var _mass: Array = []              # the wall blocks of the lot being drawn
+var _collect_mass: bool = false
+var _lights_mm: MultiMeshInstance3D
+var _lights_dirty: bool = true
+var _lights_t: float = 0.0
+var _light_hour: float = -99.0
+var _win: Array = []               # [lot id, window index] for each instance
+const NO_LIGHTS: Array = ["farm", "campground", "quarry", "gold_mine", "marina", "guide_service"]
+
+
+## The building on a lot, as drawn: its box, from the shapes above the ground pad.
+func _note_building(l: Dictionary, root: Node3D) -> void:
+	var id: int = int(l["id"])
+	_bld.erase(id)
+	_lights_dirty = true
+	var use: String = str(l["use"])
+	if not ["house", "apartment", "business", "closed", "civic", "mayor_house"].has(use):
+		return
+	if use == "business" or use == "closed":
+		var b: Dictionary = w.biz(int(l["ref"]))
+		if NO_LIGHTS.has(str(b.get("type", ""))):
+			return
+	if _mass.is_empty():
+		return
+	_bld[id] = {"xf": root.transform, "masses": _mass.duplicate()}
+
+
+## Window panes on every wall of every building, built once and lit by the hour.
+func _build_lights() -> void:
+	_lights_dirty = false
+	if _lights_mm != null:
+		_lights_mm.queue_free()
+		_lights_mm = null
+	var xfs: Array = []
+	_win.clear()
+	for id in _bld:
+		var bd: Dictionary = _bld[id]
+		var xf: Transform3D = bd["xf"]
+		var k: int = 0
+		for box in bd["masses"]:
+			k = _windows_on(box, xf, int(id), k, xfs)
+	if xfs.is_empty():
+		return
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(1.0, 1.15)
+	mm.mesh = q
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_color(i, Color(0, 0, 0, 0))
+	_lights_mm = MultiMeshInstance3D.new()
+	_lights_mm.multimesh = mm
+	_lights_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_lights_mm.material_override = mat
+	lot_root.add_child(_lights_mm)
+	_light_hour = -99.0
+
+
+## Windows across the four walls of one block of a building, floor by floor.
+func _windows_on(box: AABB, xf: Transform3D, id: int, k: int, xfs: Array) -> int:
+	var mn: Vector3 = box.position
+	var mx: Vector3 = box.end
+	var top: float = mx.y
+	var floors: int = clampi(int((top - mn.y - 0.8) / 3.2), 1, 20)
+	# front, back, left, right: [axis along the wall, its length, the wall's middle, facing]
+	var faces: Array = [[Vector3.RIGHT, mx.x - mn.x, Vector3((mn.x + mx.x) * 0.5, 0, mx.z + 0.04), 0.0],
+		[Vector3.RIGHT, mx.x - mn.x, Vector3((mn.x + mx.x) * 0.5, 0, mn.z - 0.04), PI],
+		[Vector3.BACK, mx.z - mn.z, Vector3(mn.x - 0.04, 0, (mn.z + mx.z) * 0.5), -PI * 0.5],
+		[Vector3.BACK, mx.z - mn.z, Vector3(mx.x + 0.04, 0, (mn.z + mx.z) * 0.5), PI * 0.5]]
+	for f in faces:
+		var length: float = float(f[1])
+		if length < 2.0:
+			continue
+		var nw: int = clampi(int(length / 3.0), 1, 12)
+		for fl in floors:
+			var y: float = mn.y + 1.5 + float(fl) * 3.2
+			if y + 0.7 > top:
+				break
+			for i in nw:
+				var off: float = (float(i) + 0.5) / float(nw) * length - length * 0.5
+				var p: Vector3 = (f[2] as Vector3) + (f[0] as Vector3) * off + Vector3(0, y, 0)
+				xfs.append(xf * Transform3D(Basis(Vector3.UP, float(f[3])), p))
+				_win.append([id, k])
+				k += 1
+	return k
+
+
+## How dark it is: 0 in daylight, 1 at night, easing through dusk and dawn.
+static func darkness(hour: float) -> float:
+	if hour >= 20.0 or hour < 5.5:
+		return 1.0
+	if hour >= 17.5:
+		return (hour - 17.5) / 2.5
+	if hour < 7.0:
+		return 1.0 - (hour - 5.5) / 1.5
+	return 0.0
+
+
+func _update_lights(delta: float, hour: float) -> void:
+	_lights_t += delta
+	if _lights_dirty and _lights_t > 0.6:
+		_lights_t = 0.0
+		_build_lights()
+	if _lights_mm == null:
+		return
+	var dk: float = darkness(hour)
+	_lights_mm.visible = dk > 0.02
+	if not _lights_mm.visible:
+		return
+	# relight every quarter hour of the day, or as dusk deepens
+	var hk: float = floorf(hour * 4.0) / 4.0
+	if absf(hk - _light_hour) < 0.01:
+		return
+	_light_hour = hk
+	var frac: Dictionary = {}
+	var mm: MultiMesh = _lights_mm.multimesh
+	for i in _win.size():
+		var id: int = int(_win[i][0])
+		if not frac.has(id):
+			frac[id] = _lit_share(id, hour)
+		var fv: Array = frac[id]
+		# the same windows go dark first every night, so it does not flicker
+		var hv: float = fposmod(sin(float(id) * 12.9898 + float(_win[i][1]) * 78.233) * 43758.5453, 1.0)
+		var on: bool = hv < float(fv[0])
+		var c: Color = fv[1]
+		mm.set_instance_color(i, Color(c.r, c.g, c.b, dk * 0.95) if on else Color(0, 0, 0, 0))
+
+
+const WARM: Color = Color(1.0, 0.82, 0.5)
+const COOL: Color = Color(0.92, 0.95, 1.0)
+const BIZ_HOURS: Dictionary = {
+	"cafe": [6, 15], "bar": [11, 26], "bakery": [5, 14], "grocery": [7, 21], "general_store": [8, 20], "pharmacy": [9, 19],
+	"clinic": [8, 17], "hotel": [0, 24], "outfitter": [7, 18], "repair_shop": [8, 18], "bank": [9, 17], "law_office": [8, 18],
+	"real_estate": [9, 18], "childcare": [6, 18], "private_school": [7, 16], "funeral_home": [9, 17], "factory": [6, 23],
+	"mill": [6, 18], "sawmill": [6, 18], "warehouse": [6, 22], "trucking": [4, 20], "construction": [6, 17],
+}
+
+
+func _open_at(span: Array, hour: float) -> bool:
+	var h: float = hour if hour >= float(span[0]) else hour + 24.0
+	return h >= float(span[0]) and h < float(span[1])
+
+
+## What share of a building's windows are lit at this hour, and their color.
+func _lit_share(id: int, hour: float) -> Array:
+	var l: Dictionary = w.lot(id)
+	if l.is_empty():
+		return [0.0, WARM]
+	var home_curve: float = 0.0
+	if hour >= 17.0 and hour < 22.0:
+		home_curve = 0.65
+	elif hour >= 22.0 and hour < 23.5:
+		home_curve = 0.3
+	elif hour >= 5.0 and hour < 7.5:
+		home_curve = 0.35
+	elif hour >= 23.5 or hour < 5.0:
+		home_curve = 0.05
+	else:
+		home_curve = 0.1
+	match str(l["use"]):
+		"house", "mayor_house":
+			var lived: bool = str(l["use"]) == "mayor_house"
+			for u in l.get("units", []):
+				if int(u) >= 0:
+					lived = true
+			return [home_curve if lived else 0.0, WARM]
+		"apartment":
+			var units: Array = l.get("units", [])
+			var full: int = 0
+			for u in units:
+				if int(u) >= 0:
+					full += 1
+			return [home_curve * float(full) / maxf(1.0, float(units.size())) + (0.08 if full > 0 else 0.0), WARM]
+		"business":
+			var b: Dictionary = w.biz(int(l["ref"]))
+			if b.is_empty() or str(b["status"]) != "open":
+				return [0.0, COOL]
+			var t: String = str(b["type"])
+			if t == "landlord":
+				return [home_curve, WARM]
+			if _open_at(BIZ_HOURS.get(t, [8, 18]), hour):
+				return [0.85 if t != "hotel" else 0.25 + home_curve * 0.6, WARM if ["cafe", "bar", "hotel", "bakery"].has(t) else COOL]
+			# after hours: about a third leave a light on for security or cleaning
+			var keeps: bool = fposmod(float(int(b["id"]) * 7919), 3.0) < 1.0 or t == "bank" or t == "pharmacy"
+			return [0.12 if keeps else 0.0, COOL]
+		"civic":
+			match str(l.get("building", "")):
+				"school":
+					return [0.8 if hour >= 7.0 and hour < 16.5 else 0.05, COOL]
+				"clinic":
+					return [0.7 if hour >= 8.0 and hour < 17.0 else 0.15, COOL]
+				"station":
+					return [0.6, WARM]
+				"depot":
+					return [0.1, COOL]
+			return [0.5 if hour >= 8.0 and hour < 17.0 else 0.08, COOL]
+	return [0.0, WARM]

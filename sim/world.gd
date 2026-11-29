@@ -124,7 +124,7 @@ func set_profile(act: Dictionary) -> Dictionary:
 
 
 ## Game modes. "classic" starts in Prairie Hollow with about 100 people; "founder"
-## starts on empty prairie with only the player and their lottery money.
+## starts on empty prairie with only the player and their starting money.
 static func default_mode() -> Dictionary:
 	return {"start": "classic", "elections": false, "lottery": LTMoney.dollars(1000000.0), "real_calendar": false, "player_name": "Sam Carter"}
 
@@ -227,7 +227,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 	ledger.tracked["city"] = {"in": {}, "out": {}}
 	city["outside_at_start"] = ledger.bal("outside")
 	if str(mode["start"]) == "founder":
-		chronicle_add("%s won %s in the lottery and had an idea: start a town. %s bought a stretch of prairie on the county road and parked a camper on it. Population: 1." % [player["name"], LTMoney.fmt(int(mode["lottery"])), player_pronoun("subject").capitalize()], "town", true, [])
+		chronicle_add("%s bought a stretch of prairie on the county road with %s to build a town on, and parked a camper on it. Population: 1." % [player["name"], LTMoney.fmt(int(mode["lottery"]))], "town", true, [])
 	else:
 		chronicle_add("The town of %s begins. %d people in %d households, and you, the mayor. Most adults with jobs drive to work outside town. There is no grocery, no school, and no clinic." % [city["name"], alive_count(), households.size()], "town", true, [])
 

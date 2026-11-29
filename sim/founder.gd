@@ -1,6 +1,6 @@
 class_name LTFounder
 extends RefCounted
-## Founding a town from nothing. The player won the lottery and bought prairie.
+## Founding a town from nothing. The player bought prairie and has money to build on it.
 ## Settlers come on their own when the land is zoned, cheap and within reach of work.
 ## They buy a lot from the town fund and hire a builder; the bank carries the
 ## construction loan and it becomes their mortgage. At 25 residents the town
@@ -45,7 +45,7 @@ static func setup(w: LTWorld) -> void:
 	w.city["jobs"] = []
 	w.city["income_12m"] = 0
 	w.city["spend_12m"] = 0
-	w.ledger.pay("outside", "city", int(w.mode["lottery"]), "founder's lottery money")
+	w.ledger.pay("outside", "city", int(w.mode["lottery"]), "founder's starting money")
 
 
 static func daily(w: LTWorld) -> void:

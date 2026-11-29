@@ -1,6 +1,6 @@
 class_name LTMayorAI
 ## The Sim mayor: in autonomous mode a random Sim (made from a mayor seed) wins the
-## lottery, founds the town and makes every decision the player would, from their
+## land, founds the town and makes every decision the player would, from their
 ## own personality. Every choice goes through the same mayor actions the player
 ## uses, so it is logged, replayable and saved like the player's, and each one is
 ## written in the town chronicle with the reason.
