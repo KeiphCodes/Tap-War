@@ -598,6 +598,9 @@ static func _make_landmarks(w: LTWorld, map_seed: int, avoid: Rect2) -> Array:
 		c["name"] = "District %d schoolhouse, closed since %d" % [rng.randi_range(3, 41), rng.randi_range(1952, 1968)]
 	for c in place.call("windmill", rng.randi_range(2, 4), 120.0, false, 0.0):
 		c["name"] = "windmill and stock tank"
+	# a few places the families left: an empty house, a fallen barn, lilacs by the door
+	for c in place.call("ruin", rng.randi_range(1, 3), 150.0, true, 0.0):
+		c["name"] = "abandoned homestead"
 	# cabins and a boat ramp on the big lake
 	var lakes: Array = t(w)["lakes"]
 	if not lakes.is_empty():

@@ -35,6 +35,7 @@ func _init() -> void:
 	_rail_and_growth()
 	_random_land_and_passengers()
 	_lot_leases()
+	_lore()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -812,6 +813,31 @@ func _lot_leases() -> void:
 	var ok: bool = rate_ok and leasing and blocked and bought and free_now and kept
 	_check("Land leases: a business on city land pays about 6% a year, owning the land ends the lease, lease-only lots cannot be bought, a closed owner keeps and lists the land", ok,
 		"Rate about 6%%: %s. Leasing at first: %s. Lease-only blocks a sale: %s. Bought: %s, then no lease: %s. After closing, owner kept it for sale: %s." % [rate_ok, leasing, blocked, bought, free_now, kept], w)
+
+
+func _lore() -> void:
+	# the old places and the animals have their own stories: the same within a
+	# game, different in another game on the very same map
+	var a: LTWorld = LTWorld.new()
+	a.new_town(101, {}, {"start": "founder", "map_seed": 5555})
+	var b: LTWorld = LTWorld.new()
+	b.new_town(202, {}, {"start": "founder", "map_seed": 5555})
+	var n: int = LTTerrain.landmarks(a).size()
+	var same: bool = true
+	var differ: int = 0
+	var empty: int = 0
+	for i in n:
+		var s1: Dictionary = LTLore.landmark(a, i)
+		if s1.is_empty() or s1["story"].is_empty():
+			empty += 1
+		if s1 != LTLore.landmark(a, i):
+			same = false
+		if s1.get("story", []) != LTLore.landmark(b, i).get("story", []):
+			differ += 1
+	var deer: Dictionary = LTLore.animal(a, "deer", 1, 8.0)
+	var ok: bool = n > 0 and same and differ >= n - 1 and empty == 0 and deer.has("health")
+	_check("Stories: every old farm, church, school and cabin has a history, the same each time in one game and different in a new game; animals have their own records", ok,
+		"%d places, %d told differently in another game, %d without a story. A deer: %s." % [n, differ, empty, str(deer.get("facts", []))], a)
 
 
 func _business_buildings() -> void:

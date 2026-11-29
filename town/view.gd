@@ -133,6 +133,9 @@ func rebuild(keep_camera: bool = false) -> void:
 	leaf_mm = null
 	wildlife_root = null
 	_bld.clear()
+	animal_kinds.clear()
+	_animal_n = 0
+	_shown_marks.clear()
 	_lights_mm = null
 	_lights_dirty = true
 	for r in [ground_root, road_root, lot_root, people_root, extra_root]:
@@ -896,6 +899,8 @@ func _build_land() -> void:
 ## forest edge, ducks and geese on the lakes, elk and mountain goats on the hills,
 ## and pheasants in the fields. They wander slowly and only near the camera.
 func _build_wildlife() -> void:
+	animal_kinds.clear()
+	_animal_n = 0
 	wildlife_root = Node3D.new()
 	extra_root.add_child(wildlife_root)
 	var tt: Dictionary = LTTerrain.t(w)
@@ -926,6 +931,9 @@ func _animal(kind: String, at: Vector2, rng: RandomNumberGenerator) -> void:
 	var n: Node3D = Node3D.new()
 	n.set_meta("home", at)
 	n.set_meta("kind", kind)
+	n.set_meta("idx", _animal_n)
+	animal_kinds[_animal_n] = kind
+	_animal_n += 1
 	n.set_meta("phase", rng.randf() * 100.0)
 	wildlife_root.add_child(n)
 	match kind:
@@ -2954,6 +2962,24 @@ func _pick(screen: Vector2) -> void:
 	if hit_sim >= 0:
 		main.hud.inspect("sim", hit_sim)
 		return
+	# animals, then the old places: tap near one to read about it
+	if wildlife_root != null and is_instance_valid(wildlife_root):
+		var best_a: float = 30.0
+		var hit_a: int = -1
+		for a in wildlife_root.get_children():
+			var an: Node3D = a
+			if not an.visible or not an.has_meta("idx"):
+				continue
+			var ap: Vector3 = an.global_position + Vector3(0, 0.8, 0)
+			if cam.is_position_behind(ap) or cam.global_position.distance_to(ap) > 400.0:
+				continue
+			var ad: float = cam.unproject_position(ap).distance_to(screen)
+			if ad < best_a:
+				best_a = ad
+				hit_a = int(an.get_meta("idx"))
+		if hit_a >= 0:
+			main.hud.inspect("animal", hit_a)
+			return
 	var from: Vector3 = cam.project_ray_origin(screen)
 	var dir: Vector3 = cam.project_ray_normal(screen)
 	if absf(dir.y) < 0.0001:
@@ -2973,6 +2999,13 @@ func _pick(screen: Vector2) -> void:
 		select_road(-1)
 		select_lot(lid)
 		main.hud.inspect("lot", lid)
+		return
+	for sm in _shown_marks:
+		var mp: Vector3 = sm[1]
+		if Vector2(g.x, g.z).distance_to(Vector2(mp.x, mp.z)) < maxf(10.0, float(sm[2]) * 0.8):
+			select_lot(-1)
+			main.hud.inspect("landmark", int(sm[0]))
+			return
 
 
 ## The street under a ground point, built or planned, or -1.
@@ -3092,6 +3125,9 @@ func _is_night() -> bool:
 # ------------------------------------------------------------------ what was here before the town
 
 var landmark_root: Node3D
+var _shown_marks: Array = []       # [landmark index, a point on it, its size]
+var animal_kinds: Dictionary = {}  # animal id -> kind
+var _animal_n: int = 0
 
 
 ## A town street (not the county road itself) passes within r meters.
@@ -3207,12 +3243,16 @@ func _build_landmarks(buckets: Dictionary) -> void:
 		for sxo in [-0.72, 0.72]:
 			_box(landmark_root, Vector3(0.1, 0.14, ln), Vector3(sxo, 0.6, 0), Color(0.5, 0.48, 0.46))
 		_box(landmark_root, Vector3(3.0, 3.6, 12.0), Vector3(0, 2.4, 0), [Color(0.55, 0.2, 0.15), Color(0.2, 0.3, 0.5), Color(0.75, 0.6, 0.2)][int(b["id"]) % 3])
+	_shown_marks.clear()
+	var mi: int = -1
 	for m in marks:
+		mi += 1
 		var p: Vector2 = Vector2(float(m["x"]), float(m["z"]))
 		var kind: String = str(m["kind"])
-		var r: float = {"farmstead": 45.0, "elevator": 22.0, "church": 24.0, "schoolhouse": 12.0, "windmill": 6.0, "cabin": 8.0, "dock": 8.0, "lookout": 6.0}.get(kind, 10.0)
+		var r: float = {"ruin": 18.0, "farmstead": 45.0, "elevator": 22.0, "church": 24.0, "schoolhouse": 12.0, "windmill": 6.0, "cabin": 8.0, "dock": 8.0, "lookout": 6.0}.get(kind, 10.0)
 		if _taken(buckets, p, r):
 			continue
+		_shown_marks.append([mi, Vector3(p.x, LTTerrain.height(w, p.x, p.y) + 4.0, p.y), r])
 		_bxf = Transform3D(Basis(Vector3.UP, float(m["rot"])), Vector3(p.x, LTTerrain.height(w, p.x, p.y), p.y))
 		match kind:
 			"farmstead":
@@ -3251,6 +3291,18 @@ func _build_landmarks(buckets: Dictionary) -> void:
 				_tree(Vector3(-5.0, 0, -4.0), leaf, 6.5)
 			"windmill":
 				_windmill(Vector3.ZERO)
+			"ruin":
+				# weathered boards, a sagging roof, a barn fallen in, lilacs grown wild
+				_box(landmark_root, Vector3(6.5, 4.0, 5.5), Vector3(0, 2.0, 0), Color(0.55, 0.52, 0.46))
+				_box(landmark_root, Vector3(7.0, 0.3, 6.0), Vector3(0.3, 4.3, 0), Color(0.32, 0.3, 0.28), false, Vector3(0.0, 0.0, 0.16))
+				for wx in [-1.8, 1.8]:
+					_box(landmark_root, Vector3(1.1, 1.2, 0.1), Vector3(wx, 2.4, 2.8), Color(0.06, 0.06, 0.07))
+				_box(landmark_root, Vector3(1.0, 2.0, 0.1), Vector3(0, 1.0, 2.8), Color(0.08, 0.07, 0.06))
+				_box(landmark_root, Vector3(10.0, 3.0, 12.0), Vector3(10.0, 1.2, -9.0), Color(0.45, 0.3, 0.24), false, Vector3(0.12, 0.3, 0.2))
+				_box(landmark_root, Vector3(10.5, 0.3, 12.5), Vector3(10.5, 2.9, -9.0), Color(0.3, 0.28, 0.26), false, Vector3(0.25, 0.3, 0.1))
+				for i in 4:
+					_ball(landmark_root, 1.1, Vector3(-3.8 + float(i) * 0.9, 1.0, 3.6), Color(0.55, 0.42, 0.62) if _season == "Spring" else leaf.lerp(Color(0.25, 0.35, 0.2), 0.4))
+				_tree(Vector3(-6.0, 0, -5.0), leaf.lerp(Color(0.2, 0.3, 0.15), 0.5), 9.0)
 			"cabin":
 				_box(landmark_root, Vector3(6.0, 3.4, 5.0), Vector3(0, 1.7, 0), Color(0.48, 0.32, 0.18))
 				_roof(landmark_root, Vector3(6.6, 2.2, 5.6), Vector3(0, 4.5, 0), Color(0.22, 0.32, 0.24))

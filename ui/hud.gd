@@ -2610,6 +2610,10 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 					_apt_plans(w().lot(int(pp["lot"])), pp["apt"], "THE PLANS")
 		"pet":
 			t = _pet_text(id)
+		"landmark":
+			t = _landmark_text(id)
+		"animal":
+			t = _animal_text(id)
 		"debt":
 			t = _debt_text(id)
 			if not typing:
@@ -2630,6 +2634,38 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 		inspect_text.text = _inkify(_letterhead(str(doc[0]), id, str(doc[1])) + t + str(doc[2]))
 		_ink_tree(inspect_form)
 	_scroll_friendly(inspect_text.get_parent())
+
+
+## A place that was here before the town, and its story.
+func _landmark_text(id: int) -> String:
+	var lr: Dictionary = LTLore.landmark(w(), id)
+	if lr.is_empty():
+		return "Nothing is known about this place."
+	var t: String = "[font_size=22][b]%s[/b][/font_size]\n[color=#e8c35a]%s[/color]\n\n" % [lr["title"], lr["status"]]
+	for f in lr["facts"]:
+		t += "[color=#93a1b5]%s[/color]  %s\n" % [f[0], f[1]]
+	t += "\n[b]Its story[/b]\n"
+	for line in lr["story"]:
+		t += "%s\n\n" % line
+	t += "[color=#93a1b5]Every town's countryside has its own history. A new game tells new stories.[/color]"
+	return t
+
+
+## An animal and how it is doing.
+func _animal_text(id: int) -> String:
+	var kind: String = str(main.view.animal_kinds.get(id, ""))
+	var a: Dictionary = LTLore.animal(w(), kind, id, main.hour)
+	if a.is_empty():
+		return "It ran off."
+	var hc: String = "#0aac23" if int(a["health"]) >= 70 else ("#d28e05" if int(a["health"]) >= 50 else "#eb6263")
+	var t: String = "[font_size=22][b]%s[/b][/font_size]\n\n" % a["title"]
+	for f in a["facts"]:
+		var v: String = str(f[1])
+		if str(f[0]) == "Health":
+			v = "[color=%s]%s[/color]" % [hc, v]
+		t += "[color=#93a1b5]%s[/color]  %s\n" % [f[0], v]
+	t += "\n%s" % a["note"]
+	return t
 
 
 ## [title, stamp, signature] when what is inspected is an official paper, else [].
