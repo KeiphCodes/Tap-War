@@ -1,5 +1,5 @@
 class_name LTTerrain
-## The land itself, made from a map seed: a forest in one corner, a Black Hills
+## The land itself, made from a map seed: a forest in one corner, a
 ## style mountain in another, and one or two lakes. The same seed always makes the
 ## same map. Heights are in meters, like everything else.
 ##
@@ -72,7 +72,7 @@ static func setup(w: LTWorld, map_seed: int, avoid: Rect2) -> void:
 			lk["rz"] = float(lk["rz"]) * 0.97
 	w.config["terrain"] = {
 		"seed": map_seed, "forest": forest, "mountain": mountain, "lakes": lakes,
-		"forest_name": "%s State Forest" % ["Black Pine", "Bear Butte", "Spearfish", "Deadwood", "Harney", "Custer"][rng.randi_range(0, 5)],
+		"forest_name": "%s State Forest" % ["Black Pine", "Elk Ridge", "Timber Creek", "Grey Wolf", "Cedar Hollow", "Iron Mountain"][rng.randi_range(0, 5)],
 		"park_name": "%s State Park" % ["Eagle Peak", "Granite Ridge", "Elk Mountain", "Thunder Butte", "Iron Hill"][rng.randi_range(0, 4)],
 	}
 	w.config["map_seed"] = map_seed
@@ -590,7 +590,7 @@ static func _make_landmarks(w: LTWorld, map_seed: int, avoid: Rect2) -> Array:
 		var ex: float = rng.randf_range(120.0, MAP_W - 120.0)
 		var ep: Vector2 = Vector2(ex, rz + (14.0 if rz > road_z() else -14.0))
 		if not keep.grow(-40.0).has_point(ep) and water_distance(w, ep.x, ep.y) > 30.0 and height(w, ep.x, ep.y) < BUILD_MAX_HEIGHT:
-			out.append({"kind": "elevator", "x": ep.x, "z": ep.y, "rot": 0.0, "name": "%s Grain Co op elevator" % ["Farmers", "Prairie", "Valley", "Dakota"][rng.randi_range(0, 3)]})
+			out.append({"kind": "elevator", "x": ep.x, "z": ep.y, "rot": 0.0, "name": "%s Grain Co op elevator" % ["Farmers", "Prairie", "Valley", "Heartland"][rng.randi_range(0, 3)]})
 			break
 	for c in place.call("church", 1, 220.0, false, 140.0):
 		c["name"] = "%s Lutheran Church and cemetery" % ["St. John's", "Trinity", "Zion", "Our Savior's", "Bethany"][rng.randi_range(0, 4)]

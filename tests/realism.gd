@@ -1,6 +1,6 @@
 extends SceneTree
 ## Measures how often things happen in the game and compares each rate with real
-## figures for the United States and South Dakota.
+## figures for the United States.
 ##
 ## The world is held to reality: weather, storms, blizzards, tornadoes, fires,
 ## workplace accidents, the county economy and the starting population. A rate
@@ -74,12 +74,12 @@ func _weather() -> void:
 				bliz += 1
 	var y: float = float(years)
 	rows.append("Weather, %d simulated years:" % years)
-	_row("Thunderstorm days a year", float(thunder) / y, 30.0, 50.0, "about 40 in Sioux Falls")
+	_row("Thunderstorm days a year", float(thunder) / y, 30.0, 50.0, "about 40 on the northern plains")
 	_row("Days with snow a year", float(snow) / y, 25.0, 45.0, "about 34")
 	_row("Days with rain, thunder or snow a year", float(precip) / y, 85.0, 120.0, "about 100")
 	_row("Thunderstorm days in Dec to Feb a year", float(winter_thunder) / y, 0.0, 0.5, "almost none")
 	_row("Severe thunderstorms hitting town a year", float(severe) / y, 1.0, 2.0, "1 to 2")
-	_row("Blizzards a year", float(bliz) / y, 1.0, 2.0, "1 to 2 in eastern South Dakota")
+	_row("Blizzards a year", float(bliz) / y, 1.0, 2.0, "1 to 2 on the northern plains")
 	_row("Tornadoes hitting town per century", float(tornado) / y * 100.0, 0.0, 1.0, "well under 1")
 	rows.append("")
 
@@ -152,18 +152,18 @@ func _town() -> void:
 	var per: Callable = func(key: String, base: float, scale: float) -> float: return float(c.get(key, 0)) / base / y * scale
 	rows.append("A town of about %d people (%d adults, %d workers, %d homes, %d renting, %d businesses), %d simulated years:" % [int(pop), int(adults), int(workers), int(homes), int(renters), int(bizn), years])
 	rows.append("Starting population: %d people." % int(tot))
-	_row("Share of people under 10 (%)", float(ages[0]) / tot * 100.0, 9.0, 16.0, "about 13 in rural South Dakota")
-	_row("Share of people 60 and over (%)", float(ages[2]) / tot * 100.0, 17.0, 32.0, "about 25 in rural South Dakota")
-	_info("Births per 1,000 people a year", per.call("births", pop, 1000.0), "12.4 in South Dakota")
-	_info("Deaths per 1,000 people a year", per.call("deaths", pop, 1000.0), "9.5 in South Dakota")
+	_row("Share of people under 10 (%)", float(ages[0]) / tot * 100.0, 9.0, 16.0, "about 12 in the US")
+	_row("Share of people 60 and over (%)", float(ages[2]) / tot * 100.0, 17.0, 32.0, "about 24 in the US, more in rural towns")
+	_info("Births per 1,000 people a year", per.call("births", pop, 1000.0), "about 11 in the US")
+	_info("Deaths per 1,000 people a year", per.call("deaths", pop, 1000.0), "about 9 in the US")
 	_info("Marriages per 1,000 people a year", per.call("marriages", pop, 1000.0), "6.1")
 	_info("Divorces per 1,000 people a year", per.call("divorces", pop, 1000.0), "2.4")
-	_info("Property crimes per 1,000 people a year", per.call("thefts", pop, 1000.0), "about 18 in South Dakota, less in small towns")
+	_info("Property crimes per 1,000 people a year", per.call("thefts", pop, 1000.0), "about 19 in the US, less in small towns")
 	_info("Burglaries per 1,000 people a year", per.call("burglaries", pop, 1000.0), "about 3")
 	_info("Assaults with injury per 1,000 people a year", per.call("assaults", pop, 1000.0), "about 2 to 4")
 	_row("Work injuries per 100 workers a year", per.call("injuries", workers, 100.0), 1.0, 5.0, "2.7 (BLS)")
 	_info("New depression cases per 100 adults a year", per.call("depression", adults, 100.0), "about 3")
-	_info("Bankruptcies per 1,000 adults a year", per.call("bankruptcies", adults, 1000.0), "about 1 in South Dakota")
+	_info("Bankruptcies per 1,000 adults a year", per.call("bankruptcies", adults, 1000.0), "about 1 in the US")
 	_info("Foreclosures per 1,000 homes a year", per.call("foreclosures", homes, 1000.0), "about 2 to 3")
 	_info("Evictions per 100 renting households a year", per.call("evictions", maxf(renters, 1.0), 100.0), "about 3 to 4 filings")
 	# fires are rare (a few a year here), so the check uses the model's expected rate

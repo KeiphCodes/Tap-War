@@ -12,7 +12,7 @@ class_name LTMayorAI
 ## - ambition and risk: build big and early, borrow, sidewalks and streetlights
 ## - discipline: alleys, budgets kept balanced, standard materials
 
-const PLACES: Array = ["Sioux Falls", "Rapid City", "Mitchell", "Aberdeen", "Pierre", "Yankton", "Huron", "Brookings", "Watertown", "Spearfish"]
+const PLACES: Array = ["Riverton", "Millbrook", "Ashford", "Fairview", "Oak Harbor", "Lakewood", "Pine Bluff", "Stonebridge", "Elmwood", "Westport"]
 
 
 static func is_on(w: LTWorld) -> bool:

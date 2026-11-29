@@ -1,15 +1,15 @@
 class_name LTHazards
 ## Weather and disasters, with rates taken from the real climate of eastern South
-## Dakota and from US fire statistics. Every number here is a yearly or monthly
+## the plains and from US fire statistics. Every number here is a yearly or monthly
 ## rate a person can check, kept in one place.
 ##
 ## Sources the numbers follow (rounded):
-## - Days with rain, thunder and snow by month: NOAA climate normals for Sioux Falls.
+## - Days with rain, thunder and snow by month: NOAA climate normals for the northern plains.
 ## - Severe thunderstorms (damaging wind or hail an inch or larger) reaching one
 ##   small town: about 1 to 2 a year, mostly May to August (NOAA storm events).
 ## - A tornado touching a given small town: well under once a century; about 1 in
 ##   400 a year is used for a town's whole footprint.
-## - Blizzards: about 1 to 2 a year in eastern South Dakota, November to April.
+## - Blizzards: about 1 to 2 a year on the northern plains, November to April.
 ## - Home fires: about 1 in 400 homes a year reported to a fire department (NFPA),
 ##   more in winter. About 1 in 30 home fires injures someone and about 1 in 125
 ##   kills someone. Most are small kitchen fires; about 1 in 20 destroys the house.
@@ -66,7 +66,7 @@ static func roll_weather(w: LTWorld) -> void:
 
 
 ## Snow on the ground, in inches. Snowfall adds to it, and it melts slowly in deep
-## winter and fast in spring, so the prairie stays white through most of a Dakota
+## winter and fast in spring, so the prairie stays white through most of a plains
 ## winter, the way it really does.
 static func snow_depth(w: LTWorld) -> float:
 	return float(w.region.get("snow_depth", 0.0))

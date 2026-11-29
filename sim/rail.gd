@@ -1,6 +1,6 @@
 class_name LTRail
 extends RefCounted
-## The railroad as it really works in South Dakota.
+## The railroad as it really works in rural America.
 ##
 ## - The track belongs to a private railroad. Nobody in town can start one. Some
 ##   maps have no railroad at all: the town has to talk a railroad into building
@@ -18,10 +18,10 @@ extends RefCounted
 ##   job goes out to bid. Shippers pay the city a fee for every car they load.
 ## - Some maps have a light branch line. If too few cars move on it, the railroad
 ##   files to abandon it; the mayor can ask the state to buy the line, as South
-##   Dakota did with hundreds of miles of track in the 1980s, and lease it to a
+##   plains states did with hundreds of miles of track in the 1980s, and lease it to a
 ##   short line railroad. If nobody saves it, the rails come up.
 
-const RAILROAD: String = "Dakota and Western Railroad"
+const RAILROAD: String = "Great Plains and Western Railroad"
 const SHORT_LINE: String = "Prairie Short Line"
 const REACH: float = 45.0           # a spur needs a lot right beside the right of way
 const SPUR_PER_M: int = 98000        # $980 a meter of track, ties and ballast
@@ -336,7 +336,7 @@ static func _state_answer(w: LTWorld) -> void:
 		if str(b["status"]) == "open" and SHIPPERS.has(str(b["type"])):
 			shippers += 1
 	if cars >= 450 and (shippers > 0 or w.residents() >= 150) and w.rng.randf() < 0.7:
-		rr["owner"] = "State of South Dakota"
+		rr["owner"] = "the State"
 		rr["abandon_day"] = -1
 		_note(w, "The state bought the branch line and leased it to the %s. The trains keep running through %s." % [SHORT_LINE, w.city["name"]])
 	else:

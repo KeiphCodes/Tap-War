@@ -13,7 +13,7 @@ extends RefCounted
 ## The building record is lot["apt"]; lot["units"][i] is the household in unit i.
 
 ## Unit types: square feet, bedrooms, baths, and the going rent in a small South
-## Dakota town in 2026 (dollars a month, before the building's own premium).
+## plains town in 2026 (dollars a month, before the building's own premium).
 const TYPES: Dictionary = {
 	"studio": {"label": "Studio", "sqft": 450, "beds": 0, "baths": 1.0, "rent": 650, "short": "Studio"},
 	"1br": {"label": "One-bedroom", "sqft": 650, "beds": 1, "baths": 1.0, "rent": 780, "short": "1 BR"},

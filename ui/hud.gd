@@ -944,7 +944,7 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 	var hb1: HBoxContainer = HBoxContainer.new()
 	hb1.add_child(_lbl("Your name"))
 	var pname: LineEdit = LineEdit.new()
-	pname.text = "Sam Dakota"
+	pname.text = "Sam Carter"
 	pname.custom_minimum_size = Vector2(220, 0)
 	hb1.add_child(pname)
 	vb.add_child(hb1)
@@ -959,7 +959,7 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 	who.add_child(age)
 	who.add_child(_lbl("From"))
 	var home: LineEdit = LineEdit.new()
-	home.text = "Sioux Falls"
+	home.text = "Riverton"
 	home.custom_minimum_size = Vector2(130, 0)
 	who.add_child(home)
 	vb.add_child(who)
@@ -1011,7 +1011,7 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 			"elections": rule.selected == 1,
 			"lottery": [LTMoney.dollars(250000.0), LTMoney.dollars(1000000.0), LTMoney.dollars(5000000.0)][lotto.selected],
 			"real_calendar": cal.button_pressed,
-			"player_name": pname.text.strip_edges() if pname.text.strip_edges() != "" else "Sam Dakota",
+			"player_name": pname.text.strip_edges() if pname.text.strip_edges() != "" else "Sam Carter",
 			"map_seed": int(seed_edit.text.strip_edges()) if seed_edit.text.strip_edges().is_valid_int() else 0,
 			"player_pronouns": ["they", "she", "he"][pron.selected],
 			"player_age": int(age.value),

@@ -126,7 +126,7 @@ func set_profile(act: Dictionary) -> Dictionary:
 ## Game modes. "classic" starts in Prairie Hollow with about 100 people; "founder"
 ## starts on empty prairie with only the player and their lottery money.
 static func default_mode() -> Dictionary:
-	return {"start": "classic", "elections": false, "lottery": LTMoney.dollars(1000000.0), "real_calendar": false, "player_name": "Sam Dakota"}
+	return {"start": "classic", "elections": false, "lottery": LTMoney.dollars(1000000.0), "real_calendar": false, "player_name": "Sam Carter"}
 
 
 func residents() -> int:
@@ -204,7 +204,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 	LTProjects.setup_companies(self)
 	player = {"name": str(mode["player_name"]), "home_lot": -1, "since": 0, "title": "founder",
 		"pronouns": str(mode.get("player_pronouns", "they")), "age": int(mode.get("player_age", 38)),
-		"hometown": str(mode.get("player_hometown", "Sioux Falls")), "color": str(mode.get("player_color", "blue"))}
+		"hometown": str(mode.get("player_hometown", "Riverton")), "color": str(mode.get("player_color", "blue"))}
 	city["elections"] = bool(mode["elections"])
 	if bool(mode.get("autonomous", false)):
 		var ms: int = int(mode.get("mayor_seed", 0))

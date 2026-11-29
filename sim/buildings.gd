@@ -460,7 +460,7 @@ static func _expand(w: LTWorld, b: Dictionary) -> void:
 
 
 const PRODUCERS: Array = ["farm", "factory", "mill", "sawmill", "quarry"]
-const ACRE_PRICE: int = 550000          # $5,500 an acre of South Dakota cropland
+const ACRE_PRICE: int = 550000          # $5,500 an acre of plains cropland
 
 
 static func height_limit(w: LTWorld) -> int:

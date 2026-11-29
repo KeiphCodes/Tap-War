@@ -6,7 +6,7 @@ extends RefCounted
 
 const EMPLOYERS: Array = [
 	{"name": "Great Plains Meatpacking", "titles": ["factory worker", "line cook"], "jobs": 900},
-	{"name": "Dakota Window Works", "titles": ["factory worker", "construction laborer"], "jobs": 400},
+	{"name": "Prairie Window Works", "titles": ["factory worker", "construction laborer"], "jobs": 400},
 	{"name": "County Medical Center", "titles": ["nursing aide", "office clerk"], "jobs": 600},
 	{"name": "Northern Freight Lines", "titles": ["truck driver", "warehouse worker"], "jobs": 350},
 	{"name": "Valley Co-op", "titles": ["farm hand", "store clerk", "warehouse worker"], "jobs": 300},

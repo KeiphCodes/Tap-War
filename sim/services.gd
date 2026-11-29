@@ -246,7 +246,7 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 			if int(w.city["laws"].get("mining", 1)) < 2:
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city does not allow gold mining"}
 			gross = 22.0 * 9.0 * float(GOLD_UNIT) * float(w.region.get("gold_price", 1.0))
-			return {"gross": gross / float(count + 1), "margin": 0.35, "why": "prospectors found gold in the hills, as people did across the Black Hills", "doubt": "a mine takes millions and outside investors"}
+			return {"gross": gross / float(count + 1), "margin": 0.35, "why": "prospectors found gold in the hills, as prospectors once did all over the West", "doubt": "a mine takes millions and outside investors"}
 		"bank":
 			if not bool(w.city["laws"].get("bank_charter", 0)):
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city has not chartered a local bank"}

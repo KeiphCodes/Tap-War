@@ -1,6 +1,6 @@
 class_name LTGov
 extends RefCounted
-## Town government the way a small South Dakota town really runs: an elected mayor
+## Town government the way a small American town really runs: an elected mayor
 ## who can serve two four-year terms in a row, an elected town board once the
 ## town is big enough to fill one, and officials the mayor appoints with the
 ## board's consent: a finance officer who keeps the books, a police chief, and a

@@ -5,7 +5,7 @@ extends RefCounted
 ## A family designs its house from its own life: how many people and how old,
 ## what they earn, their personalities, their skills and hobbies, whether a
 ## grandparent lives with them. Every room and feature has a real price (South
-## Dakota, about 2026), and the bank caps what they can borrow, so they trim the
+## plains, about 2026), and the bank caps what they can borrow, so they trim the
 ## wish list until it fits. Each choice is written down with the reason.
 ##
 ## The house is placed on its own lot by the family: how far back from the street,

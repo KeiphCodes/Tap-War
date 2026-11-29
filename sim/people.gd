@@ -1183,7 +1183,7 @@ static func _maybe_birth(w: LTWorld, m: Dictionary) -> Dictionary:
 	score *= [1.3, 1.1, 0.7, 0.35, 0.15, 0.05][mini(kids, 5)]
 	score *= 0.6 + float(m["traits"]["kindness"] + sp["traits"]["kindness"]) / 250.0
 	score *= 0.8 + LTCivic.family_friendliness(w) * 0.4
-	# couples here have about as many children as couples in South Dakota do
+	# couples here have about as many children as couples in the US do
 	if w.rng.randf() >= 0.0006 * score:
 		return {}
 	var reason: String = "the couple had a home and enough money security to feel ready"
@@ -1219,7 +1219,7 @@ static func give_birth(w: LTWorld, m: Dictionary, sp: Dictionary) -> Dictionary:
 	return baby
 
 
-## About 6 marriages a year per 1,000 people (US and South Dakota): each single
+## About 6 marriages a year per 1,000 people (US): each single
 ## adult has a small monthly chance of settling down, higher when sociable, and
 ## marries the compatible single they like best.
 const MARRY_MONTHLY: float = 0.0024

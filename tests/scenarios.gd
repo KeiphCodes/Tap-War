@@ -372,7 +372,7 @@ func _every_type() -> void:
 
 func _founder_mode() -> void:
 	var w: LTWorld = LTWorld.new()
-	w.new_town(SEED, {}, {"start": "founder", "elections": true, "town_name": "New Hope", "player_name": "Sam Dakota"})
+	w.new_town(SEED, {}, {"start": "founder", "elections": true, "town_name": "New Hope", "player_name": "Sam Carter"})
 	var start_pop: int = w.residents()
 	var start_cash: int = w.ledger.bal("city")
 	var n: Callable = func(i, j): return LTGeography.node_id(w, i, j)
