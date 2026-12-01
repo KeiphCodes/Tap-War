@@ -1,5 +1,5 @@
 {
-  "appId": "com.trialbyanvil.game",
+  "appId": "com.trialbyanvil.forge",
   "appName": "Trial by Anvil",
   "webDir": "www",
   "android": { "backgroundColor": "#120c09" }
