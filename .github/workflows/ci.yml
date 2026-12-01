@@ -60,6 +60,7 @@ jobs:
       - name: Publish the web build to the gh-pages branch
         if: github.ref == 'refs/heads/main'
         run: |
+          git fetch -q origin gh-pages && git archive origin/gh-pages anvil | tar -x -C build/web || true
           cd build/web
           touch .nojekyll
           git init -q -b gh-pages
