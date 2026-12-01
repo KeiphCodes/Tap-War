@@ -531,7 +531,8 @@ function camUpdate(dt){if(!CT.on)return;CT.t=Math.min(1,CT.t+dt/CT.dur);const k=
 let E=null,B=null,paused=false,mode=null,TL=1,WAITBTN=false;
 const P={x:0,z:2,yaw:0,pitch:-.08,carry:null,wood:null,stepT:0};
 const FIRE={f:.25,Tf:1750,bellows:false,btn:false,warn:0};
-const CS=()=>SAVE.pace==='quick'?24:12; // competition-clock seconds per real second
+const CS=()=>SAVE.pace==='quick'?4.5:1; // competition-clock seconds per real second (realistic = true 3 hours)
+let CLKDT=0;
 function newBlade(id){const st=steelById(id);return{steel:st,ch:E.ch,t:targetW(E.ch),h:new Array(N).fill(1),Ts:new Array(N).fill(70),T:70,Tmax:70,Tmin:70,burn:0,cold:0,over:0,miss:0,perfect:0,strikes:0,phBlows:0,stress:0,grain:0,forged:false,quenched:false,quenchant:null,cracked:false,delam:false,warp:0,qErr:0,underHard:0,norm:0,normHot:false,hrcQ:0,tempers:0,temperT:0,ovenT:0,ground:false,bev:new Array(N).fill(0),gq:new Array(N).fill(0),blued:new Array(N).fill(false),sharp:new Array(N).fill(0),grit:-1,gritStrokes:0,sandMiss:0,sanded:false,etched:false,fluxed:false,weld:st.weld?new Array(N).fill(0):null,coldShut:0,teeth:st.teeth?1:0,handle:null,handleFit:false,handleDone:false,pins:[null,null,null],loc:'hand',inLiquid:false,texDirty:true};}
 function profileMatch(b){let err=0,under=0;for(let i=0;i<N;i++){err+=Math.abs(b.h[i]-b.t[i]);under+=Math.max(0,b.t[i]-b.h[i]-.015);}err/=N;under/=N;return{err,under,score:clamp(10*(1-err*5-under*6),0,10)};}
 function startClock(sec,onUp){E.clock=sec;E.clockOn=true;E.onUp=onUp;E.lastTick=99;}
@@ -568,7 +569,7 @@ function worldStep(dt){const st=B.steel;
  if(B.loc==='forge'&&!B.quenched){if(B.Tmax>st.burn){B.burn+=dt*(B.Tmax-st.burn)/260/3;FIRE.warn-=dt;if(Math.random()<dt*25)sparks(new V3(FORGE.x,1.25,-4.75),2,{speed:1.5,c:[1,1,.9]});if(FIRE.warn<=0){FIRE.warn=1.4;popup('Burning the steel!','#ff5a4d');buzz(30);}}
   if(B.forged&&B.Tmax>st.aus[1]+150)B.grain+=dt*.007*(B.Tmax-st.aus[1]-150)/50;}
  if(B.forged&&!B.quenched){if(B.Tmin>CURIE+40)B.normHot=true;if(B.normHot&&B.Tmax<1000&&B.loc!=='forge'){B.normHot=false;if(B.norm<3){B.norm++;B.grain=Math.max(0,B.grain-.35);B.stress=Math.max(0,B.stress-.35);popup(`Normalizing cycle ${B.norm} of 3 done`,'#9ad0ff');sfx.good();}}}
- if(B.loc==='oven'){if(B.T>B.temperT-60){B.ovenT+=dt*CS()*1.2;if(B.ovenT>=3600){B.ovenT=0;B.tempers++;B.texDirty=true;popup(`Temper cycle ${B.tempers} done · ${f1(hrcNow())} HRC`,'#86e39a');sfx.good();}}}}
+ if(B.loc==='oven'){if(B.T>B.temperT-60){B.ovenT+=CLKDT;if(B.ovenT>=3600){B.ovenT=0;B.tempers++;B.texDirty=true;popup(`Temper cycle ${B.tempers} done · ${f1(hrcNow())} HRC`,'#86e39a');sfx.good();}}}}
 
 /* ================= interactables ================= */
 const IT=[];
@@ -868,6 +869,30 @@ MO.test={
 };
 
 
+/* ================= saving a run in progress ================= */
+const RUNKEY='trial-by-anvil-run';
+function saveRun(extra){if(!E)return;try{
+ const b=B?Object.assign({},B,{steel:B.steel.id,ch:null,handle:B.handle?B.handle.id:null,loc:['forge','hook','oven','bench','hand'].includes(B.loc)?B.loc:'hand',inLiquid:false}):null;
+ const e=Object.assign({ch:E.ch.id,myst:E.myst?E.myst.id:null,cast:E.cast,round:E.round,clock:E.clock,ti:E.ti,res:E.res,rres:E.rres,rival:E.rival?E.rival.name:null,grind:E.grind,testDone:E.testDone,won:E.won},extra||{});
+ localStorage.setItem(RUNKEY,JSON.stringify({e,b,p:{x:P.x,z:P.z,yaw:P.yaw,carry:P.carry==='blade'||P.carry==='wood'?P.carry:null,wood:P.wood?P.wood.id:null},f:FIRE.Tf,pace:SAVE.pace,t:Date.now()}));}catch(err){}}
+function clearRun(){try{localStorage.removeItem(RUNKEY);}catch(err){}}
+function loadRun(){try{const r=JSON.parse(localStorage.getItem(RUNKEY)||'null');return r&&r.e&&r.e.cast?r:null;}catch(err){return null;}}
+function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
+ E={ch:CH.find(c=>c.id===e.ch)||CH[0],myst:e.myst?steelById(e.myst):null,cast:e.cast,round:e.round,clock:e.clock,clockOn:false,ti:e.ti||0,res:e.res||[],rres:e.rres,grind:e.grind,hinted:true,testDone:e.testDone,won:e.won};
+ E.you=E.cast.find(c=>c.you);E.rival=e.rival?E.cast.find(c=>c.name===e.rival):null;B=null;resetWorld();
+ RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;r.l.visible=false;}});
+ if(Rn.b){B=Object.assign(newBlade(Rn.b.steel),Rn.b,{steel:steelById(Rn.b.steel),ch:E.ch,handle:Rn.b.handle?HANDLES.find(h=>h.id===Rn.b.handle):null,texDirty:true});
+  rebuildBlade();buildGhost();updatePins();put(B.loc);buildMyst(null);RACK.forEach(r=>{if(r.steel.id===B.steel.id)r.g.visible=false;});}
+ P.x=Rn.p.x;P.z=Rn.p.z;P.yaw=Rn.p.yaw;P.pitch=-.1;P.carry=Rn.p.carry;P.wood=Rn.p.wood?HANDLES.find(h=>h.id===Rn.p.wood):null;FIRE.Tf=Rn.f||1750;
+ if(P.wood){carryWood.material.color.setHex(P.wood.col);carryWood.visible=true;}WOOD.forEach(w=>w.m.visible=!(P.wood===w.h||(B&&B.handleFit&&B.handle===w.h)));
+ if(e.pendingFinish){finishEpisode();return;}
+ if(e.pendingNext){nextRound(e.pendingNext);return;}
+ hud.hidden=false;$('#hRound').textContent=(E.round===3?'Final · ':'Round '+E.round+' · ')+E.ch.name;
+ if(E.round===3){$('#hClock').textContent='';}else startClock(E.clock,()=>E.round===1?endRound1(true):endRound2(true));
+ setMode('walk');popup('Welcome back','#ffd23f');}
+let saveT=0;
+window.addEventListener('pagehide',()=>{if(E&&!E.judging&&(E.clockOn||E.round===3))saveRun();});
+
 /* ================= flow ================= */
 const aiScore=s=>clamp(10*(s+gauss()*.085),1.5,9.9);
 function resetWorld(){if(bladeG.parent)bladeG.parent.remove(bladeG);RACK.forEach(r=>r.g.visible=SAVE.steels.includes(r.steel.id));WOOD.forEach(w=>w.m.visible=true);carryWood.visible=false;tongs.visible=false;
@@ -880,13 +905,13 @@ function startEpisode(){
  const rivals=names.map((n,i)=>({name:n,job:pick(JOBS),skill:clamp(base+gauss()*.06,.45,.93),col:cols[i+1],alive:true,s:{}}));
  const you={name:'You',job:'your shop',you:true,col:cols[0],alive:true,s:{}};
  const myst=SAVE.ep>=1&&Math.random()<.4?pick(MYST):null;
- E={ch,myst,cast:[you,...rivals],you,round:1,clock:0,clockOn:false,ti:0};B=null;resetWorld();setMode('menu');
+ clearRun();E={ch,myst,cast:[you,...rivals],you,round:1,clock:0,clockOn:false,ti:0};B=null;resetWorld();setMode('menu');
  const owned=STEELS.filter(s=>SAVE.steels.includes(s.id));
  sheet(`<p class="muted">Episode ${SAVE.ep+1} · tonight's challenge</p><h2>${esc(ch.name)}</h2>${silSVG(ch)}<p class="lead">${esc(ch.blurb)}</p>
   <div class="cast">${E.cast.map(c=>`<div class="who">${avatar(c)}<b>${esc(c.name)}</b>${esc(c.job)}</div>`).join('')}</div>
   ${myst?`<h3>Mystery material: ${esc(myst.name)}</h3><p>${esc(myst.blurb)} It's in the crate by the forge. Rack steel is off limits tonight.</p>`:`<p>Your rack holds ${owned.map(s=>esc(s.id.toUpperCase())).join(', ')}.</p>`}
   <h3>Round 1 · 3 hours on the clock</h3><p>Forge the blade to the drawing (anvil or power hammer), true the profile on the grinder, normalize if you have time, then bring it to hardening heat (check with the magnet) and quench. Present it at the judges' table. Steel cools at real rates: thin sections lose heat in seconds.</p>
-  <p class="muted">The clock runs ${CS()}× real time (${Math.round(10800/CS()/60)} minutes per round). Final tests: ${ch.tests.map(t=>esc(TESTS[t].name.toLowerCase())).join(', ')}.</p>
+  <p class="muted">${SAVE.pace==='quick'?'Quick match: the clock runs 4.5× real time, about 40 minutes per round.':'Realistic: the clock is real time, a full 3 hours per round. Your progress saves as you go, so you can stop and resume.'} Final tests: ${ch.tests.map(t=>esc(TESTS[t].name.toLowerCase())).join(', ')}.</p>
   <div class="row" style="margin-top:12px"><button class="btn" data-a="back"><span>Back</span></button><button class="btn hot" data-a="go"><span>Start the clock</span></button></div>`,
   {back:()=>title(),go:()=>{closeSheet();hud.hidden=false;$('#hRound').textContent='Round 1 · '+ch.name;startClock(10800,()=>endRound1(true));setMode('walk');}});}
 function judgeLines1(Q,pm){const h=hrcNow();return[
@@ -927,9 +952,10 @@ function judge(r){const alive=E.cast.filter(c=>c.alive);const cats=Object.keys(E
  sfx.drum();ranked.forEach((x,i)=>setTimeout(()=>{const el=$('#jr'+i);if(el){el.className=el.className.replace('hide','show');sfx.click();}},500+i*550));
  setTimeout(()=>{out.c.alive=false;const row=document.querySelector('tr[data-out="1"]');if(row)row.className+=' cut';const vd=$('#vd'),jb=$('#jbtn');if(!vd)return;
   RIV.forEach(rv=>{if(rv.c===out.c){rv.s.visible=false;rv.l.visible=false;}});
+  saveRun(out.c.you?{pendingFinish:true}:{pendingNext:r});
   if(out.c.you){sfx.bad();buzz(200);vd.innerHTML=`<div class="verdict bad">Your forge goes cold tonight.</div><p>The judges sent you home in round ${r}.${B.cracked?' A cracked blade is almost always the end.':''}</p>`;jb.innerHTML=`<button class="btn hot" data-a="home"><span>Leave the floor</span></button>`;}
   else{sfx.good();vd.innerHTML=`<div class="verdict good">${esc(out.c.name)} is out.</div><p>${r===1?'Round 2, 3 hours: temper it in the oven, grind the bevels, hand sand, (etch it), fit and pin the handle, then sharpen.':`You're in the final against ${esc(E.cast.find(c=>c.alive&&!c.you).name)}. Take your knife to the test range for three proving tests.`}</p>`;jb.innerHTML=`<button class="btn hot" data-a="next"><span>${r===1?'Start round 2':'To the final'}</span></button>`;}},700+ranked.length*550);}
-function nextRound(r){closeSheet();E.judging=false;put('hand');P.carry='blade';B.Ts.fill(70);B.T=70;P.x=JT.x;P.z=JT.z-1.6;P.yaw=Math.PI;P.pitch=-.1;hud.hidden=false;
+function nextRound(r){closeSheet();E.judging=false;E.res=E.res||[];put('hand');P.carry='blade';B.Ts.fill(70);B.T=70;P.x=JT.x;P.z=JT.z-1.6;P.yaw=Math.PI;P.pitch=-.1;hud.hidden=false;
  if(r===1){E.round=2;$('#hRound').textContent='Round 2 · '+E.ch.name;startClock(10800,()=>endRound2(true));setMode('walk');}
  else{E.round=3;$('#hRound').textContent='Final · '+E.ch.name;$('#hClock').textContent='';$('#hClock').classList.remove('low');E.rival=E.cast.find(c=>c.alive&&!c.you);E.res=[];E.ti=0;E.testDone=false;
   E.rres=E.ch.tests.map(k=>{const t=TESTS[k],fail=t.type!=='sharp'&&Math.random()<.07;return{fail,v:fail?0:aiScore(E.rival.skill)};});P.yaw=Math.PI/2+.6;setMode('walk');}}
@@ -940,7 +966,7 @@ function bladeStats(){const g=E.grind||grindScore(),w=B.quenchant==='water';cons
  const tough=st.tough*tf-(w&&!st.fast?.8:0)-B.warp*2-B.stress*1.8-B.burn*2-B.grain*2-B.teeth*3-(B.cracked?8:0)+hd.tough;
  return{hard,tough,edge:.45*g.score/10+.55*avg(B.sharp),hrc:h};}
 function verdict(){const yf=E.res.some(r=>r.fail),rf=E.rres.some(r=>r.fail);const ys=E.res.reduce((a,r)=>a+r.v,0)/3+totalOf(E.you,2)*.3,rs=E.rres.reduce((a,r)=>a+r.v,0)/3+totalOf(E.rival,2)*.3;
- const won=yf!==rf?!yf:ys>=rs;E.won=won;
+ const won=yf!==rf?!yf:ys>=rs;E.won=won;saveRun({pendingFinish:true});
  const rows=E.ch.tests.map((k,i)=>{const a=E.res[i],b=E.rres[i];return`<tr><td>${esc(TESTS[k].name)}</td><td>${a?a.fail?'Failed':f1(a.v):'-'}</td><td>${b.fail?'Failed':f1(b.v)}</td></tr>`;}).join('');
  toTable();if(won){sfx.fanfare();buzz([100,60,100,60,200]);}else sfx.bad();
  sheet(`<p class="muted">Final · ${esc(E.ch.name)}</p><h2>The judges have decided</h2>
@@ -948,7 +974,7 @@ function verdict(){const yf=E.res.some(r=>r.fail),rf=E.rres.some(r=>r.fail);cons
   <div class="verdict ${won?'good':'bad'}">${won?"You are tonight's champion!":esc(E.rival.name)+' takes the title.'}</div>
   <p>${won?`Your ${esc(E.ch.name.toLowerCase())} ${yf?'took a beating, but held up better':'came through the tests'}. The judges hand you the prize.`:yf?'Your blade failed in testing. In the final, a failure is almost impossible to come back from.':'It was close. Their blade edged yours out on the tests.'}</p>
   <div class="row"><button class="btn hot" data-a="home"><span>Collect winnings</span></button></div>`,{home:()=>finishEpisode()});}
-function finishEpisode(){closeSheet();stopClock();TL=1;let prize,place;
+function finishEpisode(){clearRun();closeSheet();stopClock();TL=1;let prize,place;
  if(E.won){prize=2500+SAVE.ep*150;place='Champion';SAVE.wins++;SAVE.rep+=10;}
  else if(E.round>=3){prize=800;place='Runner-up';SAVE.rep+=4;}
  else if(E.round===2){prize=350;place='Out in round 2';SAVE.rep+=2;}
@@ -960,15 +986,16 @@ function finishEpisode(){closeSheet();stopClock();TL=1;let prize,place;
   ${next?`<p>${next.c<=SAVE.cash?`You can afford the ${esc(next.u.name.toLowerCase())} now (${money(next.c)}).`:`Next upgrade: ${esc(next.u.name.toLowerCase())}, ${money(next.c)}.`}</p>`:''}
   <div class="row"><button class="btn" data-a="shop"><span>Workshop</span></button><button class="btn hot" data-a="play"><span>Next episode</span></button></div>
   <p style="margin-top:10px"><button class="tag" data-a="title">Title screen</button></p>`,{shop:()=>shop(),play:()=>startEpisode(),title:()=>title()});}
-function title(){E=null;B=null;TL=1;hud.hidden=true;$('#tg').hidden=true;if(bladeG.parent)bladeG.parent.remove(bladeG);if(mode&&MO[mode]&&MO[mode].exit&&mode!=='menu')MO[mode].exit();mode=null;setMode('menu');buildMyst(null);const st=SAVE;
+function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg').hidden=true;if(bladeG.parent)bladeG.parent.remove(bladeG);if(mode&&MO[mode]&&MO[mode].exit&&mode!=='menu')MO[mode].exit();mode=null;setMode('menu');buildMyst(null);const st=SAVE;
  sheet(`<h1>Trial by Anvil</h1><p class="lead">Four smiths. One forge. Walk the shop floor, swing the hammer, and hope your blade survives the tests.</p>
   <div class="stats"><div class="stat"><b>${money(st.cash)}</b><span>Cash</span></div><div class="stat"><b>${st.wins}</b><span>Titles</span></div><div class="stat"><b>${st.ep}</b><span>Episodes</span></div><div class="stat"><b>${st.rep}</b><span>Reputation</span></div></div>
-  <div class="row"><button class="btn hot" data-a="play"><span>${st.ep?'Next episode':'Enter the competition'}</span><small>episode ${st.ep+1}</small></button><button class="btn" data-a="shop"><span>Workshop</span><small>upgrades and steel</small></button></div>
+  ${run?`<div class="row" style="margin-bottom:10px"><button class="btn hot" data-a="resume" style="max-width:none"><span>Resume episode</span><small>${esc((CH.find(c=>c.id===run.e.ch)||CH[0]).name)} · ${run.e.round===3?'final':'round '+run.e.round+' · '+fmtClock(run.e.clock)+' left'} · ${run.pace==='quick'?'quick':'realistic'}</small></button></div>`:''}
+  <div class="row"><button class="btn ${run?'':'hot'}" data-a="play"><span>${run?'New episode':st.ep?'Next episode':'Enter the competition'}</span><small>${run?'abandons the saved one':'episode '+(st.ep+1)}</small></button><button class="btn" data-a="shop"><span>Workshop</span><small>upgrades and steel</small></button></div>
   ${/github\.io$/.test(location.hostname)?'<p style="margin-top:12px"><a class="tag" style="font-size:14px;padding:8px 14px;text-decoration:none" href="trial-by-anvil.apk" download>Get the Android app (APK)</a></p>':''}
-  <h3>Round length</h3><div class="row"><button class="btn ${st.pace!=='quick'?'hot':''}" data-a="pace" data-v="real"><span>15 minutes</span><small>realistic</small></button><button class="btn ${st.pace==='quick'?'hot':''}" data-a="pace" data-v="quick"><span>7½ minutes</span><small>quick</small></button></div>
+  <h3>Game mode</h3><div class="row"><button class="btn ${st.pace!=='quick'?'hot':''}" data-a="pace" data-v="real"><span>Realistic</span><small>3 real hours per round</small></button><button class="btn ${st.pace==='quick'?'hot':''}" data-a="pace" data-v="quick"><span>Quick match</span><small>about 40 min per round</small></button></div>
   <h3>Controls</h3><div class="keys">${TOUCH?'<b>Left thumb</b><span>walk</span><b>Right thumb</b><span>look around</span><b>Use</b><span>work a station, pick up, put down</span><b>Blower</b><span>hold it while your steel is in the fire</span><b>Wait</b><span>hold to fast-forward while steel heats, cools or tempers</span><b>Anvil</b><span>press on the steel, hold to raise the hammer, let go to strike</span><b>Power hammer</b><span>drag to feed, hold the treadle</span><b>Grinder</b><span>trace the line to profile, slide to grind bevels, finger height sets the sharpening angle</span><b>Tests</b><span>swipe fast across the target</span>':'<b>WASD</b><span>walk (arrows turn)</span><b>Drag</b><span>look around</span><b>E</b><span>use a station</span><b>F</b><span>blower</span><b>Q</b><span>hold to fast-forward waits</span><b>Anvil</b><span>click and hold to raise the hammer, release to strike</span><b>Tests</b><span>drag fast across the target</span>'}</div>
   <p class="muted">Sound ${st.mute?'off':'on'} · <button class="tag" data-a="mute">${st.mute?'Turn sound on':'Mute'}</button> · <button class="tag" data-a="reset">Reset career</button></p>`,
-  {play:()=>startEpisode(),shop:()=>shop(),pace:v=>{SAVE.pace=v;store();title();},mute:()=>{setMute(!SAVE.mute);title();},reset:()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>title(),yes:()=>{SAVE=fresh();store();title();}})});}
+  {resume:()=>{const r=loadRun();if(r)resumeRun(r);},play:()=>startEpisode(),shop:()=>shop(),pace:v=>{SAVE.pace=v;store();title();},mute:()=>{setMute(!SAVE.mute);title();},reset:()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>title(),yes:()=>{SAVE=fresh();store();title();}})});}
 function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style="color:var(--hot)">${money(st.cash)}</b></p><h3>Tools</h3><div class="pick">`;
  for(const k in UPG){const u=UPG[k],lv=st.up[k],c=u.costs[lv];h+=`<button class="opt" data-a="buy" data-v="${k}" ${c===undefined||c>st.cash?'disabled':''}><div><b>${u.name} <span class="tag">level ${lv}/3</span></b><span>${u.desc}</span></div><div class="price">${c===undefined?'Maxed':money(c)}</div></button>`;}
  h+=`</div><h3>Steel for your rack</h3><div class="pick">`;
@@ -978,7 +1005,7 @@ function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style=
 
 /* ================= pause, input ================= */
 function pause(){if(!E||paused||!sheetEl.hidden||!(E.clockOn||E.round===3))return;paused=true;loopVol('fire',0);loopVol('grind',0);loopVol('motor',0);FIRE.btn=false;keys={};
- sheet(`<h2>Paused</h2><p>The clock is stopped.</p><div class="row"><button class="btn hot" data-a="resume"><span>Back to the floor</span></button><button class="btn" data-a="quit"><span>Quit episode</span><small>counts as a round ${E.round} exit</small></button></div>`,{resume:()=>{paused=false;closeSheet();if(mode==='grind')loopVol('motor',.25);},quit:()=>{paused=false;E.you.alive=false;E.won=false;finishEpisode();}});}
+ sheet(`<h2>Paused</h2><p>The clock is stopped.</p><div class="row"><button class="btn hot" data-a="resume"><span>Back to the floor</span></button><button class="btn" data-a="exit"><span>Save and exit</span><small>resume later</small></button><button class="btn" data-a="quit"><span>Quit episode</span><small>counts as a round ${E.round} exit</small></button></div>`,{resume:()=>{paused=false;closeSheet();if(mode==='grind')loopVol('motor',.25);},exit:()=>{saveRun();paused=false;stopClock();if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode=null;title();},quit:()=>{paused=false;E.you.alive=false;E.won=false;finishEpisode();}});}
 $('#pauseBtn').addEventListener('click',pause);
 function pos(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 cv.addEventListener('pointerdown',e=>{audioInit();if(paused||!mode)return;try{cv.setPointerCapture(e.pointerId);}catch(_){}const[x,y]=pos(e);const m=MO[mode];m&&m.down&&m.down(x,y,e.pointerId,e.pointerType);});
@@ -996,7 +1023,7 @@ let last=performance.now(),fireT=0;
 const tgEl=$('#tg');
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(!paused){const dtw=dt*TL;
-  if(E&&E.clockOn){E.clock-=dt*CS();const c=Math.max(0,E.clock),el=$('#hClock');el.textContent=fmtClock(c);el.classList.toggle('low',c<=900);const ti=Math.ceil(c/CS());if(ti<=10&&ti!==E.lastTick){E.lastTick=ti;sfx.tick();}if(E.clock<=0){E.clockOn=false;E.onUp&&E.onUp();}}
+  CLKDT=Math.max(dtw,dt*CS());if(E&&E.clockOn){E.clock-=CLKDT;const c=Math.max(0,E.clock),el=$('#hClock');el.textContent=fmtClock(c);el.classList.toggle('low',c<=900);const ti=Math.ceil(c/Math.max(CS(),TL));if(ti<=10&&ti!==E.lastTick){E.lastTick=ti;sfx.tick();}if(E.clock<=0){E.clockOn=false;E.onUp&&E.onUp();}}
   const up=SAVE.up.bellows;FIRE.f=clamp(FIRE.f+(FIRE.bellows?dtw*(1+.35*up):-dtw*.3),.08,1);fireT+=dtw;
   const target=1500+950*FIRE.f+60*up;FIRE.Tf+=(target-FIRE.Tf)*Math.min(1,dtw*(.18+.05*up));
   const fl=(FIRE.Tf-1550)/950+Math.sin(fireT*13)*.03+Math.sin(fireT*7.3)*.04;
@@ -1004,6 +1031,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(Math.random()<dt*(6+30*FIRE.f))emit(SPK,FORGE.x+rnd(-.25,.25),1.28,-4.78,rnd(-.1,.1),rnd(.3,1.2),rnd(.05,.3),rnd(.6,1.4),pick(SPC),-.3);
   if(AU.c)loopVol('fire',mode==='menu'?.03:clamp(.5-.06*Math.hypot(cam.position.x-FORGE.x,cam.position.z-FORGE.z),.02,.4)*(.3+FIRE.f),300+700*FIRE.f);
   if(B&&E&&!E.judging&&E.round<3)worldStep(dtw);
+  saveT+=dt;if(saveT>5){saveT=0;if(E&&!E.judging&&(E.clockOn||E.round===3))saveRun();}
   if(B&&bladeG.parent)bladeVisuals();
   ovenGlow.material.color.setHex(B&&B.loc==='oven'?0x7a3a0a:0x221004);
   tongs.visible=!!(B&&B.loc==='hand'&&B.Tmax>400&&mode==='walk');
