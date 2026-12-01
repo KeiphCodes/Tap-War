@@ -4,7 +4,7 @@
   "private": true,
   "description": "Trial by Anvil: a bladesmithing competition game for Android",
   "scripts": {
-    "www": "rm -rf www && mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/",
+    "www": "rm -rf www && mkdir -p www && cp index.html three.min.js manifest.webmanifest sw.js icon-192.png icon-512.png www/",
     "android": "npm run www && (test -d android || npx cap add android) && npx cap sync android"
   },
   "dependencies": {
