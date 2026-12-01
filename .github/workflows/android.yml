@@ -44,12 +44,34 @@ jobs:
             convert icon-512.png -resize ${px}x${px} $dir/ic_launcher_foreground.png
           done
 
+      - name: Restore the signing key
+        uses: actions/cache@v4
+        with:
+          path: anvil/trial-by-anvil.keystore
+          key: anvil-signing-key-v1
+
+      - name: Sign every build with the same key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANVIL_KEYSTORE_B64 }}
+        run: |
+          # A private key from the ANVIL_KEYSTORE_B64 secret wins. Otherwise one key is created
+          # on the first build and kept in the Actions cache, never in the repository.
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/anvil.keystore"; echo "ANVIL_KEYSTORE=$RUNNER_TEMP/anvil.keystore" >> "$GITHUB_ENV";
+          elif [ ! -f trial-by-anvil.keystore ]; then keytool -genkeypair -keystore trial-by-anvil.keystore -alias trialbyanvil -keyalg RSA -keysize 2048 -validity 10000 -storepass trialbyanvil -keypass trialbyanvil -dname "CN=Trial by Anvil"; fi
+          echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "apply from: '../../android-signing.gradle'" >> android/app/build.gradle
+
       - name: Build the debug APK
+        env:
+          ANVIL_KEYSTORE_PASSWORD: ${{ secrets.ANVIL_KEYSTORE_PASSWORD }}
+          ANVIL_KEY_ALIAS: ${{ secrets.ANVIL_KEY_ALIAS }}
+          ANVIL_KEY_PASSWORD: ${{ secrets.ANVIL_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../trial-by-anvil.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs ../trial-by-anvil.apk | head -3
 
       - uses: actions/upload-artifact@v4
         with:

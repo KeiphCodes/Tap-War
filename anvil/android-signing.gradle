@@ -1,0 +1,22 @@
+// Applied to the generated Capacitor app module by .github/workflows/android.yml.
+// Every build is signed with the same key so a new APK installs over the old one,
+// and the version code rises with each build so Android accepts it as an update.
+def ks = System.getenv("ANVIL_KEYSTORE") ?: "${rootDir}/../trial-by-anvil.keystore"
+def vc = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+android {
+    defaultConfig {
+        versionCode vc
+        versionName "1.0.${vc}"
+    }
+    signingConfigs {
+        anvil {
+            storeFile file(ks)
+            storePassword System.getenv("ANVIL_KEYSTORE_PASSWORD") ?: "trialbyanvil"
+            keyAlias System.getenv("ANVIL_KEY_ALIAS") ?: "trialbyanvil"
+            keyPassword System.getenv("ANVIL_KEY_PASSWORD") ?: "trialbyanvil"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.anvil }
+    }
+}
