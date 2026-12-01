@@ -1,0 +1,15 @@
+{
+  "name": "trial-by-anvil",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trial by Anvil: a bladesmithing competition game for Android",
+  "scripts": {
+    "www": "rm -rf www && mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/",
+    "android": "npm run www && (test -d android || npx cap add android) && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  }
+}
