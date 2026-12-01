@@ -20,7 +20,14 @@ Every one of the blade's 24 sections is simulated as a thin steel plate: it gain
 | Same, lying on the anvil | about 12 s |
 | Thin tip (1/8") 2,000 → 1,600°F in air | about 15 s |
 
-Thin sections lose heat 2–3× faster, so the tip goes dark first and overheats first. Heat treating with the blower off lets the forge settle near 1,575°F so the tip doesn't burn while the spine soaks. Steel cools and heats in real time; the competition clock is compressed (3 hours in 15 minutes, or 7½ in quick mode), and holding **Wait** fast-forwards heating, cooling and tempering without speeding up the clock.
+Thin sections lose heat 2–3× faster, so the tip goes dark first and overheats first. Heat treating with the blower off lets the forge settle near 1,575°F so the tip doesn't burn while the spine soaks.
+
+## Game modes
+
+- **Realistic:** the competition clock is real time, a full 3 hours per round, the same as heating, cooling and tempering. Holding **Wait** fast-forwards the steel and the clock together, exactly as real waiting would cost.
+- **Quick match:** the clock runs 4.5× real time, about 40 minutes per round. Heating and cooling still happen at real speed.
+
+An episode in progress saves itself every few seconds and when the app is closed. The title screen offers **Resume episode**, and the pause menu has **Save and exit**.
 
 Steel data used (forging range, hardening range, as-quenched and tempered hardness): 1084 harden ~1,500°F, about 60–62 HRC tempered at 400°F; 5160 harden 1,500–1,525°F in oil, about 58.5–59.5 HRC at 375–400°F; 52100 harden 1,500–1,550°F in oil; W2 needs a fast quench; the Curie point is about 1,414°F. Sources: Knife Steel Nerds (heat treating 5160 and 52100, the magnet and austenitizing), HeatTreatBench and Pop's Knife Supplies tempering charts, and bladesmithing forum guidance on forging stop temperatures (about 1,600°F for carbon steel), forge-welding heat and flux.
 
