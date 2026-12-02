@@ -4,9 +4,13 @@ A first-person bladesmithing competition game for Android phones (and any browse
 
 ## The rounds
 
-- **Round 1, forge (3 hours on the clock):** take a bar from the steel rack, or tonight's mystery material from the crate (leaf spring, bearing race, farrier's rasp, steel wire rope, railroad spike). Bring it to forging heat with the blower and draw it out on the **power hammer** (fast, imprecise) or by hand on the **anvil** (press where the steel sticks out past the chalk line, hold to raise the hammer, let go to strike). Hand forging a blade takes on the order of 150 blows over many heats. Wire rope has to be **fluxed and forge-welded** at 2,250–2,400°F first; blows below welding heat leave cold shuts, and unwelded layers delaminate in the quench. Rasp teeth must be forged out. Then **profile it to the line on the belt grinder**, **normalize** (heat past non-magnetic, air-cool to black on the cooling rack), check critical with the **magnet**, quench in **oil or brine** and **file-test** it.
-- **Round 2, finish (3 hours):** **temper** in the oven (350–500°F, one hour per cycle; hardness follows published tempering charts), grind the **bevels** (linger and the steel blues), **hand sand** 120 → 600 grit, **etch** in ferric chloride (pattern-welded steel and cable show their layers, W2 shows its hamon), clamp it, take scales from the wood rack, **drill and pin** the handle, and **sharpen** at a 20° edge.
-- **Final:** at the test range, swipe fast across each target (rope, paper, gel, log, ham bone, steel drum, flex). Hardness (HRC), the temper, toughness, warp, stress, grain, grind and sharpness decide whether it cuts, rolls, chips or snaps. An untempered blade is glass-hard and usually breaks.
+- **Round 1, forge (3 hours on the clock):** pick a bar off the rack. Every bar is stamped with its grade, and not all of them make a knife: mild steel (A36, 1018), 304 stainless and wrought iron never harden, cast iron shatters under the hammer, brass crumbles hot, copper is soft, and aluminium melts in the forge at about 1,080°F before it ever glows. Some episodes hand out a mystery material instead (leaf spring, bearing race, farrier's rasp, steel wire rope, railroad spike).
+- **Forging moves steel, it never removes it.** The 8" × 1½" × ⅜" bar is 24 sections, each with its own length, width and thickness, and every blow keeps the volume (apart from a little scale). Flat blows thin the bar and push metal sideways and lengthways: the **cross-peen** across the bar or the **horn** draws it longer, the **peen along** the bar spreads it wider, the **hammer face** does a bit of both. Stand the bar **on edge** to narrow it (it thickens). **Flip** it or it bows; **turn it around**, **slide** it along the face, and work from **either side of the anvil**. Parts hanging off the anvil can't be struck. The **power hammer** flattens and draws out fast but imprecisely. You have to draw the bar out to the drawn length: a short blade can't be fixed later.
+- **Removing steel happens only at the grinder:** profile to the chalk line (and cut the tip back if you drew it too long), then later the bevels.
+- Steel wire rope needs both ends run shut on the **MIG welder**, then **flux** (borax, at the forge, in or out of the fire) and **forge welding** at 2,250–2,400°F before it can be shaped.
+- Then **normalize** on the cooling rack, check critical with the **magnet**, quench in **oil or brine** and **file-test** it.
+- **Round 2, finish (3 hours):** temper in the oven, grind bevels (thick stock takes longer), hand sand 120 → 600 grit, etch, clamp, choose scales, drill and pin the handle, and sharpen at 20°.
+- **Final:** swipe fast across each target. Hardness, temper, toughness, warp, bow, thickness, grind and sharpness decide whether it cuts, rolls, chips or snaps.
 
 ## How realistic the heat is
 
@@ -14,7 +18,8 @@ Every one of the blade's 24 sections is simulated as a thin steel plate: it gain
 
 | | in the game |
 |---|---|
-| Cold bar to forging heat in a 2,300°F forge | about 90 s |
+| Fresh 3/8" bar, forging heat 2,050 → 1,500°F in air | about 64 s |
+| Cold bar to forging heat in a 2,300°F forge | about 90 s (1/4") |
 | Reheat 1,600 → 1,950°F | about 20 s |
 | Forging heat 2,000 → 1,600°F in air | about 29 s |
 | Same, lying on the anvil | about 12 s |
@@ -23,6 +28,8 @@ Every one of the blade's 24 sections is simulated as a thin steel plate: it gain
 Thin sections lose heat 2–3× faster, so the tip goes dark first and overheats first. Heat treating with the blower off lets the forge settle near 1,575°F so the tip doesn't burn while the spine soaks.
 
 ## Game modes
+
+**Fast-forward** is locked at the start of every competition and unlocks for that competition after watching one short ad. The ad is currently an in-house placeholder (a promo for Living Town); a real ad network such as AdMob can be plugged in at `playAd()` once an ad account exists.
 
 - **Realistic:** the competition clock is real time, a full 3 hours per round, the same as heating, cooling and tempering. Holding **Wait** fast-forwards the steel and the clock together, exactly as real waiting would cost.
 - **Quick match:** the clock runs 4.5× real time, about 40 minutes per round. Heating and cooling still happen at real speed.
