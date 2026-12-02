@@ -27,7 +27,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-
 #hud>*{pointer-events:auto}
 #hRound{font:600 13px/1.2 Barlow,sans-serif;color:var(--hot)}
 #hStep{font:700 20px/1.1 Oswald,Impact,sans-serif}
-#hClock{margin-left:auto;font:700 32px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hClock{margin-left:auto;font:700 26px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 #hClock.low{color:var(--bad);animation:pulse .5s infinite alternate}
 @keyframes pulse{to{opacity:.55}}
 #pauseBtn{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid #ffffff30;background:#00000060;color:var(--ink);font:700 16px Oswald,sans-serif}
@@ -60,6 +60,13 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-
 .btn.cool{background:linear-gradient(#2f4352,#18242d);border-color:#58758a}
 .btn.on{transform:translateY(3px);box-shadow:none;filter:brightness(1.3)}
 .btn:disabled{opacity:.35}
+#controls.tools{flex-wrap:wrap;gap:8px}
+.tools .btn{flex:1 1 calc(25% - 8px);max-width:none;min-height:50px;font-size:15px;padding:4px}
+.tools .btn small{font-size:11px}
+.ad{border-radius:16px;padding:22px 18px;margin:10px 0 14px;background:linear-gradient(160deg,#f3c46b,#e7894a 55%,#6a8f4e);color:#1d1208}
+.ad b{display:block;font:700 34px/1 Oswald,sans-serif;margin-bottom:6px}
+.ad span{display:block;font-size:15px}
+.ad .roofs{height:60px;margin:12px 0;background:linear-gradient(90deg,#8a3b2a 0 20%,transparent 20% 25%,#4b6ea8 25% 45%,transparent 45% 50%,#c96d3b 50% 72%,transparent 72% 77%,#5a7f45 77%);clip-path:polygon(0 40%,10% 0,20% 40%,25% 40%,35% 5%,45% 40%,50% 40%,61% 0,72% 40%,77% 40%,88% 8%,100% 40%,100% 100%,0 100%)}
 #sheet{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#060302a0;padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
 .card{width:100%;max-width:580px;max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--panel);border:1px solid #4a342860;border-bottom:0;border-radius:22px 22px 0 0;padding:22px max(18px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 20px)}
 @media(min-width:700px) and (min-height:560px){#sheet{align-items:center}.card{border-radius:22px;border-bottom:1px solid #4a342860;max-height:92%}}
@@ -145,7 +152,7 @@ const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const f1=n=>(Math.round(n*10)/10).toFixed(1);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
-const N=24,LEN=.32,HT=.055,TH=.008;
+const N=24,HT=.055,TH=.008;
 
 /* ================= save ================= */
 const KEY='trial-by-anvil-v1';
@@ -161,11 +168,27 @@ function store(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const TEMPS=[300,350,400,450,500];
 const CURIE=1414;
 const STEELS=[
- {id:'1084',name:'1084 carbon steel',paint:0xd8402a,price:0,forge:[1600,2000],burn:2150,aus:[1475,1525],asq:65,tab:[64,62,60.5,59,57.5],tough:6.6,beauty:0,crack:{oil:.04,water:.22},blurb:'Simple and forgiving: forge 1,600–2,000°F, harden from 1,500°F in oil.'},
- {id:'5160',name:'5160 spring steel',paint:0x3a7bd5,price:900,forge:[1600,2100],burn:2250,aus:[1500,1550],asq:63.5,tab:[61.5,60,59,57.5,56],tough:9,beauty:0,crack:{oil:.03,water:.38},blurb:'Tough as nails. Oil only: water cracks it. About 59 HRC tempered at 400°F.'},
- {id:'w2',name:'W2 tool steel',paint:0xf2c230,price:1600,forge:[1600,1900],burn:2050,aus:[1450,1500],asq:66,tab:[64.5,63,61.5,60,58],tough:5.6,beauty:1.2,fast:true,crack:{oil:.06,water:.25},blurb:'Water-hardening. Needs a fast quench, rewards you with a hamon. Burns easily.'},
- {id:'52100',name:'52100 bearing steel',paint:0x5fd6c8,price:2200,forge:[1650,1950],burn:2100,aus:[1500,1550],asq:65,tab:[63.5,62,61,59.5,58],tough:6.8,beauty:.2,crack:{oil:.05,water:.45},blurb:'Fine-grained and hard. Narrow forging window: don\'t push it hot or cold.'},
- {id:'pw',name:'1084/15N20 pattern-welded billet',paint:0xb07cff,price:3000,forge:[1600,2000],burn:2150,aus:[1475,1525],asq:64.5,tab:[63.5,61.5,60,58.5,57],tough:7.2,beauty:2.4,crack:{oil:.05,water:.25},blurb:'Layered steel. Etch it and the judges will stop talking.'}
+ /* knife steels */
+ {id:'1084',code:'1084',name:'1084 carbon steel',paint:0xd8402a,price:0,forge:[1600,2000],burn:2150,aus:[1475,1525],asq:65,tab:[64,62,60.5,59,57.5],tough:6.6,beauty:0,crack:{oil:.04,water:.22},blurb:'Simple and forgiving: forge 1,600–2,000°F, harden from 1,500°F in oil.'},
+ {id:'1075',code:'1075',name:'1075 carbon steel',paint:0xe0703a,price:0,forge:[1600,2050],burn:2200,aus:[1475,1500],asq:64,tab:[63,61,59.5,58,56.5],tough:7.2,beauty:0,crack:{oil:.03,water:.2},blurb:'A touch tougher than 1084, a touch less hard.'},
+ {id:'1095',code:'1095',name:'1095 high-carbon steel',paint:0xb03050,price:0,forge:[1600,1950],burn:2100,aus:[1475,1500],asq:66,tab:[64.5,62.5,61,59.5,57.5],tough:5.4,beauty:.3,fast:true,crack:{oil:.06,water:.3},blurb:'Very hard, less forgiving. Wants a fast quench.'},
+ {id:'80crv2',code:'80CrV2',name:'80CrV2 steel',paint:0x40a070,price:0,forge:[1600,2050],burn:2150,aus:[1500,1525],asq:65,tab:[64,62,60.5,59,57.5],tough:7.6,beauty:0,crack:{oil:.03,water:.3},blurb:'A tough, fine-grained choice. Oil quench.'},
+ {id:'15n20',code:'15N20',name:'15N20 nickel steel',paint:0xc0c0c8,price:0,forge:[1600,2050],burn:2200,aus:[1475,1500],asq:64,tab:[62.5,61,59.5,58,56.5],tough:8.4,beauty:.2,crack:{oil:.03,water:.25},blurb:'Bright nickel steel. Tough on its own.'},
+ {id:'o1',code:'O1',name:'O1 tool steel',paint:0xd0b040,price:0,forge:[1600,1950],burn:2050,aus:[1475,1500],asq:65,tab:[64,62.5,61,59.5,58],tough:6,beauty:0,stiff:.85,crack:{oil:.05,water:.5},blurb:'Oil-hardening tool steel. Stiff under the hammer.'},
+ {id:'d2',code:'D2',name:'D2 tool steel',paint:0x6070d0,price:0,forge:[1850,2000],burn:2100,aus:[1825,1875],asq:62,tab:[61,60.5,60,59.5,59],tough:4.5,beauty:0,stiff:.55,crack:{oil:.2,water:.6},blurb:'Semi-stainless tool steel. Tiny forging window, hardens from 1,850°F.'},
+ {id:'5160',code:'5160',name:'5160 spring steel',paint:0x3a7bd5,price:900,forge:[1600,2100],burn:2250,aus:[1500,1550],asq:63.5,tab:[61.5,60,59,57.5,56],tough:9,beauty:0,crack:{oil:.03,water:.38},blurb:'Tough as nails. Oil only: water cracks it. About 59 HRC tempered at 400°F.'},
+ {id:'w2',code:'W2',name:'W2 tool steel',paint:0xf2c230,price:1600,forge:[1600,1900],burn:2050,aus:[1450,1500],asq:66,tab:[64.5,63,61.5,60,58],tough:5.6,beauty:1.2,fast:true,crack:{oil:.06,water:.25},blurb:'Water-hardening. Needs a fast quench, rewards you with a hamon. Burns easily.'},
+ {id:'52100',code:'52100',name:'52100 bearing steel',paint:0x5fd6c8,price:2200,forge:[1650,1950],burn:2100,aus:[1500,1550],asq:65,tab:[63.5,62,61,59.5,58],tough:6.8,beauty:.2,stiff:.85,crack:{oil:.05,water:.45},blurb:'Fine-grained and hard. Narrow forging window: don\'t push it hot or cold.'},
+ {id:'pw',code:'DAM',name:'1084/15N20 pattern-welded billet',paint:0xb07cff,price:3000,forge:[1600,2000],burn:2150,aus:[1475,1525],asq:64.5,tab:[63.5,61.5,60,58.5,57],tough:7.2,beauty:2.4,crack:{oil:.05,water:.25},blurb:'Layered steel. Etch it and the judges will stop talking.'},
+ /* metals that do not make a working blade: on the rack to catch the careless */
+ {id:'a36',code:'A36',name:'A36 mild steel',paint:0x707070,price:0,bad:'mild',forge:[1500,2300],burn:2500,aus:[1600,1650],asq:36,tab:[35,34.5,34,33.5,33],tough:9,beauty:0,crack:{oil:.01,water:.02},blurb:'Structural mild steel: too little carbon to harden.'},
+ {id:'1018',code:'1018',name:'1018 low-carbon steel',paint:0x8a8a6a,price:0,bad:'mild',forge:[1500,2300],burn:2500,aus:[1600,1650],asq:40,tab:[39,38.5,38,37.5,37],tough:9,beauty:0,crack:{oil:.01,water:.03},blurb:'Low-carbon bar stock. Bends instead of cutting.'},
+ {id:'304',code:'304',name:'304 stainless steel',paint:0xd8dde2,price:0,bad:'stainless',forge:[1700,2150],burn:2350,aus:[1900,2000],asq:20,tab:[20,20,20,20,20],tough:10,beauty:.3,stiff:.6,crack:{oil:.01,water:.01},blurb:'Austenitic stainless. It will never harden.'},
+ {id:'wi',code:'WI',name:'wrought iron',paint:0x5a4636,price:0,bad:'iron',forge:[1800,2400],burn:2600,aus:[1600,1650],asq:25,tab:[25,25,25,25,25],tough:8,beauty:.6,crack:{oil:.01,water:.01},blurb:'Old wrought iron. Beautiful grain, almost no carbon.'},
+ {id:'ci',code:'CI',name:'cast iron',paint:0x3a3a3a,price:0,bad:'cast',brittle:true,forge:[1600,1900],burn:2050,melt:2150,aus:[1500,1550],asq:45,tab:[44,43,42,41,40],tough:1,beauty:0,crack:{oil:.6,water:.9},blurb:'Grey cast iron. Shatters under a hammer.'},
+ {id:'6061',code:'6061',name:'6061 aluminium',paint:0xb8c4d0,price:0,bad:'alu',forge:[700,900],burn:1000,melt:1080,aus:[980,1000],asq:15,tab:[15,15,15,15,15],tough:5,beauty:0,stiff:1.2,crack:{oil:.01,water:.01},blurb:'Aluminium: no glow before it melts at about 1,080°F.'},
+ {id:'c360',code:'C360',name:'C360 brass',paint:0xd0a030,price:0,bad:'brass',hotShort:1000,forge:[1100,1400],burn:1550,melt:1650,aus:[1200,1250],asq:8,tab:[8,8,8,8,8],tough:4,beauty:.5,crack:{oil:.01,water:.01},blurb:'Leaded brass. Crumbles when hammered hot.'},
+ {id:'c110',code:'C110',name:'C110 copper',paint:0xc06a3a,price:0,bad:'copper',forge:[1300,1700],burn:1900,melt:1980,aus:[1400,1450],asq:4,tab:[4,4,4,4,4],tough:6,beauty:.6,stiff:1.2,crack:{oil:.01,water:.01},blurb:'Pure copper. Soft, pretty, useless for an edge.'}
 ];
 /* mystery materials handed out in some episodes */
 const MYST=[
@@ -320,11 +343,13 @@ const ANV={x:0,z:-3.0,face:.806};
  solid(ANV.x,ANV.z,.75,.6);
  box(.06,1.0,.06,M.wood,.75,.5,ANV.z-.2);box(.4,.04,.1,M.wood,.75,1.0,ANV.z-.2);
 }
-/* steel rack */
+/* steel rack: every bar is stamped with its grade; read the stamp */
 const RACK=[];
-{box(2.4,.08,.3,M.wood,-3.5,.15,-5.82);box(2.4,.08,.18,M.wood,-3.5,1.5,-5.9);
- STEELS.forEach((s,i)=>{const x=-4.5+i*.48,g=new T3.Group();g.position.set(x,0,-5.75);world.add(g);const bar=box(.04,1.25,.012,M.metal,0,.82,0,g);bar.rotation.x=-.12;const p=box(.05,.12,.02,lam({color:s.paint}),0,1.36,-.07,g);p.rotation.x=-.12;const l=label(s.id.toUpperCase(),'#'+s.paint.toString(16).padStart(6,'0'),.5);l.position.set(0,1.7,.1);g.add(l);RACK.push({steel:s,g});});
- const l=label('STEEL RACK','#ffd23f',.7);l.position.set(-3.5,2.05,-5.6);world.add(l);solid(-3.5,-5.75,2.6,.4);}
+{const rack=STEELS.filter(st=>st.price===0||st.id),n=rack.length,x0=-6.55,sp=.235;
+ box(n*sp+.2,.08,.3,M.wood,x0+(n-1)*sp/2,.15,-5.82);box(n*sp+.2,.08,.18,M.wood,x0+(n-1)*sp/2,1.5,-5.9);
+ rack.forEach((st,i)=>{const x=x0+i*sp,g=new T3.Group();g.position.set(x,0,-5.75);world.add(g);const mt=st.bad==='alu'?lam({color:0xb8c4d0}):st.bad==='brass'?lam({color:0xc8a040}):st.bad==='copper'?lam({color:0xb0603a}):st.id==='304'?lam({color:0xa8adb2}):M.metal;
+  const bar=box(.038,1.2,.012,mt,0,.8,0,g);bar.rotation.x=-.12;const p=box(.045,.1,.02,lam({color:st.paint}),0,1.33,-.07,g);p.rotation.x=-.12;const l=label(st.code,'#'+st.paint.toString(16).padStart(6,'0'),.36);l.position.set(0,1.62+(i%2)*.12,.1);g.add(l);RACK.push({steel:st,g,x});});
+ const l=label('STEEL RACK','#ffd23f',.7);l.position.set(x0+(n-1)*sp/2,2.1,-5.6);world.add(l);solid(x0+(n-1)*sp/2,-5.75,n*sp+.3,.4);}
 /* quench */
 const OIL={x:2.6,z:-5.1},WAT={x:4.3,z:-5.0};
 {cyl(.32,.32,.9,lam({color:0x203024}),OIL.x,.45,OIL.z);cyl(.3,.3,.02,M.oil,OIL.x,.86,OIL.z);const l1=label('OIL','#ffd23f',.6);l1.position.set(OIL.x,1.35,OIL.z);world.add(l1);solid(OIL.x,OIL.z,.7,.7);
@@ -423,10 +448,17 @@ const ETCH={x:7.4,z:4.5};
 {box(.5,.7,.5,M.table,ETCH.x,.35,ETCH.z);cyl(.14,.14,.3,lam({color:0x203024,transparent:true,opacity:.85}),ETCH.x,.85,ETCH.z);cyl(.13,.13,.01,lam({color:0x4a2a10,emissive:0x120800}),ETCH.x,.99,ETCH.z);
  const l=label('ETCH (FERRIC)','#c8a060',.55);l.position.set(ETCH.x,1.4,ETCH.z);world.add(l);solid(ETCH.x,ETCH.z,.55,.55);}
 
+/* MIG welder */
+const WLD={x:4.8,z:1.4};
+const arcLight=new T3.PointLight(0xbfd8ff,0,3,1.5);arcLight.position.set(WLD.x,1.1,WLD.z);SC.add(arcLight);
+{box(1.0,.9,.6,M.metal,WLD.x,.45,WLD.z);box(1.05,.03,.65,M.dark,WLD.x,.915,WLD.z);const bl=lam({color:0x2a5c8a});box(.35,.45,.5,bl,WLD.x+.75,.225,WLD.z);box(.3,.08,.3,bl,WLD.x+.75,.49,WLD.z);
+ cyl(.012,.012,.6,M.black,WLD.x+.5,.7,WLD.z-.1).rotation.z=1.2;box(.14,.18,.08,lam({color:0x1a1a1a}),WLD.x-.4,1.02,WLD.z+.22);
+ const l=label('MIG WELDER','#9ad0ff',.6);l.position.set(WLD.x,1.6,WLD.z);world.add(l);solid(WLD.x+.15,WLD.z,1.35,.7);}
+
 /* ================= the blade ================= */
 const bladeG=new T3.Group();
 const bTexC=document.createElement('canvas');bTexC.width=256;bTexC.height=96;const btx=bTexC.getContext('2d');
-const bTex=new T3.CanvasTexture(bTexC);bTex.repeat.set(1/LEN,1/(1.5*HT));bTex.offset.set(0,1);
+const bTex=new T3.CanvasTexture(bTexC);bTex.repeat.set(1/.3,1/(1.5*HT));bTex.offset.set(0,1);
 const gTexC=document.createElement('canvas');gTexC.width=64;gTexC.height=4;const gtx=gTexC.getContext('2d');gtx.fillStyle='#000';gtx.fillRect(0,0,64,4);
 const gTex=new T3.CanvasTexture(gTexC);
 const bladeMat=lam({map:bTex,emissive:0xffffff,emissiveMap:gTex});
@@ -436,32 +468,47 @@ const scalesM=box(.115,HT*.66,TH*2.8,lam({color:0x6b4426}),-.06,-HT*.3,0,bladeG)
 const guardM=box(.008,HT*.95,TH*2.4,M.steel,-.002,-HT*.36,0,bladeG);
 const pinG=new T3.Group();bladeG.add(pinG);
 const ghost=new T3.Line(new T3.BufferGeometry(),new T3.LineDashedMaterial({color:0xffffff,dashSize:.008,gapSize:.006}));ghost.visible=false;bladeG.add(ghost);
-const spineOff=(u,c)=>-c*HT*.9*Math.sin(Math.PI*u);
-function sampleArr(a,u){const f=u*a.length-.5;if(f<=0)return a[0];if(f>=a.length-1)return a[a.length-1];const i=Math.floor(f);return lerp(a[i],a[i+1],f-i);}
+/* ---- blade geometry ----
+   The bar is 24 sections. Each has its own length (dx, m), width (h, in units of HT) and
+   thickness (th, m). Hammer blows move metal between thickness, width and length but keep
+   the volume; only grinding (and a little scale) removes steel. u is a fraction of the
+   bar's current length. */
+const STOCK={L:.2,w:.038,t:.0095}; /* 8" of 1.5" x 3/8" bar */
+const CHLEN={chef:.3,bowie:.3,seax:.3,kukri:.3,tanto:.28,cleaver:.25,leaf:.34,falchion:.32,dagger:.26};
+function geom(b=B){let x=0;b.cx=b.cx||[];for(let i=0;i<N;i++){b.cx[i]=x+b.dx[i]/2;x+=b.dx[i];}b.L=x;}
+function fi(u){const x=u*B.L,c=B.cx;if(x<=c[0])return (x-c[0])/B.dx[0];if(x>=c[N-1])return N-1+(x-c[N-1])/B.dx[N-1];let i=0;while(c[i+1]<x)i++;return i+(x-c[i])/(c[i+1]-c[i]);}
+function sampleIdx(a,f){if(f<=0)return a[0];if(f>=a.length-1)return a[a.length-1];const i=Math.floor(f);return lerp(a[i],a[i+1],f-i);}
+const sA=(a,u)=>sampleIdx(a,fi(u));
+function sampleArr(a,u){const f=u*a.length-.5;return sampleIdx(a,f);}
+const tgtX=x=>x<0||x>B.LT?0:clamp(B.ch.prof(x/B.LT),0,.95);
+const spineX=x=>-B.ch.curve*HT*.9*Math.sin(Math.PI*clamp(x/B.LT,0,1))+B.bow*HT*.5*Math.sin(Math.PI*clamp(x/Math.max(B.L,.01),0,1));
+const spineOff=(u)=>spineX(u*B.L);
 function targetW(ch){const a=[];for(let i=0;i<N;i++)a.push(clamp(ch.prof((i+.5)/N),0,.95));return a;}
-function rebuildBlade(){const c=B.ch.curve,sh=new T3.Shape(),n=48;
- for(let k=0;k<=n;k++){const u=k/n,x=u*LEN,y=spineOff(u,c);k?sh.lineTo(x,y):sh.moveTo(x,y);}
- for(let k=n;k>=0;k--){const u=k/n;sh.lineTo(u*LEN,spineOff(u,c)-Math.max(.035,sampleArr(B.h,u))*HT);}
- const g=new T3.ExtrudeGeometry(sh,{depth:TH,bevelEnabled:false,curveSegments:1});g.translate(0,0,-TH/2);bladeMesh.geometry.dispose();bladeMesh.geometry=g;B.texDirty=true;}
-function buildGhost(){const pts=[];for(let k=0;k<=48;k++){const u=k/48;pts.push(new V3(u*LEN,spineOff(u,B.ch.curve)-sampleArr(B.t,u)*HT,TH/2+.0015));}ghost.geometry.dispose();ghost.geometry=new T3.BufferGeometry().setFromPoints(pts);ghost.computeLineDistances();}
+const inch=m=>(m/.0254).toFixed(m<.02?2:1);
+const segOf=x=>{if(x<0||x>B.L)return -1;return clamp(Math.round(sampleIdx([...Array(N).keys()],fi(x/B.L))),0,N-1);};
+function rebuildBlade(){geom();const sh=new T3.Shape(),n=60;
+ for(let k=0;k<=n;k++){const x=k/n*B.L,y=spineX(x);k?sh.lineTo(x,y):sh.moveTo(x,y);}
+ for(let k=n;k>=0;k--){const u=k/n,x=u*B.L;sh.lineTo(x,spineX(x)-Math.max(.02,sA(B.h,u))*HT);}
+ const g=new T3.ExtrudeGeometry(sh,{depth:TH,bevelEnabled:false,curveSegments:1});g.translate(0,0,-TH/2);bladeMesh.geometry.dispose();bladeMesh.geometry=g;bTex.repeat.set(1/B.L,1/(1.5*HT));B.texDirty=true;}
+function buildGhost(){const pts=[];for(let k=0;k<=60;k++){const x=k/60*B.LT;pts.push(new V3(x,spineX(x)-tgtX(x)*HT,TH/2+.0015));}ghost.geometry.dispose();ghost.geometry=new T3.BufferGeometry().setFromPoints(pts);ghost.computeLineDistances();}
 function drawBladeTex(){const g=btx,w=256,h=96,c=B.ch.curve,st=B.steel;
  g.fillStyle=B.etched?'#3e4046':B.quenched?'#5b5e64':'#4a494c';g.fillRect(0,0,w,h);
  for(let i=0;i<220;i++){g.fillStyle=`rgba(${i%2?'0,0,0':'120,110,100'},${(i*37%10)/40})`;g.fillRect((i*53)%w,(i*29)%h,4,3);}
  if(st.id==='pw'||(st.id==='cable'&&B.weld&&B.weld.every(v=>v>.95))){g.strokeStyle=`rgba(255,255,255,${B.etched?.45:.16})`;g.lineWidth=B.etched?2.5:2;for(let i=-10;i<20;i++){g.beginPath();for(let x=0;x<=w;x+=8){const y=i*7+Math.sin(x*.07+i*.6)*6*(st.id==='cable'?1.8:1);x?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}}
- if(B.weld){for(let i=0;i<N;i++){const un=1-B.weld[i];if(un<.05)continue;g.strokeStyle=`rgba(20,15,10,${un*.8})`;g.lineWidth=1.5;for(let k=0;k<6;k++){g.beginPath();g.moveTo(i*w/N,k*16+4);g.lineTo((i+1)*w/N,k*16+12);g.stroke();}}}
+ if(B.weld){for(let i=0;i<N;i++){const un=1-B.weld[i];if(un<.05)continue;const x0=(B.cx[i]-B.dx[i]/2)/B.L*w,x1=(B.cx[i]+B.dx[i]/2)/B.L*w;g.strokeStyle=`rgba(20,15,10,${un*.8})`;g.lineWidth=1.5;for(let k=0;k<6;k++){g.beginPath();g.moveTo(x0,k*16+4);g.lineTo(x1,k*16+12);g.stroke();}}}
  if(B.teeth>0){g.fillStyle=`rgba(0,0,0,${B.teeth*.5})`;for(let x=0;x<w;x+=5)for(let y=0;y<h;y+=5)g.fillRect(x+(y%10?2:0),y,2,2);}
- for(let px=0;px<w;px++){const u=(px+.5)/w,s=-spineOff(u,c)/HT*64,ww=sampleArr(B.h,u),e=s+ww*64,b=Math.min(1.4,sampleArr(B.bev,u));
+ for(let px=0;px<w;px++){const u=(px+.5)/w,s=-spineOff(u)/HT*64,ww=sA(B.h,u),e=s+ww*64,b=Math.min(1.4,sA(B.bev,u));
   if(b>.02){const top=e-b*.5*ww*64;g.fillStyle=B.etched?'#9aa0a8':'#cfd5db';g.fillRect(px,top,1,e-top+2);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(px,top,1,1.5);
    if((st.id==='w2'||st.id==='rasp')&&B.quenched){g.fillStyle=B.etched?'rgba(255,255,255,.85)':'rgba(255,255,255,.45)';g.fillRect(px,e-ww*64*(.3+.05*Math.sin(u*40)),1,B.etched?2.5:1.5);}}
-  const sh=sampleArr(B.sharp,u);if(sh>.1){g.fillStyle=`rgba(255,255,255,${Math.min(.9,sh)})`;g.fillRect(px,e-2,1,2);}
-  const q=sampleArr(B.gq,u),bl=B.blued[Math.min(N-1,Math.floor(u*N))];if(bl||q>.25){g.fillStyle=bl?'rgba(70,80,210,.6)':q<.6?`rgba(230,190,90,${(q-.25)*1.3})`:`rgba(170,90,60,${.4+(q-.6)})`;g.fillRect(px,s,1,e-s+2);}}
+  const sh=sA(B.sharp,u);if(sh>.1){g.fillStyle=`rgba(255,255,255,${Math.min(.9,sh)})`;g.fillRect(px,e-2,1,2);}
+  const q=sA(B.gq,u),bl=B.blued[clamp(Math.round(fi(u)),0,N-1)];if(bl||q>.25){g.fillStyle=bl?'rgba(70,80,210,.6)':q<.6?`rgba(230,190,90,${(q-.25)*1.3})`:`rgba(170,90,60,${.4+(q-.6)})`;g.fillRect(px,s,1,e-s+2);}}
  if(B.grit>=0&&B.grit<3){g.strokeStyle=`rgba(255,255,255,${.18-B.grit*.05})`;g.lineWidth=1;for(let y=4;y<h;y+=3){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+((y*7)%5)-2);g.stroke();}}
  if(B.tempers>0&&!B.etched){const tc=B.temperT>=480?'rgba(140,80,60,.22)':B.temperT>=430?'rgba(190,140,70,.2)':'rgba(220,190,120,.14)';g.fillStyle=tc;g.fillRect(0,0,w,h);}
- if(B.cracked){g.strokeStyle='#050505';g.lineWidth=2.5;const x=w*.46,e=-spineOff(.46,c)/HT*64+sampleArr(B.h,.46)*64;g.beginPath();g.moveTo(x,e);g.lineTo(x-6,e-12);g.lineTo(x+3,e-22);g.lineTo(x-2,e-32);g.stroke();
+ if(B.cracked){g.strokeStyle='#050505';g.lineWidth=2.5;const x=w*.46,e=-spineOff(.46)/HT*64+sA(B.h,.46)*64;g.beginPath();g.moveTo(x,e);g.lineTo(x-6,e-12);g.lineTo(x+3,e-22);g.lineTo(x-2,e-32);g.stroke();
   if(B.delam){g.beginPath();g.moveTo(0,40);g.lineTo(w*.7,44);g.stroke();}}
  bTex.needsUpdate=true;B.texDirty=false;}
 let glowHot=true;
-function drawGlow(){let hot=false;for(let x=0;x<64;x++){const T=sampleArr(B.Ts,(x+.5)/64),a=glowA(T);if(a>0)hot=true;const c=heatRGB(T);gtx.fillStyle=`rgb(${c[0]*a|0},${c[1]*a|0},${c[2]*a|0})`;gtx.fillRect(x,0,1,4);}
+function drawGlow(){let hot=false;for(let x=0;x<64;x++){const T=sA(B.Ts,(x+.5)/64),a=glowA(T);if(a>0)hot=true;const c=heatRGB(T);gtx.fillStyle=`rgb(${c[0]*a|0},${c[1]*a|0},${c[2]*a|0})`;gtx.fillRect(x,0,1,4);}
  if(hot||glowHot)gTex.needsUpdate=true;glowHot=hot;}
 function updatePins(){while(pinG.children.length)pinG.remove(pinG.children[0]);B.pins.forEach(p=>{if(!p)return;const m=cyl(.0035,.0035,TH*3.2,lam({color:0xd8b26a}),p.x,p.y,0,pinG,10);m.rotation.x=Math.PI/2;});}
 function bladeVisuals(){scalesM.visible=!!B.handleFit;if(B.handle)scalesM.material.color.setHex(B.handle.col);guardM.visible=scalesM.visible;tangM.visible=!scalesM.visible;
@@ -482,9 +529,10 @@ const HO={
  oven:holder(OVEN.x-.16,.86,OVEN.z,-Math.PI/2,0,0),
  etch:holder(ETCH.x,1.32,ETCH.z,0,0,-Math.PI/2,'XYZ'),
  table:holder(JT.x+.4,.84,JT.z-.15,-Math.PI/2,.2,0),
+ weld:holder(WLD.x,.935,WLD.z,-Math.PI/2,0,0),
  test:holder(0,0,0,0,0,1.25,'XYZ',swingG)
 };
-function put(where){HO[where].add(bladeG);bladeG.position.set(0,0,0);bladeG.rotation.set(0,0,0);B.loc=where;bladeG.updateMatrixWorld(true);}
+function put(where){HO[where].add(bladeG);bladeG.position.set(0,0,0);bladeG.rotation.set(0,0,0);B.loc=where;HO[where].updateMatrixWorld(true);}
 const tongs=new T3.Group();cam.add(tongs);tongs.position.copy(HO.hand.position);tongs.rotation.copy(HO.hand.rotation);tongs.visible=false;
 box(.42,.01,.012,M.black,-.27,-HT*.3+.008,0,tongs);box(.42,.01,.012,M.black,-.27,-HT*.3-.008,-.004,tongs);
 const carryWood=box(.14,.045,.06,lam({color:0x6b4426}),.22,-.25,-.45,cam);carryWood.visible=false;
@@ -533,8 +581,13 @@ const P={x:0,z:2,yaw:0,pitch:-.08,carry:null,wood:null,stepT:0};
 const FIRE={f:.25,Tf:1750,bellows:false,btn:false,warn:0};
 const CS=()=>SAVE.pace==='quick'?4.5:1; // competition-clock seconds per real second (realistic = true 3 hours)
 let CLKDT=0;
-function newBlade(id){const st=steelById(id);return{steel:st,ch:E.ch,t:targetW(E.ch),h:new Array(N).fill(1),Ts:new Array(N).fill(70),T:70,Tmax:70,Tmin:70,burn:0,cold:0,over:0,miss:0,perfect:0,strikes:0,phBlows:0,stress:0,grain:0,forged:false,quenched:false,quenchant:null,cracked:false,delam:false,warp:0,qErr:0,underHard:0,norm:0,normHot:false,hrcQ:0,tempers:0,temperT:0,ovenT:0,ground:false,bev:new Array(N).fill(0),gq:new Array(N).fill(0),blued:new Array(N).fill(false),sharp:new Array(N).fill(0),grit:-1,gritStrokes:0,sandMiss:0,sanded:false,etched:false,fluxed:false,weld:st.weld?new Array(N).fill(0):null,coldShut:0,teeth:st.teeth?1:0,handle:null,handleFit:false,handleDone:false,pins:[null,null,null],loc:'hand',inLiquid:false,texDirty:true};}
-function profileMatch(b){let err=0,under=0;for(let i=0;i<N;i++){err+=Math.abs(b.h[i]-b.t[i]);under+=Math.max(0,b.t[i]-b.h[i]-.015);}err/=N;under/=N;return{err,under,score:clamp(10*(1-err*5-under*6),0,10)};}
+function newBlade(id){const st=steelById(id);const b={steel:st,ch:E.ch,LT:CHLEN[E.ch.id]||.3,dx:new Array(N).fill(STOCK.L/N),h:new Array(N).fill(STOCK.w/HT),th:new Array(N).fill(STOCK.t),bow:0,faceUp:true,Ts:new Array(N).fill(70),T:70,Tmax:70,Tmin:70,burn:0,cold:0,over:0,miss:0,perfect:0,strikes:0,phBlows:0,stress:0,grain:0,forged:false,quenched:false,quenchant:null,cracked:false,delam:false,warp:0,qErr:0,underHard:0,norm:0,normHot:false,hrcQ:0,tempers:0,temperT:0,ovenT:0,ground:false,bev:new Array(N).fill(0),gq:new Array(N).fill(0),blued:new Array(N).fill(false),sharp:new Array(N).fill(0),grit:-1,gritStrokes:0,sandMiss:0,sanded:false,etched:false,fluxed:false,weld:st.weld?new Array(N).fill(0):null,endsWelded:!st.weld,coldShut:0,teeth:st.teeth?1:0,handle:null,handleFit:false,handleDone:false,pins:[null,null,null],loc:'hand',inLiquid:false,texDirty:true};geom(b);return b;}
+/* how well the outline matches the drawing, sampled along the real length; missing steel
+   (under the line, or a bar too short) can't be fixed on the grinder */
+function profileMatch(b){const save=B;B=b;const L=Math.max(b.L,b.LT),n=72;let err=0,under=0,over=0;
+ for(let k=0;k<n;k++){const x=(k+.5)/n*L,w=x<=b.L?sA(b.h,x/b.L):0,t=tgtX(x);err+=Math.abs(w-t);under+=Math.max(0,t-w-.015);over+=Math.max(0,w-t);}
+ B=save;err/=n;under/=n;over/=n;const short=Math.max(0,b.LT-b.L)/b.LT;return{err,under,over,short,score:clamp(10*(1-err*5-under*6-short*4),0,10)};}
+const avgTh=()=>B.th.reduce((a,v,i)=>a+v*B.dx[i],0)/B.L;
 function startClock(sec,onUp){E.clock=sec;E.clockOn=true;E.onUp=onUp;E.lastTick=99;}
 function stopClock(){if(E)E.clockOn=false;}
 const welded=()=>!B.weld||B.weld.every(v=>v>=.95);
@@ -552,9 +605,9 @@ function hrcNow(){if(!B||!B.quenched)return null;let h=B.hrcQ;if(B.tempers>0)h=M
 const SIG=5.67e-8,EPS=.8,RHO=7850,TAK=294;
 const F2K=f=>(f-32)*5/9+273.15,K2F=k=>(k-273.15)*9/5+32;
 const cpK=T=>(T<1000?450+.28*(T-300):650)+3000*Math.exp(-(((T-1020)/40)**2));
-const thick=i=>.00635*(.36+.64*clamp(B.h[i],0,1))*(B.ground?.75:1);
+const thick=i=>B.th[i]*(B.ground?.8:1);
 function heatStep(dt){const loc=B.loc,TfK=F2K(FIRE.Tf),Ts=B.Ts;
- const chill=(loc==='anvil'&&mode==='anvil')||(loc==='phammer'&&mode==='phammer')?750:0;
+ const chill=(loc==='anvil'&&mode==='anvil')||(loc==='phammer'&&mode==='phammer')?40:0;
  const ovenK=F2K(B.temperT||400),hq=B.quenchant==='water'?10000:3500;
  for(let i=0;i<N;i++){const T=F2K(Ts[i]),th=thick(i);let q;
   if(loc==='forge')q=2*(EPS*SIG*(TfK**4-T**4)+60*(TfK-T));
@@ -564,7 +617,11 @@ function heatStep(dt){const loc=B.loc,TfK=F2K(FIRE.Tf),Ts=B.Ts;
   Ts[i]=K2F(Math.max(TAK-1,T+q/(RHO*cpK(T)*th)*dt));}
  const k=Math.min(.4,.035*dt);for(let i=0;i<N-1;i++){const d=(Ts[i+1]-Ts[i])*k;Ts[i]+=d;Ts[i+1]-=d;}
  let s=0,mx=-1e9,mn=1e9;for(const t of Ts){s+=t;if(t>mx)mx=t;if(t<mn)mn=t;}B.T=s/N;B.Tmax=mx;B.Tmin=mn;}
+function meltdown(){const st=B.steel;popup(`The ${st.code} melted in the fire!`,'#ff5a4d',null,26);sfx.bad();sparks(new V3(FORGE.x,1.2,-4.75),40,{speed:2});if(bladeG.parent)bladeG.parent.remove(bladeG);
+ if(mode&&mode!=='walk'&&MO[mode]&&MO[mode].exit)MO[mode].exit();B=null;P.carry=null;RACK.forEach(r=>r.g.visible=ownedSteel(r.steel));setTip(`${st.name} melts at about ${fmtT(st.melt)}, below forging heat for steel. Grab a real knife steel.`);if(mode!=='walk')setMode('walk');}
 function worldStep(dt){const st=B.steel;
+ if(st.melt&&B.Tmax>st.melt){meltdown();return;}
+ if(B.loc==='forge')for(let i=0;i<N;i++)if(B.Ts[i]>1700)B.th[i]=Math.max(.0015,B.th[i]*(1-dt*1.2e-5*(B.Ts[i]-1700)/300));
  for(let left=dt;left>1e-6;){const h=Math.min(.03,left);heatStep(h);left-=h;}
  if(B.loc==='forge'&&!B.quenched){if(B.Tmax>st.burn){B.burn+=dt*(B.Tmax-st.burn)/260/3;FIRE.warn-=dt;if(Math.random()<dt*25)sparks(new V3(FORGE.x,1.25,-4.75),2,{speed:1.5,c:[1,1,.9]});if(FIRE.warn<=0){FIRE.warn=1.4;popup('Burning the steel!','#ff5a4d');buzz(30);}}
   if(B.forged&&B.Tmax>st.aus[1]+150)B.grain+=dt*.007*(B.Tmax-st.aus[1]-150)/50;}
@@ -575,16 +632,22 @@ function worldStep(dt){const st=B.steel;
 const IT=[];
 function it(id,x,y,z,label,use,grp){IT.push({id,pos:new V3(x,y,z),label,use,grp:grp||id});}
 const r1=()=>E&&E.round===1&&E.clockOn,r2=()=>E&&E.round===2&&E.clockOn,holding=()=>B&&P.carry==='blade';
-function takeBlade(id){B=newBlade(id);P.carry='blade';rebuildBlade();buildGhost();put('hand');sfx.pickup();popup(B.steel.name,'#ffd23f');}
-RACK.forEach(r=>it('rack-'+r.steel.id,r.g.position.x,1.0,-5.55,()=>r1()&&!B&&!E.myst&&SAVE.steels.includes(r.steel.id)&&r.g.visible?`Take the ${r.steel.name} bar`:null,()=>{r.g.visible=false;takeBlade(r.steel.id);},'rack'));
+function takeBlade(id){B=newBlade(id);P.carry='blade';rebuildBlade();buildGhost();put('hand');sfx.pickup();popup(B.steel.code?`Bar stamped ${B.steel.code}`:B.steel.name,'#ffd23f');}
+const ownedSteel=st=>st.price===0||SAVE.steels.includes(st.id);
+RACK.forEach(r=>it('rack-'+r.steel.id,r.x,1.0,-5.55,()=>r1()&&!B&&!E.myst&&ownedSteel(r.steel)&&r.g.visible?`Take the bar stamped ${r.steel.code}`:null,()=>{r.g.visible=false;takeBlade(r.steel.id);},'rack'));
 it('crate',CRATE.x,.8,CRATE.z+.45,()=>r1()&&!B&&E.myst?`Take the ${E.myst.name}`:null,()=>{buildMyst(null);takeBlade(E.myst.id);});
-it('forge',FORGE.x,1.2,-4.7,()=>{if(!B||!E.clockOn||B.quenched)return null;if(holding())return 'Forge';if(B.loc==='forge'&&!P.carry)return `Forge · steel at ${fmtT(B.T)}`;return null;},()=>{
- if(holding()){const o=[{id:'in',label:'Into the fire',cls:'hot',tap:()=>{put('forge');P.carry=null;sfx.pickup();setMode('walk');if(B.forged&&!B.quenched)setTip('Heat treating: keep the blower off so the forge settles near 1,600°F. A roaring forge overheats the thin tip long before the spine is hot.');}},{id:'mag',label:'Magnet test',tap:()=>{magnet();}}];
-  if(B.weld&&!welded())o.splice(1,0,{id:'flux',label:'Flux it',sub:'borax',tap:()=>flux()});MO.choose.open('At the forge',o);}
- else MO.choose.open('At the forge',[{id:'out',label:'Pull it out',cls:'hot',tap:()=>{put('hand');P.carry='blade';sfx.pickup();const w=win();popup(B.T<w[0]?'Below the window':B.T>w[1]?'Over the window':'In the window',B.T<w[0]?'#ff9a3a':B.T>w[1]?'#ff5a4d':'#86e39a');setMode('walk');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}]);});
+it('forge',FORGE.x,1.2,-4.7,()=>{if(!B||!E.clockOn||B.quenched)return null;if(holding())return 'Forge';if(B.loc==='forge'&&!P.carry)return `Forge · steel at ${fmtT(B.T)}`;return null;},()=>{const canFlux=B.weld&&!welded();
+ if(holding()){const o=[{id:'in',label:'Into the fire',cls:'hot',tap:()=>{put('forge');P.carry=null;sfx.pickup();setMode('walk');if(B.forged&&!B.quenched)setTip('Heat treating: keep the blower off so the forge settles near 1,600°F. A roaring forge overheats the thin tip long before the spine is hot.');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}];
+  if(canFlux)o.splice(1,0,{id:'flux',label:'Flux it',sub:'borax',tap:()=>flux()});MO.choose.open('At the forge',o);}
+ else{const o=[{id:'out',label:'Pull it out',cls:'hot',tap:()=>{put('hand');P.carry='blade';sfx.pickup();const w=win();popup(B.T<w[0]?'Below the window':B.T>w[1]?'Over the window':'In the window',B.T<w[0]?'#ff9a3a':B.T>w[1]?'#ff5a4d':'#86e39a');setMode('walk');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}];
+  if(canFlux)o.splice(1,0,{id:'flux',label:'Sprinkle flux',sub:'borax, in the fire',tap:()=>flux()});MO.choose.open('At the forge',o);}});
 function magnet(){const non=B.Tmin>CURIE;sfx.click();popup(non?'Non-magnetic: past critical':'The magnet sticks',non?'#86e39a':'#ff9a3a',null,24);setTip(non?`The whole blade is past the Curie point (1,414°F). Harden from ${fmtT(B.steel.aus[0])}–${fmtT(B.steel.aus[1])}: a little hotter than this, then quench.`:`Still magnetic somewhere (coolest section ${fmtT(B.Tmin)}). Steel loses its magnetism at about 1,414°F, just below hardening heat.`);}
-function flux(){if(B.T<1300){popup("Borax won't stick to cold steel. Heat it first.",'#ff9a3a',null,20);return;}B.fluxed=true;sfx.hiss();steam(cam.position.clone().add(new V3(0,-.3,0).applyQuaternion(cam.quaternion)),4);popup('Fluxed: borax is bubbling','#e8e2d0');setTip(`Now heat it to welding heat (${fmtT(B.steel.weld[0])}+) and set the welds with blows on the anvil or power hammer.`);}
-it('anvil',ANV.x,.85,ANV.z+.3,()=>holding()&&r1()&&!B.quenched?'Work it on the anvil':null,()=>setMode('anvil'));
+function flux(){if(!B.endsWelded){popup('Weld the cable ends at the MIG welder first, or the strands splay apart','#ff9a3a',null,20);return;}
+ if(B.T<1350){popup("Borax won't melt below about 1,370°F. Heat it more first.",'#ff9a3a',null,20);return;}
+ B.fluxed=true;sfx.hiss();popup('Fluxed: the borax melts and bubbles','#e8e2d0');setTip(`Now bring it to welding heat (${fmtT(B.steel.weld[0])}–${fmtT(B.steel.weld[1])}) and set the welds with blows on the anvil or power hammer.`);setMode('walk');}
+it('anvil',ANV.x,.85,ANV.z+.3,()=>holding()&&r1()&&!B.quenched?'Work it on the anvil':null,()=>setMode('anvil',1));
+it('anvil2',ANV.x,.85,ANV.z-.3,()=>holding()&&r1()&&!B.quenched?'Work it on the anvil (far side)':null,()=>setMode('anvil',-1),'anvil');
+it('welder',WLD.x,1.0,WLD.z-.6,()=>holding()&&E.clockOn&&B.weld&&!B.endsWelded?'Weld the cable ends (MIG)':null,()=>setMode('weld'));
 it('phammer',PH.x,.9,PH.z+.55,()=>holding()&&r1()&&!B.quenched?'Run the power hammer':null,()=>setMode('phammer'));
 it('hook',-1.5,1.1,-3.95,()=>{if(!B||!E.clockOn)return null;if(holding())return 'Hang it to air-cool';if(B.loc==='hook'&&!P.carry)return `Take it off the rack · ${fmtT(B.T)}`;return null;},()=>{if(holding()){put('hook');P.carry=null;sfx.pickup();}else{put('hand');P.carry='blade';sfx.pickup();}});
 const slack=()=>{if(B.Tmax>=1000){popup('Still glowing: dunking now would harden it','#ff9a3a',null,20);return;}B.Ts.fill(90);B.T=B.Tmax=B.Tmin=90;sfx.hiss();steam(cam.position.clone().add(new V3(0,-.6,-.4).applyQuaternion(cam.quaternion)),8);popup('Cooled in the slack tub','#9ad0ff');};
@@ -613,9 +676,10 @@ function objective(){if(!E)return null;const r=E.round;
   if(B.quenched)return B.tempers===0&&B.loc!=='oven'?["Present it, or temper it first in the oven",'table']:B.loc==='oven'?['Tempering: hold Wait','oven']:["Present your blade at the judges' table",'table'];
   const w=win(),st=B.steel;
   if(B.loc==='hook')return[B.forged?`Normalizing: air-cooling to black (${fmtT(B.T)})`:'Cooling on the rack','hook'];
+  if(B.weld&&!B.endsWelded)return['Weld both cable ends shut at the MIG welder','welder'];
   if(!welded()){if(!B.fluxed)return[B.T<1300?'Forge-weld first: heat it, then flux it at the forge':'Flux it at the forge','forge'];if(B.loc==='forge')return[B.Tmin<w[0]?`Welding heat: ${fmtT(w[0])}+ (coolest ${fmtT(B.Tmin)})`:'Welding heat! Pull it and set the welds','forge'];return B.Tmax>=w[0]-100?['Set the welds: light blows, anvil or power hammer','anvil']:['Back in the fire: welding heat','forge'];}
   if(B.loc==='forge')return[B.forged?(B.Tmax>st.aus[1]+100?'Tip overheating! Blower off, pull it':B.Tmin<st.aus[0]?`Harden: blower off, soak to ${fmtT(st.aus[0])}–${fmtT(st.aus[1])}`:'At hardening heat. Quench it!'):(B.Tmin<w[0]?`Heating: pull it at ${fmtT(w[0])}+`:B.Tmax>w[1]?'Too hot! Pull it':'Forging heat. Pull it'),'forge'];
-  if(!B.forged)return B.Tmax>=st.forge[0]-100?['Shape it: anvil or power hammer','anvil']:['Too cold to forge. Back in the fire','forge'];
+  if(!B.forged)return B.Tmax>=st.forge[0]-100?[B.L<B.LT*.97?`Draw it out: ${inch(B.L)}" of ${inch(B.LT)}" (cross-peen or horn)`:'Forge it to the chalk line','anvil']:['Too cold to forge. Back in the fire','forge'];
   if(profileMatch(B).score<8.6&&B.Tmax<350)return['Refine the profile to the line at the grinder','grinder'];
   if(B.Tmax<350&&B.norm===0&&profileMatch(B).score>=8.6)return['Heat past non-magnetic to normalize, or to harden','forge'];
   return B.Tmin>=st.aus[0]-40?['Quench it: oil drum or water trough','oil']:['Heat it to hardening temperature','forge'];}
@@ -641,7 +705,7 @@ MO.choose={open(title,opts){this.title=title;this.opts=opts;setMode('choose');},
  update(){if(!CT.on){cam.position.set(P.x,1.62,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');}}};
 MO.walk={
  enter(){$('#cross').hidden=false;CT.p0.copy(cam.position);CT.q0.copy(cam.quaternion);CT.t=0;CT.on=true;CT.follow=true;CT.dur=.4;
-  setControls([{id:'wait',label:'Wait',sub:'hold: fast-forward',cls:'cool',hold:true,hidden:true,down:()=>{WAITBTN=true;},up:()=>{WAITBTN=false;}},{id:'bellows',label:'Blower',sub:'hold',cls:'cool',hold:true,hidden:true,down:()=>{FIRE.btn=true;},up:()=>{FIRE.btn=false;}},{id:'use',label:'Use',cls:'hot',tap:()=>this.use()}],'walk');
+  setControls([{id:'wait',label:'Wait',sub:E.ff?'hold: fast-forward':'locked · watch ad',cls:'cool',hold:true,hidden:true,down:()=>{if(!E.ff){adOffer();return;}WAITBTN=true;},up:()=>{WAITBTN=false;}},{id:'bellows',label:'Blower',sub:'hold',cls:'cool',hold:true,hidden:true,down:()=>{FIRE.btn=true;},up:()=>{FIRE.btn=false;}},{id:'use',label:'Use',cls:'hot',tap:()=>this.use()}],'walk');
   $('#joyHint').hidden=!TOUCH;if(!E.hinted){E.hinted=true;setTip(TOUCH?'Left thumb walks, right thumb looks. Follow the gold marker and tap Use.':'WASD to walk, drag to look, E to use, F for the blower, hold Q to wait.');setTimeout(()=>{if(mode==='walk')setTip('');},7000);}},
  exit(){$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;FIRE.bellows=false;FIRE.btn=false;TL=1;WAITBTN=false;joy=null;look=null;$('#joy').hidden=true;marker.visible=false;},
  use(){const b=bestIT();if(b){audioInit();b.o.use();}},
@@ -656,76 +720,122 @@ MO.walk={
   if(!CT.on){const bob=m>.1?Math.sin(performance.now()/120)*.025*Math.min(1,m):0;cam.position.set(P.x,1.62+bob,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');}
   const b=bestIT(),u=$('#b-use');if(b){promptEl.hidden=false;promptEl.innerHTML=`<b>${TOUCH?'Use':'E'}</b> · `+esc(b.l);if(u)u.disabled=false;}else{promptEl.hidden=true;if(u)u.disabled=true;}
   const nearForge=!!(B&&B.loc==='forge'&&Math.hypot(P.x-FORGE.x,P.z-(FORGE.z+.9))<2.6),bb=$('#b-bellows');if(bb)bb.hidden=!nearForge;FIRE.bellows=nearForge&&(FIRE.btn||!!keys.KeyF);
-  const canWait=!!(B&&!P.carry&&(B.loc==='hook'||B.loc==='oven'||B.loc==='forge')),wb=$('#b-wait');if(wb)wb.hidden=!canWait;TL=canWait&&(WAITBTN||!!keys.KeyQ)?10:1;
-  const ob=objective();if(ob){setStep(ob[0]);const tgt=IT.find(o=>o.grp===ob[1]&&(o.label()||['forge','wood','rack','bench','oven','hook','crate','grinder'].includes(ob[1])));if(tgt&&Math.hypot(tgt.pos.x-P.x,tgt.pos.z-P.z)>2.3){marker.visible=true;marker.position.set(tgt.pos.x,tgt.pos.y+.6+Math.sin(performance.now()/300)*.05,tgt.pos.z);marker.rotation.y+=dt*2;}else marker.visible=false;}else marker.visible=false;}
+  const canWait=!!(B&&!P.carry&&(B.loc==='hook'||B.loc==='oven'||B.loc==='forge')),wb=$('#b-wait');if(wb)wb.hidden=!canWait;TL=canWait&&E.ff&&(WAITBTN||!!keys.KeyQ)?10:1;
+  const ob=objective();if(ob){setStep(ob[0]);const tgt=IT.find(o=>o.grp===ob[1]&&(o.label()||['forge','wood','rack','bench','oven','hook','crate','grinder','welder'].includes(ob[1])));if(tgt&&Math.hypot(tgt.pos.x-P.x,tgt.pos.z-P.z)>2.3){marker.visible=true;marker.position.set(tgt.pos.x,tgt.pos.y+.6+Math.sin(performance.now()/300)*.05,tgt.pos.z);marker.rotation.y+=dt*2;}else marker.visible=false;}else marker.visible=false;}
 };
 function collide(){const r=.3;P.x=clamp(P.x,-RX+r,RX-r);P.z=clamp(P.z,-RZ+r,RZ-r);for(const b of COL){const cx=clamp(P.x,b.x0,b.x1),cz=clamp(P.z,b.z0,b.z1),dx=P.x-cx,dz=P.z-cz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){P.x=cx+dx/d*r;P.z=cz+dz/d*r;}else{const o=[b.x1-P.x,P.x-b.x0,b.z1-P.z,P.z-b.z0],m=Math.min(...o);if(m===o[0])P.x=b.x1+r;else if(m===o[1])P.x=b.x0-r;else if(m===o[2])P.z=b.z1+r;else P.z=b.z0-r;}}}}
 
 /* shared: what one blow does to the steel at section ci. Plasticity follows temperature:
    steel moves easily near 2,000°F, barely at 1,600°F, and hammering below the steel's
    forging floor builds stress that can open cracks. */
-const plast=T=>clamp((T-1350)/650,0,1.3);
-function blow(ci,a,sg,isPH){const st=B.steel,i0=clamp(Math.round(ci),0,N-1),T=B.Ts[i0];let note=null;
- const coldLim=st.forge[0]-100;
+/* plasticity follows temperature inside each metal's own forging range: steel moves easily
+   near the top of its window and barely at the bottom; below the floor it builds stress. */
+const plast=(T,st)=>clamp((T-(st.forge[0]-250))/(st.forge[1]-st.forge[0]+250),0,1.3);
+/* One blow centred on section ci. Volume is conserved: a flat blow thins the bar and pushes the
+   metal into width (fraction o.fW) and length (the rest). A cross-peen across the bar or the horn
+   draws it out; a peen along the bar spreads it; the hammer face does a bit of both. With the bar
+   on edge a blow narrows it and thickens it. Nothing is removed but scale. */
+function blow(ci,a,sg,o){const st=B.steel,i0=clamp(Math.round(ci),0,N-1),T=B.Ts[i0];let note=null;const coldLim=st.forge[0]-100;
+ if(st.brittle){if(!B.cracked){B.cracked=true;B.texDirty=true;sfx.ping();}return['Cast iron shatters under the hammer!','#ff5a4d'];}
+ if(st.hotShort&&T>st.hotShort){if(!B.cracked){B.cracked=true;B.texDirty=true;sfx.snap();}return['Hot brass crumbles under the hammer!','#ff5a4d'];}
+ if(B.weld&&!B.endsWelded){B.coldShut++;return['The strands splay apart! Weld the ends first.','#ff5a4d'];}
  if(B.weld&&B.weld[i0]<.95){if(T>=st.weld[0]-30&&B.fluxed){for(let i=0;i<N;i++){const d=i-ci;B.weld[i]=Math.min(1,B.weld[i]+.28*Math.exp(-d*d/(2*sg*sg))*Math.min(1,a+.3));}note=['Weld set','#86e39a'];B.texDirty=true;}
-  else{B.coldShut++;note=[B.fluxed?'Cold shut! Below welding heat':'No flux: the weld won\'t take','#ff5a4d'];}}
- let move=a*plast(T)*(1+.15*SAVE.up.anvil)*(isPH?.022:.025);
- if(T<coldLim){B.cold++;B.stress+=isPH?.2:.1;move*=.5;note=['Too cold!','#ff5a4d'];buzz(40);}
- if(B.weld)move*=.55+.45*avg(B.weld);
- for(let i=0;i<N;i++){const d=i-ci;const k=Math.exp(-d*d/(2*sg*sg));B.h[i]=Math.max(0,B.h[i]-move*k);B.Ts[i]-=4*k;}
+  else{B.coldShut++;note=[B.fluxed?'Cold shut! Below welding heat':"No flux: the weld won't take",'#ff5a4d'];}}
+ let r=a*plast(T,st)*(1+.15*SAVE.up.anvil)*(o.ph?.05:.03)*(st.stiff||1);
+ if(T<coldLim){B.cold++;B.stress+=o.ph?.2:.1;r*=.5;note=['Too cold!','#ff5a4d'];buzz(40);}
+ if(B.weld)r*=.55+.45*avg(B.weld);
+ let bw=0;
+ for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/(2*sg*sg)),rr=r*k;if(rr<1e-5)continue;
+  if(o.edge){const nh=Math.max(.02,B.h[i]*(1-rr)),g=B.h[i]/nh;B.h[i]=nh;B.th[i]*=g**.75;B.dx[i]*=g**.25;}
+  else{const nt=Math.max(.0015,B.th[i]*(1-rr)),g=B.th[i]/nt;B.th[i]=nt;B.h[i]*=g**o.fW;B.dx[i]*=g**(1-o.fW);bw+=rr;}
+  B.Ts[i]-=4*k;}
+ if(!o.edge&&!o.ph)B.bow=clamp(B.bow+bw*.04*(B.faceUp?1:-1),-1,1);
  if(B.teeth>0&&T>=coldLim){B.teeth=Math.max(0,B.teeth-.012*a);B.texDirty=true;}
  rebuildBlade();if(B.stress>1.4&&!B.cracked&&Math.random()<.2){B.cracked=true;B.texDirty=true;sfx.ping();note=['A crack opened!','#ff5a4d'];}
  return note;}
+const HAM={face:['Hammer face','flattens',.4],across:['Cross-peen','draws it longer',.1],along:['Peen along','spreads it wider',.85]};
 
-/* ---- anvil: aim and swing the hammer ---- */
+/* ---- anvil: work from either side, slide, flip, stand it on edge, pick a hammer face ---- */
 MO.anvil={
- enter(){put('anvil');P.carry=null;if(B.forged){B.forged=false;B.norm=0;}ghost.visible=true;hammerG.visible=true;ring.visible=true;this.hold=false;this.wu=0;this.anim=1;this.rec=1;this.shake=0;this.land=new V3(0,ANV.face,ANV.z-.005);this.aim=this.land.clone();this.warnCold=0;this.stressWarn=false;
-  camFocus(new V3(0,ANV.face,ANV.z-.005),new V3(0,.86,.52),.56);
-  setTip(B.weld&&!welded()?'Forge welding: light, even blows along the whole billet while it is at welding heat. Every section must take.':'Press on the steel where it sticks out past the chalk line. Hold to raise the hammer, let go to strike. Gold ring = perfect blow. Thin parts cool fastest.');
-  setControls([{id:'pick',label:'Pick it up',sub:'back to the fire',tap:()=>this.leave(false)},{id:'done',label:'Shaping done',sub:'to the grinder',cls:'hot',tap:()=>this.leave(true)}]);},
- exit(){ghost.visible=false;hammerG.visible=false;ring.visible=false;},
+ enter(side){this.side=side||1;this.edge=false;this.hm='face';this.off=0;this.turned=false;put('anvil');P.carry=null;if(B.forged){B.forged=false;B.norm=0;}
+  hammerG.visible=true;ring.visible=true;this.hold=false;this.wu=0;this.anim=1;this.rec=1;this.shake=0;this.pose();this.land=new V3(0,ANV.face,ANV.z);this.aim=this.land.clone();this.warnCold=0;this.stressWarn=false;
+  camFocus(new V3(0,ANV.face,ANV.z),new V3(0,.86,.52*this.side),.66);
+  setTip(B.weld&&!welded()?'Forge welding: light, even blows along the whole billet while it is at welding heat. Every section must take.':'Hold to raise the hammer, let go to strike. Cross-peen or the horn draws it longer, the peen spreads it, stand it on edge to narrow it. Flip it now and then so it doesn\'t bow.');
+  this.controls();},
+ controls(){const h=HAM[this.hm];setControls([
+  {id:'ham',label:h[0],sub:h[1],tap:()=>{this.hm=this.hm==='face'?'across':this.hm==='across'?'along':'face';this.controls();}},
+  {id:'lay',label:this.edge?'On edge':'Flat',sub:this.edge?'tap: lay flat':'tap: stand on edge',tap:()=>{this.edge=!this.edge;this.pose();this.controls();}},
+  {id:'flip',label:'Flip over',sub:Math.abs(B.bow)>.15?'it is bowing':'evens out the bow',tap:()=>{B.faceUp=!B.faceUp;this.pose();sfx.click();this.controls();}},
+  {id:'turn',label:'Turn around',sub:'tip to the horn',tap:()=>{this.turned=!this.turned;this.pose();sfx.click();}},
+  {id:'sl',label:'Slide left',tap:()=>{this.off=clamp(this.off-.04*this.side,-.3,.3);this.pose();}},
+  {id:'sr',label:'Slide right',tap:()=>{this.off=clamp(this.off+.04*this.side,-.3,.3);this.pose();}},
+  {id:'pick',label:'Pick it up',sub:'back to the fire',tap:()=>this.leave(false)},
+  {id:'done',label:'Shaping done',sub:'to the grinder',cls:'hot',tap:()=>this.leave(true)}],'tools');},
+ pose(){const H=HO.anvil;H.rotation.set(this.edge?0:(B.faceUp?-Math.PI/2:Math.PI/2),this.turned?Math.PI:0,0,'YXZ');
+  H.position.set(ANV.x+this.off,ANV.face+(this.edge?Math.max(...B.h)*HT:.001),ANV.z);H.updateMatrixWorld(true);
+  const bb=new T3.Box3().setFromObject(bladeMesh);H.position.x-=(bb.min.x+bb.max.x)/2-(ANV.x+this.off);H.position.z-=(bb.min.z+bb.max.z)/2-ANV.z;
+  ghost.position.z=B.faceUp?0:-(TH+.003);ghost.visible=!this.edge;H.updateMatrixWorld(true);this.top=ANV.face+(this.edge?Math.max(...B.h)*HT:TH);},
+ exit(){ghost.visible=false;ghost.position.z=0;hammerG.visible=false;ring.visible=false;},
  leave(done){if(done){if(!welded()){popup('The welds are not all set yet','#ff5a4d');return;}B.forged=true;popup('Shaping done','#86e39a');}put('hand');P.carry='blade';setMode('walk');},
  zone(){const e=.04*SAVE.up.hammer;return[.62-e*.5,.88+e];},
- setAim(x,y){const p=rayPlane(x,y,new T3.Plane(new V3(0,1,0),-ANV.face));if(p){p.x=clamp(p.x,-.3,.32);p.z=clamp(p.z,ANV.z-.09,ANV.z+.07);p.y=ANV.face;this.aim.copy(p);}},
+ setAim(x,y){const p=rayPlane(x,y,new T3.Plane(new V3(0,1,0),-this.top));if(p){p.x=clamp(p.x,ANV.x-.34,ANV.x+.5);p.z=clamp(p.z,ANV.z-.1,ANV.z+.1);this.aim.copy(p);}},
  down(x,y){if(this.anim<1)return;this.hold=true;this.wu=0;this.setAim(x,y);},
  move(x,y){this.setAim(x,y);},
  up(){if(this.hold){this.hold=false;this.strike();}},
  strike(){const[s0,s1]=this.zone(),wu=this.wu;let a,q,c;
   if(wu>=s0&&wu<=s1){a=1;q='Perfect';c='#86e39a';}else if(wu>s1){a=1.3;q=wu>1.25?'Wild swing':'Too hard';c='#ff9a3a';}else{a=.2+.6*wu/s0;q=wu<.3?'Tap':'Light';c='#c2b1a1';}
-  const err=.0025+(wu>s1?(wu-s1)*.035:0);this.land.set(this.aim.x+gauss()*err,ANV.face,this.aim.z+gauss()*err);this.startA=this.raise(wu);this.anim=0;this.res={a,q,c,wu,s1};sfx.swoosh();},
+  const err=.0025+(wu>s1?(wu-s1)*.035:0);this.land.set(this.aim.x+gauss()*err,this.top,this.aim.z+gauss()*err);this.startA=this.raise(wu);this.anim=0;this.res={a,q,c,wu,s1};sfx.swoosh();},
  raise(wu){return .35+Math.min(wu,1.5)*1.25;},
- impact(){let{a,q,c}=this.res;const{wu,s1}=this.res;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(this.land.clone()),u=lp.x/LEN,uc=clamp(u,0,1),sp=spineOff(uc,B.ch.curve);
-  const on=u>-.03&&u<1.03&&lp.y<sp+.006&&lp.y>sp-Math.max(.035,sampleArr(B.h,uc))*HT-.006;
-  if(!on){B.miss++;clang(.6,true,.7);popup('Missed the steel!','#ff9a3a',this.land);this.shake=.006;sparks(this.land,4,{speed:1.5});return;}
+ impact(){let{a,q,c}=this.res;const{wu,s1}=this.res;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(this.land.clone()),x=lp.x,rx=this.land.x-ANV.x;
+  const onBar=x>-.004&&x<B.L+.004&&(this.edge||(lp.y<spineX(x)+.006&&lp.y>spineX(x)-Math.max(.02,sA(B.h,clamp(x/B.L,0,1)))*HT-.006));
+  const overFace=Math.abs(rx)<=.25,overHorn=!this.edge&&rx>.25&&rx<=.48;
+  if(!onBar){B.miss++;clang(.6,true,.7);popup('Missed the steel!','#ff9a3a',this.land);this.shake=.006;sparks(this.land,4,{speed:1.5});return;}
+  if(!overFace&&!overHorn){B.miss++;sfx.thunk();popup('That part is hanging off the anvil','#ff9a3a',this.land,20);return;}
   B.strikes++;if(q==='Perfect')B.perfect++;if(wu>s1){B.over++;B.stress+=.02;}
-  const note=blow(uc*N-.5,a,1.35,false);if(note){q=note[0];c=note[1];}
+  const fW=overHorn?.05:HAM[this.hm][2];const note=blow(fi(clamp(x/B.L,0,1)),a,this.hm==='face'?1.35:1.0,{edge:this.edge,fW});if(note){q=note[0];c=note[1];}
   else if(B.stress>.8&&!this.stressWarn){this.stressWarn=true;popup('The steel is stressed. Keep it hot.','#ff9a3a',null,20);}
-  const T=B.Ts[clamp(Math.round(uc*N-.5),0,N-1)];clang(a,T<B.steel.forge[0]-100);this.shake=.004+a*.006;if(T>1300)sparks(this.land,10+Math.round(a*80),{speed:2.6});else sparks(this.land,3,{speed:1.2,c:[.5,.5,.5]});
-  popup(q,c,this.land);buzz(14);},
+  const T=B.Ts[clamp(Math.round(fi(clamp(x/B.L,0,1))),0,N-1)];clang(a,T<B.steel.forge[0]-100);this.shake=.004+a*.006;if(T>1300){sparks(this.land,10+Math.round(a*80),{speed:2.6});flakeScale(this.land);}else sparks(this.land,3,{speed:1.2,c:[.5,.5,.5]});
+  this.pose();popup(q,c,this.land);buzz(14);},
  update(dt){const[s0,s1]=this.zone();if(this.hold)this.wu=Math.min(1.6,this.wu+dt/.75);
   let ang;if(this.anim<1){this.anim=Math.min(1,this.anim+dt/.075);ang=lerp(this.startA,0,this.anim*this.anim);if(this.anim>=1){this.impact();this.rec=0;}}
   else if(this.rec<1){this.rec=Math.min(1,this.rec+dt/.25);ang=lerp(0,.35,this.rec);}else ang=this.hold?this.raise(this.wu):.35;
-  const hp=this.anim<1||this.rec<1?this.land:this.aim;hammerG.position.set(hp.x,hp.y+.03,hp.z+.4);hammerG.rotation.x=ang;
+  const hp=this.anim<1||this.rec<1?this.land:this.aim;hammerG.position.set(hp.x,hp.y+.03,hp.z+.4*this.side);hammerG.rotation.set(ang,this.side>0?0:Math.PI,this.hm==='face'?0:this.hm==='across'?0:Math.PI/2,'YXZ');
   if(this.hold&&this.wu>1.2)hammerG.position.x+=Math.sin(performance.now()/30)*.004;
-  ring.position.set(this.aim.x,ANV.face+.004,this.aim.z);const w=this.wu;ring.scale.setScalar(this.hold?1+Math.max(0,1-w/s0)*1.8:1.4);ring.material.color.set(!this.hold?0xffffff:w<s0?0xd0c4b8:w<=s1?0xffd23f:0xff5a4d);
+  ring.position.set(this.aim.x,this.top+.004,this.aim.z);const w=this.wu;ring.scale.setScalar(this.hold?1+Math.max(0,1-w/s0)*1.8:1.4);ring.material.color.set(!this.hold?0xffffff:w<s0?0xd0c4b8:w<=s1?0xffd23f:0xff5a4d);
   if(this.shake>0)this.shake=Math.max(0,this.shake-dt*.05);
-  const pm=profileMatch(B);setStep(B.weld&&!welded()?`Forge welding · ${Math.round(avg(B.weld)*100)}% welded`:`Shape the blade · ${Math.round(pm.score*10)}% match`);
+  const pm=profileMatch(B);setStep(B.weld&&!welded()?`Forge welding · ${Math.round(avg(B.weld)*100)}% welded`:`${inch(B.L)}" of ${inch(B.LT)}" · ${inch(avgTh())}" thick · ${Math.round(pm.score*10)}% match`);
   if(B.Tmax<B.steel.forge[0]-100){this.warnCold-=dt;if(this.warnCold<=0){this.warnCold=3;popup('Too cold to forge. Reheat it.','#ff5a4d',null,20);}}}
 };
+function flakeScale(p){for(let i=0;i<5;i++)emit(SPK,p.x,p.y,p.z,rnd(-1.2,1.2),rnd(.4,1.4),rnd(-1.2,1.2),.7,[.25,.2,.18],9.8);}
 /* ---- power hammer: feed the bar, hold the treadle ---- */
 MO.phammer={
  enter(){put('phammer');P.carry=null;if(B.forged){B.forged=false;B.norm=0;}ghost.visible=true;this.u=.5;this.lx=null;this.pedal=false;this.t=0;this.ram=0;this.place();
   camFocus(new V3(PH.x,PH.die+.03,PH.z+.05),new V3(0,.55,1),.62);setStep('Power hammer');
-  setTip('Drag left or right to feed the bar under the dies. Hold the treadle to hammer: it moves a lot of steel fast, but the flat dies are not precise.');
+  setTip('Drag left or right to feed the bar under the dies. Hold the treadle to hammer. Flat dies flatten and draw out fast, but they are not precise.');
   setControls([{id:'pick',label:'Pick it up',tap:()=>this.leave(false)},{id:'pedal',label:'Treadle',sub:'hold',cls:'hot',hold:true,down:()=>{this.pedal=true;},up:()=>{this.pedal=false;}},{id:'done',label:'Shaping done',tap:()=>this.leave(true)}]);},
  exit(){ghost.visible=false;this.pedal=false;phRam.position.y=1.2;},
  leave(done){if(done){if(!welded()){popup('The welds are not all set yet','#ff5a4d');return;}B.forged=true;popup('Shaping done','#86e39a');}put('hand');P.carry='blade';setMode('walk');},
- place(){HO.phammer.position.x=PH.x-this.u*LEN;},
+ place(){HO.phammer.position.x=PH.x-this.u*B.L;HO.phammer.position.z=PH.z+.05-avg(B.h)*HT/2;},
  down(x){this.lx=x;},move(x){if(this.lx!=null){this.u=clamp(this.u-(x-this.lx)/(W*.6),0,1);this.lx=x;this.place();}},up(){this.lx=null;},
- update(dt){this.t+=dt;const pm=profileMatch(B);setStep(B.weld&&!welded()?`Power hammer · ${Math.round(avg(B.weld)*100)}% welded`:`Power hammer · ${Math.round(pm.score*10)}% match`);
-  if(this.pedal){this.ram+=dt*4;phRam.position.y=PH.die+.005+Math.abs(Math.sin(this.ram*Math.PI))*.28;const k=Math.floor(this.ram);if(k!==this.lastK){this.lastK=k;B.phBlows++;const note=blow(this.u*N-.5+gauss()*.9,1,2.4,true);
-   const p=new V3(PH.x,PH.die+.005,PH.z+.05);sfx.thunk();clang(.5,B.Ts[clamp(Math.round(this.u*N),0,N-1)]<B.steel.forge[0]-100,.6);if(B.Tmax>1300)sparks(p,25,{speed:2.4});buzz(10);if(note&&Math.random()<.3)popup(note[0],note[1],p,20);}}
+ update(dt){this.t+=dt;const pm=profileMatch(B);setStep(B.weld&&!welded()?`Power hammer · ${Math.round(avg(B.weld)*100)}% welded`:`Power hammer · ${inch(B.L)}" of ${inch(B.LT)}" · ${inch(avgTh())}" thick`);
+  if(this.pedal){this.ram+=dt*4;phRam.position.y=PH.die+.005+Math.abs(Math.sin(this.ram*Math.PI))*.28;const k=Math.floor(this.ram);if(k!==this.lastK){this.lastK=k;B.phBlows++;const note=blow(fi(this.u)+gauss()*.9,1,2.4,{fW:.35,ph:true});this.place();
+   const p=new V3(PH.x,PH.die+.005,PH.z+.05);sfx.thunk();clang(.5,B.Ts[clamp(Math.round(fi(this.u)),0,N-1)]<B.steel.forge[0]-100,.6);if(B.Tmax>1300){sparks(p,25,{speed:2.4});flakeScale(p);}buzz(10);if(note&&Math.random()<.3)popup(note[0],note[1],p,20);}}
   else phRam.position.y=lerp(phRam.position.y,1.2,dt*6);}
+};
+/* ---- MIG welder: run a bead across each end of the cable ---- */
+MO.weld={
+ enter(){HO.weld.position.x=WLD.x-B.L/2;put('weld');P.carry=null;this.p=[0,0];this.on=false;this.f=null;bladeMesh.updateWorldMatrix(true,false);
+  const c=bladeMesh.localToWorld(new V3(B.L/2,-B.h[0]*HT/2,0));this.plane=new T3.Plane(new V3(0,1,0),-c.y);
+  camFocus(c,new V3(0,1,.3),B.L+.1);setTip('Run a bead across each end of the cable: press on an end and sweep slowly across it. The welds keep the strands together while you forge.');
+  setControls([{id:'done',label:'Done',cls:'hot',tap:()=>{put('hand');P.carry='blade';setMode('walk');}}]);loopVol('motor',.12);},
+ exit(){arcLight.intensity=0;loopVol('grind',0);loopVol('motor',0);},
+ down(x,y){this.on=true;this.f=[x,y];},move(x,y){this.f=[x,y];},up(){this.on=false;},
+ update(dt){arcLight.intensity=0;setStep(`MIG welder · tang end ${Math.round(this.p[0]*100)}% · tip end ${Math.round(this.p[1]*100)}%`);
+  if(!this.on||!this.f){loopVol('grind',0);return;}const p=rayPlane(this.f[0],this.f[1],this.plane);if(!p)return;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(p.clone());
+  const end=lp.x<.022&&lp.x>-.015?0:lp.x>B.L-.022&&lp.x<B.L+.015?1:-1;
+  if(end>=0){this.p[end]=Math.min(1,this.p[end]+dt/1.6);arcLight.position.copy(p).add(new V3(0,.06,0));arcLight.intensity=2+Math.random()*3;sparks(p,4,{speed:1.6,life:.5,c:[.85,.9,1]});loopVol('grind',.22,900+rnd(-300,300));}
+  else loopVol('grind',0);
+  if(this.p[0]>=1&&this.p[1]>=1&&!B.endsWelded){B.endsWelded=true;sfx.good();popup('Both ends welded shut','#86e39a');}}
 };
 /* ---- quench ---- */
 MO.quench={
@@ -733,7 +843,7 @@ MO.quench={
   put('quench');P.carry=null;HO.quench.position.set(this.top.x,this.top.y+.5,this.top.z);const st=B.steel;
   camFocus(new V3(this.top.x,this.top.y+.28,this.top.z),new V3(0,.18,1),.85);
   setTip(`${q==='oil'?'Canola quench oil, pre-warmed to 130°F.':'Brine. Very fast, very harsh.'} Harden from ${fmtT(st.aus[0])}–${fmtT(st.aus[1])}. It is cooling while you wait! Tap Plunge when the blade hangs plumb.`);setControls([{id:'plunge',label:'Plunge!',cls:'hot',tap:()=>this.plunge()}]);},
- plunge(){if(this.stage!=='aim')return;this.stage='dip';this.tilt=this.th;B.warp=clamp(Math.abs(this.th)/.32,0,1);setControls([]);sfx.hiss();if(B.quenchant==='oil')sfx.flare();buzz(60);
+ plunge(){if(this.stage!=='aim')return;this.stage='dip';this.tilt=this.th;B.warp=clamp(Math.abs(this.th)/.32+Math.abs(B.bow)*.5,0,1);setControls([]);sfx.hiss();if(B.quenchant==='oil')sfx.flare();buzz(60);
   const st=B.steel,T=B.T;B.forged=true;B.underHard=T<st.aus[0]-25?clamp((st.aus[0]-25-T)/250,0,1):0;B.qErr=T<st.aus[0]?(st.aus[0]-T)/100:T>st.aus[1]+50?(T-st.aus[1]-50)/100:0;if(T>st.aus[1]+75)B.grain+=(T-st.aus[1]-75)/150;
   B.hrcQ=st.asq-B.underHard*14-(st.fast&&B.quenchant==='oil'?2.5:0)-B.burn*2-(B.teeth>.25?0:0);
   let p=st.crack[B.quenchant]+B.stress*.15+B.warp*.1+B.burn*.12+B.grain*.08+(T>st.aus[1]+75?.1:0)-B.norm*.012+(B.teeth>.25?.35*B.teeth:0);
@@ -752,57 +862,60 @@ MO.quench={
 MO.grind={
  enter(){put('grind');P.carry=null;this.u=.5;this.on=false;this.dunk=0;this.lx=null;this.du=0;this.place();
   camFocus(new V3(GRD.x,GRD.y,GRD.z),new V3(-1,.18,.06),.42);setStep('Grind the bevels');
-  setTip('Hold your finger down to press the blade on the belt and slide it side to side. Even passes. Linger and it blues: the temper is gone.');
+  setTip('Hold your finger down to press the blade on the belt and slide it side to side. Even passes. Thick stock takes longer. Linger and it blues: the temper is gone.');
   setControls([{id:'dunk',label:'Dunk',sub:'cool it',cls:'cool',tap:()=>this.doDunk()},{id:'back',label:'Step back',tap:()=>this.leave(false)},{id:'done',label:'Bevels done',cls:'hot',tap:()=>this.leave(true)}]);loopVol('motor',.25);},
  exit(){loopVol('grind',0);loopVol('motor',0);},
  leave(done){if(done){B.ground=true;E.grind=grindScore();popup('Bevels done','#86e39a');}put('hand');P.carry='blade';setMode('walk');},
- place(){HO.grind.position.z=GRD.z-this.u*LEN;},
+ place(){HO.grind.position.z=GRD.z-this.u*B.L;},
  doDunk(){if(this.dunk>0)return;this.dunk=1.2;sfx.hiss();steam(new V3(GRD.x-.1,GRD.y,GRD.z),10);this.on=false;},
  down(x){this.on=true;this.lx=x;},move(x){if(this.on&&this.lx!=null){this.du+=-(x-this.lx)/(W*.5);this.lx=x;}},up(){this.on=false;this.lx=null;},
  update(dt){TX.belt.offset.y-=dt*4;const cool=dt*(.22+.08*SAVE.up.grinder);for(let i=0;i<N;i++)B.gq[i]=Math.max(0,B.gq[i]-cool-(this.dunk>0?dt*1.5:0));B.texDirty=true;
   if(this.dunk>0){this.dunk-=dt;loopVol('grind',0);HO.grind.position.x=GRD.x-.015-Math.sin(Math.min(1,this.dunk/1.2)*Math.PI)*.15;return;}HO.grind.position.x=GRD.x-.015;
   const u0=this.u;this.u=clamp(this.u+this.du,0,.999);this.du=0;this.place();
-  if(this.on){const dx=Math.abs(this.u-u0)*N,steps=Math.max(1,Math.ceil(dx*2)),gd=1/(1+.25*SAVE.up.grinder);
-   for(let s=1;s<=steps;s++){const ci=lerp(u0,this.u,s/steps)*N-.5,rate=(dt*.4+dx*.14)/steps,heat=(dt*.9+dx*.11)*gd/steps;for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/1.4);B.bev[i]+=rate*k;if(B.quenched)B.gq[i]+=heat*k;}}
+  if(this.on){const f0=fi(u0),f1=fi(this.u),dx=Math.abs(f1-f0),steps=Math.max(1,Math.ceil(dx*2)),gd=1/(1+.25*SAVE.up.grinder);
+   for(let s=1;s<=steps;s++){const ci=lerp(f0,f1,s/steps),rate=(dt*.4+dx*.14)/steps,heat=(dt*.9+dx*.11)*gd/steps;for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/1.4);B.bev[i]+=rate*k*clamp(.0055/B.th[i],.35,1.4);if(B.quenched)B.gq[i]+=heat*k;}}
    for(let i=0;i<N;i++)if(B.gq[i]>1&&!B.blued[i]){B.blued[i]=true;popup('Blued! Temper lost','#9aa4ff');sfx.bad();buzz(50);}
-   bladeMesh.updateWorldMatrix(true,false);const ep=bladeMesh.localToWorld(new V3(this.u*LEN,spineOff(this.u,B.ch.curve)-sampleArr(B.h,this.u)*HT*.8,0));if(Math.random()<dt*70)sparks(ep,3,{speed:2.5,vx:-1.6,vy:-1.2,spread:.4,up:.2,life:.6});loopVol('grind',.32,2200+rnd(-200,200));}
+   bladeMesh.updateWorldMatrix(true,false);const ep=bladeMesh.localToWorld(new V3(this.u*B.L,spineOff(this.u)-sA(B.h,this.u)*HT*.8,0));if(Math.random()<dt*70)sparks(ep,3,{speed:2.5,vx:-1.6,vy:-1.2,spread:.4,up:.2,life:.6});loopVol('grind',.32,2200+rnd(-200,200));}
   else loopVol('grind',0);
   const g=grindScore();setStep(`Grind the bevels · ${Math.round(g.score*10)}%`);}
 };
 function grindScore(){let e=0,bl=0;for(let i=0;i<N;i++){const v=B.bev[i];e+=v<1?(1-v)*.9:Math.max(0,v-1.15)*1.4;if(B.blued[i])bl++;}e/=N;return{score:clamp(10*(1-e*1.8-bl/N*2.5),0,10),blued:bl/N};}
-/* ---- belt grinder: profile to the scribed line ---- */
+/* ---- belt grinder: profile to the scribed line; only here does steel come off ---- */
 MO.profile={
  enter(){put('profile');P.carry=null;ghost.visible=true;wheel.visible=true;this.on=false;this.f=null;loopVol('motor',.25);
-  bladeMesh.updateWorldMatrix(true,false);const c=bladeMesh.localToWorld(new V3(LEN/2,-HT*.4,0));this.plane=new T3.Plane(new V3(0,1,0),-c.y);
-  camFocus(c,new V3(-.12,1,0),.44);setStep('Profile grinding');
-  setTip('Press and trace along the chalk line: the belt eats steel up to your fingertip. Go slow and stay on the line. You can only take steel away.');
+  bladeMesh.updateWorldMatrix(true,false);const c=bladeMesh.localToWorld(new V3(Math.max(B.L,B.LT)/2,-HT*.4,0));this.plane=new T3.Plane(new V3(0,1,0),-c.y);
+  camFocus(c,new V3(-.12,1,0),Math.max(B.L,B.LT)+.12);setStep('Profile grinding');
+  setTip('Press and trace along the chalk line: the belt eats steel up to your fingertip. Past the drawn tip it cuts the bar back. Go slow. You can only take steel away.');
   setControls([{id:'done',label:'Done',cls:'hot',tap:()=>{ghost.visible=false;put('hand');P.carry='blade';setMode('walk');}}]);},
  exit(){ghost.visible=false;wheel.visible=false;loopVol('grind',0);loopVol('motor',0);},
  down(x,y){this.on=true;this.f=[x,y];},move(x,y){this.f=[x,y];},up(){this.on=false;},
- update(dt){TX.belt.offset.y-=dt*4;const pm=profileMatch(B);setStep(`Profile grinding · ${Math.round(pm.score*10)}% match`);
-  if(!this.on||!this.f){loopVol('grind',0);return;}const p=rayPlane(this.f[0],this.f[1],this.plane);if(!p){return;}
-  bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(p.clone()),u=lp.x/LEN;wheel.position.copy(p);wheel.position.y+=.02;
-  if(u<-.02||u>1.02)return;const uc=clamp(u,0,1),ci=uc*N-.5,line=(spineOff(uc,B.ch.curve)-lp.y)/HT;let any=false;
-  for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/(2*.55*.55));if(k<.05)continue;if(B.h[i]>line){const cut=Math.min(B.h[i]-line,dt*.35*k);if(cut>0){B.h[i]-=cut;any=true;if(B.quenched)B.gq[i]+=cut*6;}}}
-  if(any){rebuildBlade();sparks(p,2,{speed:1.8,vx:1.2,spread:.5,up:.3,life:.5});loopVol('grind',.3,2400);}else loopVol('grind',.08,1800);}
+ update(dt){TX.belt.offset.y-=dt*4;const pm=profileMatch(B);setStep(`Profile grinding · ${inch(B.L)}" of ${inch(B.LT)}" · ${Math.round(pm.score*10)}% match`);
+  if(!this.on||!this.f){loopVol('grind',0);return;}const p=rayPlane(this.f[0],this.f[1],this.plane);if(!p)return;
+  bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(p.clone()),x=lp.x;wheel.position.copy(p);wheel.position.y+=.02;
+  if(x<-.02||x>B.L+.03)return;let any=false;
+  if(x>B.LT&&x>B.L-.03&&B.L>B.LT){let rem=Math.min(dt*.03,B.L-B.LT);for(let i=N-1;i>=0&&rem>0;i--){const take=Math.min(rem,B.dx[i]-.0005);if(take>0){B.dx[i]-=take;rem-=take;}}any=true;rebuildBlade();}
+  else{const ci=fi(clamp(x/B.L,0,1)),line=(spineX(x)-lp.y)/HT;
+   for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/(2*.55*.55));if(k<.05)continue;if(B.h[i]>line){const cut=Math.min(B.h[i]-line,dt*.35*k);if(cut>0){B.h[i]-=cut;any=true;if(B.quenched)B.gq[i]+=cut*6;}}}
+   if(any)rebuildBlade();}
+  if(any){sparks(p,2,{speed:1.8,vx:1.2,spread:.5,up:.3,life:.5});loopVol('grind',.3,2400);}else loopVol('grind',.08,1800);}
 };
 /* ---- belt grinder: sharpening at an edge angle ---- */
 MO.sharpen={
- enter(){put('grind');P.carry=null;this.u=.5;this.on=false;this.lx=null;this.du=0;this.ang=20;MO.grind.u=.5;HO.grind.position.z=GRD.z-this.u*LEN;
+ enter(){put('grind');P.carry=null;this.u=.5;this.on=false;this.lx=null;this.du=0;this.ang=20;HO.grind.position.z=GRD.z-this.u*B.L;
   camFocus(new V3(GRD.x,GRD.y,GRD.z),new V3(-1,.18,.06),.42);setTip('Slide along the belt to sharpen. Your finger height sets the edge angle: hold it at 20°. Too steep rounds the edge, too shallow chips it.');
   setControls([{id:'done',label:'Done',cls:'hot',tap:()=>{put('hand');P.carry='blade';setMode('walk');}}]);loopVol('motor',.25);},
  exit(){loopVol('grind',0);loopVol('motor',0);},
  down(x,y){this.on=true;this.lx=x;this.ang=clamp(8+(1-y/H)*30,5,40);},move(x,y){if(this.on){this.du+=-(x-this.lx)/(W*.5);this.lx=x;this.ang=clamp(8+(1-y/H)*30,5,40);}},up(){this.on=false;},
- update(dt){TX.belt.offset.y-=dt*4;const u0=this.u;this.u=clamp(this.u+this.du,0,.999);this.du=0;HO.grind.position.z=GRD.z-this.u*LEN;
+ update(dt){TX.belt.offset.y-=dt*4;const u0=this.u;this.u=clamp(this.u+this.du,0,.999);this.du=0;HO.grind.position.z=GRD.z-this.u*B.L;
   const q=clamp(1-Math.abs(this.ang-20)/9,0,1);setStep(`Sharpen · ${Math.round(this.ang)}° edge · ${Math.round(avg(B.sharp)*100)}% keen`);
-  if(this.on){const dx=Math.abs(this.u-u0)*N,ci=this.u*N-.5;for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/1.4);B.sharp[i]=clamp(B.sharp[i]+(dt*.25+dx*.12)*k*(q*1.2-.2),0,1);B.gq[i]+=dt*.35*k;if(B.gq[i]>1&&!B.blued[i]){B.blued[i]=true;popup('Blued the edge!','#9aa4ff');sfx.bad();}}
-   B.texDirty=true;bladeMesh.updateWorldMatrix(true,false);const ep=bladeMesh.localToWorld(new V3(this.u*LEN,spineOff(this.u,B.ch.curve)-sampleArr(B.h,this.u)*HT,0));if(Math.random()<dt*50)sparks(ep,2,{speed:2,vx:-1.4,vy:-1,spread:.3,up:.2,life:.4});loopVol('grind',.25,3000);}
+  if(this.on){const dx=Math.abs(fi(this.u)-fi(u0)),ci=fi(this.u);for(let i=0;i<N;i++){const d=i-ci,k=Math.exp(-d*d/1.4);B.sharp[i]=clamp(B.sharp[i]+(dt*.25+dx*.12)*k*(q*1.2-.2),0,1);B.gq[i]+=dt*.35*k;if(B.gq[i]>1&&!B.blued[i]){B.blued[i]=true;popup('Blued the edge!','#9aa4ff');sfx.bad();}}
+   B.texDirty=true;bladeMesh.updateWorldMatrix(true,false);const ep=bladeMesh.localToWorld(new V3(this.u*B.L,spineOff(this.u)-sA(B.h,this.u)*HT,0));if(Math.random()<dt*50)sparks(ep,2,{speed:2,vx:-1.4,vy:-1,spread:.3,up:.2,life:.4});loopVol('grind',.25,3000);}
   else loopVol('grind',0);for(let i=0;i<N;i++)B.gq[i]=Math.max(0,B.gq[i]-dt*.3);}
 };
 /* ---- hand sanding ---- */
 MO.sand={
- enter(){put('bench');P.carry=null;if(B.grit<0){B.grit=0;B.gritStrokes=0;}bladeMesh.updateWorldMatrix(true,false);const c=bladeMesh.localToWorld(new V3(LEN/2,-HT*.4,0));
-  camFocus(c,new V3(-.3,1,0),.44);this.render();},
+ enter(){put('bench');P.carry=null;if(B.grit<0){B.grit=0;B.gritStrokes=0;}bladeMesh.updateWorldMatrix(true,false);const c=bladeMesh.localToWorld(new V3(B.L/2,-HT*.4,0));
+  camFocus(c,new V3(-.3,1,0),B.L+.12);this.render();},
  render(){const g=GRITS[B.grit];setStep(B.sanded?'Hand sanding done':`Hand sand · ${g} grit · ${B.gritStrokes}/8 strokes`);setTip('Long strokes the full length of the blade. Finish each grit before moving up, or the deeper scratches stay.');
   const c=[{id:'back',label:'Step back',tap:()=>{put('hand');P.carry='blade';setMode('walk');}}];if(!B.sanded)c.push({id:'next',label:B.grit<3?`Next: ${GRITS[B.grit+1]}`:'Finished',cls:'hot',tap:()=>this.next()});setControls(c);},
  next(){B.sandMiss+=Math.max(0,8-B.gritStrokes)/8;if(B.grit<3){B.grit++;B.gritStrokes=0;}else{B.sanded=true;B.grit=4;popup('Satin finish','#86e39a');}B.texDirty=true;this.render();},
@@ -873,12 +986,12 @@ MO.test={
 const RUNKEY='trial-by-anvil-run';
 function saveRun(extra){if(!E)return;try{
  const b=B?Object.assign({},B,{steel:B.steel.id,ch:null,handle:B.handle?B.handle.id:null,loc:['forge','hook','oven','bench','hand'].includes(B.loc)?B.loc:'hand',inLiquid:false}):null;
- const e=Object.assign({ch:E.ch.id,myst:E.myst?E.myst.id:null,cast:E.cast,round:E.round,clock:E.clock,ti:E.ti,res:E.res,rres:E.rres,rival:E.rival?E.rival.name:null,grind:E.grind,testDone:E.testDone,won:E.won},extra||{});
+ const e=Object.assign({ch:E.ch.id,myst:E.myst?E.myst.id:null,cast:E.cast,round:E.round,clock:E.clock,ti:E.ti,res:E.res,rres:E.rres,rival:E.rival?E.rival.name:null,grind:E.grind,testDone:E.testDone,won:E.won,ff:E.ff},extra||{});
  localStorage.setItem(RUNKEY,JSON.stringify({e,b,p:{x:P.x,z:P.z,yaw:P.yaw,carry:P.carry==='blade'||P.carry==='wood'?P.carry:null,wood:P.wood?P.wood.id:null},f:FIRE.Tf,pace:SAVE.pace,t:Date.now()}));}catch(err){}}
 function clearRun(){try{localStorage.removeItem(RUNKEY);}catch(err){}}
 function loadRun(){try{const r=JSON.parse(localStorage.getItem(RUNKEY)||'null');return r&&r.e&&r.e.cast?r:null;}catch(err){return null;}}
 function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
- E={ch:CH.find(c=>c.id===e.ch)||CH[0],myst:e.myst?steelById(e.myst):null,cast:e.cast,round:e.round,clock:e.clock,clockOn:false,ti:e.ti||0,res:e.res||[],rres:e.rres,grind:e.grind,hinted:true,testDone:e.testDone,won:e.won};
+ E={ch:CH.find(c=>c.id===e.ch)||CH[0],myst:e.myst?steelById(e.myst):null,cast:e.cast,round:e.round,clock:e.clock,clockOn:false,ti:e.ti||0,res:e.res||[],rres:e.rres,grind:e.grind,hinted:true,testDone:e.testDone,won:e.won,ff:!!e.ff};
  E.you=E.cast.find(c=>c.you);E.rival=e.rival?E.cast.find(c=>c.name===e.rival):null;B=null;resetWorld();
  RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;r.l.visible=false;}});
  if(Rn.b){B=Object.assign(newBlade(Rn.b.steel),Rn.b,{steel:steelById(Rn.b.steel),ch:E.ch,handle:Rn.b.handle?HANDLES.find(h=>h.id===Rn.b.handle):null,texDirty:true});
@@ -891,11 +1004,18 @@ function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
  if(E.round===3){$('#hClock').textContent='';}else startClock(E.clock,()=>E.round===1?endRound1(true):endRound2(true));
  setMode('walk');popup('Welcome back','#ffd23f');}
 let saveT=0;
+/* Fast-forward is locked each competition until the player watches an ad. This is an in-house
+   placeholder ad; a real ad network (AdMob through a Capacitor plugin) slots in at playAd(). */
+function adOffer(){if(paused||!E)return;paused=true;FIRE.btn=false;WAITBTN=false;keys={};
+ sheet(`<h2>Unlock fast-forward</h2><p>Watch one short ad to fast-forward heating, cooling and tempering for the rest of this competition.</p><div class="row"><button class="btn" data-a="no"><span>No thanks</span></button><button class="btn hot" data-a="watch"><span>Watch ad</span><small>15 seconds</small></button></div>`,{no:()=>{paused=false;closeSheet();},watch:()=>playAd()});}
+function playAd(){let t=15;const tick=()=>{const c=$('#adc');if(!c)return;if(t<=0){c.textContent='';const b=$('#adclose');if(b){b.disabled=false;b.firstChild.textContent='Close';}return;}c.textContent=t+' s';t--;setTimeout(tick,1000);};
+ sheet(`<p class="muted">Advertisement <span id="adc" style="float:right"></span></p><div class="ad"><b>Living Town</b><span>A city builder where the citizens build the city. Zone land, pass laws, and read why every Sim did what they did.</span><div class="roofs"></div><span>Play free: keiphcodes.github.io/Tap-War</span></div><div class="row"><button class="btn hot" id="adclose" data-a="close" disabled><span>Ad playing…</span></button></div>`,
+  {close:()=>{E.ff=true;paused=false;closeSheet();popup('Fast-forward unlocked','#86e39a');const wb=$('#b-wait small');if(wb)wb.textContent='hold: fast-forward';saveRun();}});tick();}
 window.addEventListener('pagehide',()=>{if(E&&!E.judging&&(E.clockOn||E.round===3))saveRun();});
 
 /* ================= flow ================= */
 const aiScore=s=>clamp(10*(s+gauss()*.085),1.5,9.9);
-function resetWorld(){if(bladeG.parent)bladeG.parent.remove(bladeG);RACK.forEach(r=>r.g.visible=SAVE.steels.includes(r.steel.id));WOOD.forEach(w=>w.m.visible=true);carryWood.visible=false;tongs.visible=false;
+function resetWorld(){if(bladeG.parent)bladeG.parent.remove(bladeG);RACK.forEach(r=>r.g.visible=ownedSteel(r.steel));WOOD.forEach(w=>w.m.visible=true);carryWood.visible=false;tongs.visible=false;
  P.x=0;P.z=1.4;P.yaw=0;P.pitch=-.12;P.carry=null;P.wood=null;FIRE.f=.25;FIRE.Tf=1750;TL=1;while(targetG.children.length)targetG.remove(targetG.children[0]);buildMyst(E.myst?E.myst.id:null);
  const rv=E.cast.filter(c=>!c.you);RIV.forEach((r,i)=>{const c=rv[i];r.c=c;r.s.visible=r.l.visible=true;const nl=label(c.name,c.col,.7);r.l.material.map.dispose();r.l.material=nl.material;});}
 function startEpisode(){
@@ -906,23 +1026,24 @@ function startEpisode(){
  const you={name:'You',job:'your shop',you:true,col:cols[0],alive:true,s:{}};
  const myst=SAVE.ep>=1&&Math.random()<.4?pick(MYST):null;
  clearRun();E={ch,myst,cast:[you,...rivals],you,round:1,clock:0,clockOn:false,ti:0};B=null;resetWorld();setMode('menu');
- const owned=STEELS.filter(s=>SAVE.steels.includes(s.id));
+ const owned=STEELS.filter(s=>s.price>0&&SAVE.steels.includes(s.id));
  sheet(`<p class="muted">Episode ${SAVE.ep+1} · tonight's challenge</p><h2>${esc(ch.name)}</h2>${silSVG(ch)}<p class="lead">${esc(ch.blurb)}</p>
   <div class="cast">${E.cast.map(c=>`<div class="who">${avatar(c)}<b>${esc(c.name)}</b>${esc(c.job)}</div>`).join('')}</div>
-  ${myst?`<h3>Mystery material: ${esc(myst.name)}</h3><p>${esc(myst.blurb)} It's in the crate by the forge. Rack steel is off limits tonight.</p>`:`<p>Your rack holds ${owned.map(s=>esc(s.id.toUpperCase())).join(', ')}.</p>`}
-  <h3>Round 1 · 3 hours on the clock</h3><p>Forge the blade to the drawing (anvil or power hammer), true the profile on the grinder, normalize if you have time, then bring it to hardening heat (check with the magnet) and quench. Present it at the judges' table. Steel cools at real rates: thin sections lose heat in seconds.</p>
+  ${myst?`<h3>Mystery material: ${esc(myst.name)}</h3><p>${esc(myst.blurb)} It's in the crate by the forge. Rack steel is off limits tonight.</p>`:`<p>${owned.length?`Your premium steels on the rack: ${owned.map(s=>esc(s.code)).join(', ')}.`:'The rack holds a dozen common bars. Buy premium steel in the workshop.'}</p>`}
+  <h3>Round 1 · 3 hours on the clock</h3><p>Pick your bar carefully: the rack is stamped with grades, and not all of them make a knife. Draw it out and shape it on the anvil or power hammer (hammering moves steel, it doesn't remove it), true the profile on the grinder, normalize if you have time, then bring it to hardening heat (check with the magnet) and quench. Present it at the judges' table. Steel cools at real rates: a fresh 3/8" bar gives you about a minute per heat, less as it gets thinner. Fast-forward is locked until you watch an ad.</p>
   <p class="muted">${SAVE.pace==='quick'?'Quick match: the clock runs 4.5× real time, about 40 minutes per round.':'Realistic: the clock is real time, a full 3 hours per round. Your progress saves as you go, so you can stop and resume.'} Final tests: ${ch.tests.map(t=>esc(TESTS[t].name.toLowerCase())).join(', ')}.</p>
   <div class="row" style="margin-top:12px"><button class="btn" data-a="back"><span>Back</span></button><button class="btn hot" data-a="go"><span>Start the clock</span></button></div>`,
   {back:()=>title(),go:()=>{closeSheet();hud.hidden=false;$('#hRound').textContent='Round 1 · '+ch.name;startClock(10800,()=>endRound1(true));setMode('walk');}});}
-function judgeLines1(Q,pm){const h=hrcNow();return[
+const BADLINE={mild:"That's mild steel. Not enough carbon to harden: the file bites right in. It will never hold an edge.",stainless:"That bar is 304 stainless. Beautiful, tough, and it will never get hard. You picked the wrong bar off the rack.",iron:"Wrought iron. Lovely grain, almost no carbon. It won't harden, so it won't cut.",cast:"Cast iron. It came apart under the hammer, as cast iron does.",alu:"Aluminium on a forging floor?",brass:"Brass is for guards and pins, not blades. It crumbled.",copper:"Copper. Pretty, and soft as butter. That's no blade steel."};
+function judgeLines1(Q,pm){const h=hrcNow();if(B.steel.bad)return[[JUDGES[0],BADLINE[B.steel.bad]],[JUDGES[1],pm.score>7?'The shape is good, which makes the material choice hurt more.':'The shape needed work too.'],[JUDGES[2],"I can't test a blade that won't take a hardness."]];return[
  B.delam?[JUDGES[0],"The welds let go in the quench. You can see the layers peeling apart. That can't go forward."]:B.cracked?[JUDGES[0],"There's a crack running up from the edge. A cracked blade can't be tested, and that's the hardest thing I have to tell you."]:!B.quenched?[JUDGES[0],"This never saw the quench. It's soft steel in the shape of a blade."]:B.underHard>.15?[JUDGES[0],`You quenched it below critical. The file bites: about ${Math.round(h)} HRC. It didn't fully harden.`]:Q>8?[JUDGES[0],`The file skates. About ${Math.round(h)} HRC out of the ${B.quenchant}${B.norm?`, and ${B.norm} normalizing cycle${B.norm>1?'s':''} shows`:''}. Straight, too.`]:B.warp>.4?[JUDGES[0],"It came out of the quench with a warp. You can see it sighting down the spine."]:[JUDGES[0],"The heat treat is passable, but your temperatures were drifting."],
- pm.score>8.5?[JUDGES[1],`That's the ${E.ch.name.toLowerCase()} on the drawing, line for line.`]:pm.under>.03?[JUDGES[1],"You took it past the line in places. Those spots are thin and the shape suffers."]:[JUDGES[1],"The shape is in there, but it's still lumpy. It needed more time under the hammer and on the grinder."],
- B.weld&&B.coldShut>3?[JUDGES[2],"I see cold shuts where you hit it below welding heat. Those are cracks waiting to happen."]:B.teeth>.25?[JUDGES[2],"You left rasp teeth in there. Every one of those is a crack starter."]:B.burn>.3?[JUDGES[2],"I see sparkle on the surface. You burned that steel in the fire, and burned steel is brittle."]:B.cold>10?[JUDGES[2],"You were hammering it cold. I worry about hidden stress cracks when I test this."]:[JUDGES[2],"Clean forging. Not much scale or pitting. I'll be happy to test this."]];}
+ pm.short>.04?[JUDGES[1],`It's short. You didn't draw it out to the full ${inch(B.LT)} inches, and you can't grind steel back on.`]:pm.score>8.5?[JUDGES[1],`That's the ${E.ch.name.toLowerCase()} on the drawing, line for line.`]:pm.under>.03?[JUDGES[1],"You took it past the line in places. Those spots are thin and the shape suffers."]:[JUDGES[1],"The shape is in there, but it's still lumpy. It needed more time under the hammer and on the grinder."],
+ B.weld&&B.coldShut>3?[JUDGES[2],"I see cold shuts where you hit it below welding heat. Those are cracks waiting to happen."]:B.teeth>.25?[JUDGES[2],"You left rasp teeth in there. Every one of those is a crack starter."]:Math.abs(B.bow)>.3?[JUDGES[2],"It's bowed. You hammered one face and never flipped it."]:avgTh()>.0075?[JUDGES[2],`It's still ${inch(avgTh())} inches thick. That's a pry bar, not a ${E.ch.name.toLowerCase()}.`]:B.burn>.3?[JUDGES[2],"I see sparkle on the surface. You burned that steel in the fire, and burned steel is brittle."]:B.cold>10?[JUDGES[2],"You were hammering it cold. I worry about hidden stress cracks when I test this."]:[JUDGES[2],"Clean forging. Not much scale or pitting. I'll be happy to test this."]];}
 function endRound1(timeUp){if(!E||E.round!==1||E.judging)return;E.judging=true;stopClock();TL=1;if(timeUp){sfx.bad();popup('Time! Hammers down.','#ff5a4d',null,34);}
  if(!B){B=newBlade(E.myst?E.myst.id:SAVE.steels[0]);rebuildBlade();}
  const pm=profileMatch(B),blows=B.strikes+B.phBlows*.5,strikeR=B.strikes?B.perfect/B.strikes:0;
- const F=clamp(9.2+strikeR*.8-B.burn*3-(blows?B.cold/blows*14:0)-B.over*.01-B.miss*.02-B.stress*1.2-B.grain*1.5-B.coldShut*.25-B.teeth*3-(blows<20?6:0),0,10);
- const Q=!B.quenched?1:B.cracked?0:clamp(9.3-B.warp*3.5-B.qErr*1.4-B.grain*2.5-B.underHard*6+B.norm*.25+(B.tempers?.3:0)-(B.steel.fast&&B.quenchant==='oil'?1:0),0,10);
+ const F=clamp(9.2+strikeR*.8-Math.abs(B.bow)*3-Math.max(0,avgTh()-.0065)*600-B.burn*3-(blows?B.cold/blows*14:0)-B.over*.01-B.miss*.02-B.stress*1.2-B.grain*1.5-B.coldShut*.25-B.teeth*3-(blows<20?6:0),0,10);
+ const Q=!B.quenched?1:B.cracked?0:Math.min(clamp((B.hrcQ-35)/25*10,0,10),clamp(9.3-B.warp*3.5-B.qErr*1.4-B.grain*2.5-B.underHard*6+B.norm*.25+(B.tempers?.3:0)-(B.steel.fast&&B.quenchant==='oil'?1:0),0,10));
  E.you.s.r1={Profile:pm.score,Forging:F,'Heat treat':Q};E.you.cracked=B.cracked;
  for(const c of E.cast)if(!c.you&&c.alive){const cr=Math.random()<.05;c.cracked=cr;c.s.r1={Profile:aiScore(c.skill),Forging:aiScore(c.skill),'Heat treat':cr?0:aiScore(c.skill)};}
  E.lines=judgeLines1(Q,pm);toTable();setTimeout(()=>judge(1),timeUp?1000:500);}
@@ -993,13 +1114,13 @@ function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg')
   <div class="row"><button class="btn ${run?'':'hot'}" data-a="play"><span>${run?'New episode':st.ep?'Next episode':'Enter the competition'}</span><small>${run?'abandons the saved one':'episode '+(st.ep+1)}</small></button><button class="btn" data-a="shop"><span>Workshop</span><small>upgrades and steel</small></button></div>
   ${/github\.io$/.test(location.hostname)?'<p style="margin-top:12px"><a class="tag" style="font-size:14px;padding:8px 14px;text-decoration:none" href="trial-by-anvil.apk" download>Get the Android app (APK)</a></p>':''}
   <h3>Game mode</h3><div class="row"><button class="btn ${st.pace!=='quick'?'hot':''}" data-a="pace" data-v="real"><span>Realistic</span><small>3 real hours per round</small></button><button class="btn ${st.pace==='quick'?'hot':''}" data-a="pace" data-v="quick"><span>Quick match</span><small>about 40 min per round</small></button></div>
-  <h3>Controls</h3><div class="keys">${TOUCH?'<b>Left thumb</b><span>walk</span><b>Right thumb</b><span>look around</span><b>Use</b><span>work a station, pick up, put down</span><b>Blower</b><span>hold it while your steel is in the fire</span><b>Wait</b><span>hold to fast-forward while steel heats, cools or tempers</span><b>Anvil</b><span>press on the steel, hold to raise the hammer, let go to strike</span><b>Power hammer</b><span>drag to feed, hold the treadle</span><b>Grinder</b><span>trace the line to profile, slide to grind bevels, finger height sets the sharpening angle</span><b>Tests</b><span>swipe fast across the target</span>':'<b>WASD</b><span>walk (arrows turn)</span><b>Drag</b><span>look around</span><b>E</b><span>use a station</span><b>F</b><span>blower</span><b>Q</b><span>hold to fast-forward waits</span><b>Anvil</b><span>click and hold to raise the hammer, release to strike</span><b>Tests</b><span>drag fast across the target</span>'}</div>
+  <h3>Controls</h3><div class="keys">${TOUCH?'<b>Left thumb</b><span>walk</span><b>Right thumb</b><span>look around</span><b>Use</b><span>work a station, pick up, put down</span><b>Blower</b><span>hold it while your steel is in the fire</span><b>Wait</b><span>hold to fast-forward while steel heats, cools or tempers</span><b>Anvil</b><span>press on the steel, hold to raise the hammer, let go to strike; buttons pick the hammer face, flat or on edge, flip, turn and slide the bar</span><b>Power hammer</b><span>drag to feed, hold the treadle</span><b>Grinder</b><span>trace the line to profile, slide to grind bevels, finger height sets the sharpening angle</span><b>Tests</b><span>swipe fast across the target</span>':'<b>WASD</b><span>walk (arrows turn)</span><b>Drag</b><span>look around</span><b>E</b><span>use a station</span><b>F</b><span>blower</span><b>Q</b><span>hold to fast-forward waits</span><b>Anvil</b><span>click and hold to raise the hammer, release to strike</span><b>Tests</b><span>drag fast across the target</span>'}</div>
   <p class="muted">Sound ${st.mute?'off':'on'} · <button class="tag" data-a="mute">${st.mute?'Turn sound on':'Mute'}</button> · <button class="tag" data-a="reset">Reset career</button></p>`,
   {resume:()=>{const r=loadRun();if(r)resumeRun(r);},play:()=>startEpisode(),shop:()=>shop(),pace:v=>{SAVE.pace=v;store();title();},mute:()=>{setMute(!SAVE.mute);title();},reset:()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>title(),yes:()=>{SAVE=fresh();store();title();}})});}
 function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style="color:var(--hot)">${money(st.cash)}</b></p><h3>Tools</h3><div class="pick">`;
  for(const k in UPG){const u=UPG[k],lv=st.up[k],c=u.costs[lv];h+=`<button class="opt" data-a="buy" data-v="${k}" ${c===undefined||c>st.cash?'disabled':''}><div><b>${u.name} <span class="tag">level ${lv}/3</span></b><span>${u.desc}</span></div><div class="price">${c===undefined?'Maxed':money(c)}</div></button>`;}
  h+=`</div><h3>Steel for your rack</h3><div class="pick">`;
- for(const s of STEELS){const own=st.steels.includes(s.id);h+=`<button class="opt" data-a="steel" data-v="${s.id}" ${own||s.price>st.cash?'disabled':''}><div><b>${s.name}</b><span>${s.blurb}</span></div><div class="price">${own?'Owned':money(s.price)}</div></button>`;}
+ for(const s of STEELS.filter(s=>s.price>0)){const own=st.steels.includes(s.id);h+=`<button class="opt" data-a="steel" data-v="${s.id}" ${own||s.price>st.cash?'disabled':''}><div><b>${s.name}</b><span>${s.blurb}</span></div><div class="price">${own?'Owned':money(s.price)}</div></button>`;}
  h+=`</div><div class="row" style="margin-top:16px"><button class="btn" data-a="back"><span>Back</span></button><button class="btn hot" data-a="play"><span>Next episode</span></button></div>`;
  sheet(h,{buy:k=>{const c=UPG[k].costs[SAVE.up[k]];if(c<=SAVE.cash){SAVE.cash-=c;SAVE.up[k]++;store();sfx.good();}shop();},steel:id=>{const s=steelById(id);if(s.price<=SAVE.cash){SAVE.cash-=s.price;SAVE.steels.push(id);store();sfx.good();}shop();},back:()=>title(),play:()=>startEpisode()});}
 
@@ -1049,8 +1170,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(mode==='anvil'&&MO.anvil.shake>0){cam.position.x+=rnd(-1,1)*MO.anvil.shake;cam.position.y+=rnd(-1,1)*MO.anvil.shake;}
   poolUpdate(SPK,dt);poolUpdate(STM,dt);}
  R.render(SC,cam);requestAnimationFrame(frame);}
-window.__tba={get mode(){return mode;},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
- screenOf(v){const p=v.clone().project(cam);return[(p.x*.5+.5)*W,(-p.y*.5+.5)*H];},ANV,GRD,PH,TPOS,bladeMesh,LEN,HT,N,setMode,steelById,heatStep:dt=>heatStep(dt)};
+window.__tba={get mode(){return mode;},inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
+ screenOf(v){const p=v.clone().project(cam);return[(p.x*.5+.5)*W,(-p.y*.5+.5)*H];},ANV,GRD,PH,TPOS,bladeMesh,HT,N,setMode,steelById,heatStep:dt=>heatStep(dt)};
 $('#loading').remove();title();requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
