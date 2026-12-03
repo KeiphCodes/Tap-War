@@ -112,6 +112,54 @@ td.tot{font:700 18px Oswald,sans-serif}
 .tag{display:inline-block;font:600 12px Barlow,sans-serif;padding:3px 9px;border-radius:99px;background:#3b2618;color:var(--hot);border:0;cursor:pointer}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;color:var(--mute);margin:6px 0 12px}
 .keys b{color:var(--ink);font-weight:600;white-space:nowrap}
+/* splash */
+#splash{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 9vh);background:radial-gradient(ellipse at 50% 38%,#ff7a1a22,#0000 55%),linear-gradient(#0000 40%,#0a0604e6);text-align:center}
+.sp-title{font:700 clamp(64px,20vw,150px)/.86 Oswald,Impact,sans-serif;color:var(--hot);letter-spacing:.01em;text-shadow:0 0 40px #ff7a1a,0 6px 0 #3a1606;margin-bottom:10px}
+.sp-sub{font:600 16px Barlow,sans-serif;color:var(--ink);opacity:.85;margin-bottom:34px}
+.sp-start{flex:none;width:min(320px,80vw);height:72px;min-height:0;font-size:30px;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);border-radius:0;animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{to{filter:brightness(1.25);box-shadow:0 0 30px #ff7a1a}}
+.sp-ver{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);font-size:12px;color:var(--mute)}
+/* lobby: the smith stands in the middle, menus hug the edges */
+#lobby{position:absolute;inset:0;pointer-events:none;font-family:Barlow,sans-serif}
+#lobby>*{pointer-events:auto}
+.lb-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));background:linear-gradient(#0b0705f0,#0b070500)}
+.lb-logo{font:700 20px/1 Oswald,sans-serif;color:var(--hot);white-space:nowrap;padding:8px 14px 8px 10px;background:#7a1c0c;clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.lb-tabs{display:flex;gap:2px;overflow-x:auto;flex:1;scrollbar-width:none}
+.lb-tabs button{background:none;border:0;color:#d8c8b8;font:700 17px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:10px 12px;white-space:nowrap;cursor:pointer;border-bottom:3px solid transparent}
+.lb-tabs button.on{color:#fff;border-color:var(--ember);background:linear-gradient(#ff7a1a00,#ff7a1a33)}
+.lb-cur{display:flex;gap:10px;font:700 16px Oswald,sans-serif;white-space:nowrap}
+.lb-cur b{color:var(--hot)}.lb-cur span{color:#9ad0ff}
+.lb-side{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 64px);width:300px;max-height:calc(100% - 210px);overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:8px}
+.lb-card{background:#120b08d9;border:1px solid #ffffff1c;border-left:3px solid var(--ember);padding:12px 14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.lb-card h4{margin:0 0 6px;font:700 15px Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--hot)}
+.lb-card p{margin:0 0 4px;color:#e8dccf;font-size:14px;line-height:1.35}
+.lb-card .kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:14px;color:#d8c8b8}.lb-card .kv b{color:#fff;font-weight:700;text-align:right}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.sw button{width:30px;height:30px;border-radius:6px;border:2px solid #0006;cursor:pointer}.sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--ember)}
+.lb-card input{width:100%;font:600 16px Barlow,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid #ffffff33;background:#00000066;color:#fff}
+.lb-play{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:min(330px,calc(100% - 28px));display:flex;flex-direction:column;gap:8px}
+.lb-mode{display:flex;gap:6px}
+.lb-mode button{flex:1;background:#120b08d9;border:1px solid #ffffff22;color:#d8c8b8;font:700 16px Oswald,sans-serif;padding:8px 6px;cursor:pointer;clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
+.lb-mode button small{display:block;font:500 12px Barlow,sans-serif;color:var(--mute)}
+.lb-mode button.on{background:#3a1a0c;border-color:var(--ember);color:#fff}
+.lb-go{min-height:78px;border:0;cursor:pointer;color:#fff;font:700 30px/1 Oswald,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;background:linear-gradient(100deg,#d9480f,#ff7a1a);clip-path:polygon(0 0,100% 0,95% 100%,0 100%);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 22px;box-shadow:inset 0 -4px 0 #0004}
+.lb-go small{font:600 13px Barlow,sans-serif;text-transform:none;letter-spacing:0;opacity:.9}
+.lb-go:active{filter:brightness(1.2)}
+.lb-res{min-height:58px;font-size:22px;background:linear-gradient(100deg,#2f4352,#4a6b82)}
+.lb-name{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 112px);text-align:center;pointer-events:none;text-shadow:0 2px 6px #000}
+.lb-name b{display:block;font:700 28px/1 Oswald,sans-serif;color:#fff}
+.lb-name span{font:600 14px Barlow,sans-serif;color:var(--hot)}
+.lb-foot{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
+.lb-foot button,.lb-foot a{background:#120b08d9;border:1px solid #ffffff22;color:#e8dccf;font:600 13px Barlow,sans-serif;padding:7px 10px;cursor:pointer;text-decoration:none;border-radius:4px}
+@media(max-width:700px){.lb-side{left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));width:auto;top:calc(env(safe-area-inset-top,0px) + 100px);max-height:34%}
+ .lb-top{flex-wrap:wrap;gap:6px}.lb-logo{font-size:16px}.lb-tabs{order:3;flex-basis:100%}.lb-tabs button{font-size:15px;padding:8px 9px}.lb-cur{margin-left:auto}
+ .lb-name{bottom:calc(env(safe-area-inset-bottom,0px) + 232px)}.lb-foot{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);right:max(14px,env(safe-area-inset-right,0px))}
+ .lb-side.play{display:none}
+ #lobby.tab-smith .lb-side{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-height:44%}
+ #lobby.tab-smith .lb-play,#lobby.tab-smith .lb-foot{display:none}
+ #lobby.tab-smith .lb-name{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 96px)}}
+/* the handle you hold: the tool works above your thumb */
+#grip{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;border:3px solid #ffd23fcc;background:#00000040;pointer-events:none}
+#gripLine{position:absolute;height:4px;margin-top:-2px;transform-origin:0 50%;background:linear-gradient(90deg,#8a5a34,#c9894f);border-radius:2px;pointer-events:none;box-shadow:0 1px 2px #000}
 #loading{position:absolute;inset:0;display:grid;place-items:center;font:700 22px Oswald,sans-serif;color:var(--hot)}
 @media(prefers-reduced-motion:reduce){#hClock.low{animation:none}}
 </style>
@@ -134,6 +182,15 @@ td.tot{font:700 18px Oswald,sans-serif}
   <div id="count" hidden></div>
   <div id="prompt" hidden></div>
   <div id="controls"></div>
+  <div id="gripLine" hidden></div><div id="grip" hidden></div>
+  <div id="splash" hidden><div class="sp-title">TRIAL<br>BY ANVIL</div><div class="sp-sub">Forge it. Grind it. Survive the tests.</div><button class="btn hot sp-start" id="startBtn"><span>Start</span></button><div class="sp-ver" id="spVer"></div></div>
+  <div id="lobby" hidden>
+    <div class="lb-top"><div class="lb-logo">TRIAL BY ANVIL</div><nav class="lb-tabs" id="lbTabs"><button data-tab="play" class="on">Play</button><button data-tab="smith">Smith</button><button data-tab="workshop">Workshop</button><button data-tab="career">Career</button></nav><div class="lb-cur"><b id="lbCash"></b><span id="lbRep"></span></div></div>
+    <aside class="lb-side" id="lbSide"></aside>
+    <div class="lb-name" id="lbName"></div>
+    <div class="lb-play"><div class="lb-mode" id="lbMode"><button data-mode="real">Realistic<small>3-hour rounds</small></button><button data-mode="quick">Quick match<small>about 40 min</small></button></div><div id="lbResume"></div><button class="lb-go" id="lbGo"><span id="lbGoT">Play</span><small id="lbEp"></small></button></div>
+    <div class="lb-foot" id="lbFoot"></div>
+  </div>
   <div id="sheet" hidden></div>
 </div>
 <script src="three.min.js"></script>
@@ -153,13 +210,13 @@ const fmtT=t=>Math.round(t/10)*10+'°F';
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const f1=n=>(Math.round(n*10)/10).toFixed(1);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION='2026.12.03';
+const VERSION='2026.12.03.2';
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 const N=24,HT=.055,TH=.008;
 
 /* ================= save ================= */
 const KEY='trial-by-anvil-v1';
-const fresh=()=>({cash:300,rep:0,ep:0,wins:0,finals:0,up:{bellows:0,hammer:0,anvil:0,grinder:0},steels:['1084'],mute:false,last:'',pace:'real'});
+const fresh=()=>({name:'',look:{},cash:300,rep:0,ep:0,wins:0,finals:0,up:{bellows:0,hammer:0,anvil:0,grinder:0},steels:['1084'],mute:false,last:'',pace:'real'});
 let SAVE=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.up)SAVE=Object.assign(fresh(),s,{up:Object.assign(fresh().up,s.up)});}catch(e){}
 function store(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
@@ -397,6 +454,14 @@ function makeSmith(shirt,skin){const g=new T3.Group();const sm=lam({color:shirt}
  const arm=new T3.Group();arm.position.set(.24,1.36,0);g.add(arm);box(.08,.46,.08,sm,0,-.2,0,arm);const hm=new T3.Group();hm.position.set(0,-.44,0);arm.add(hm);cyl(.015,.015,.34,M.wood,0,0,.15,hm).rotation.x=Math.PI/2;box(.06,.06,.12,M.dark,0,0,.33,hm).rotation.x=Math.PI/2;
  g.userData={arm,armL,legL,legR,hm,hand};return g;}
 const RIV=[];
+/* your smith, shown in the lobby */
+const LOOKS={shirt:[0x2c4a6e,0x6e2c2c,0x2c6e45,0x5a3a6e,0x1f1f22,0x8a6a2a,0xb0b4b8],apron:[0x4a2e1c,0x2a2a2a,0x6b4a2a,0x1d3a52,0x5a1a1a],skin:[0xe7b98f,0xc68e65,0x8d5a3b,0x5e3a24],hat:[0x101010,0x7a1c0c,0x2c4a6e,0x4a4a4a]};
+let lobbyFig=null;
+function buildLobbyFig(){if(lobbyFig)world.remove(lobbyFig);const lk=SAVE.look||{};const f=makeSmith(LOOKS.shirt[lk.shirt||0],lam({color:LOOKS.skin[lk.skin||0]}));
+ f.children.forEach(c=>{if(c.geometry&&c.geometry.parameters&&c.geometry.parameters.depth===.04&&c.geometry.parameters.height===.6)c.material=lam({color:LOOKS.apron[lk.apron||0]});if(c.geometry&&c.geometry.parameters&&c.geometry.parameters.height===.04&&c.geometry.parameters.width===.26)c.material=lam({color:LOOKS.hat[lk.hat||0]});});
+ f.position.set(0,0,-3.95);f.scale.setScalar(1.06);f.visible=false;world.add(f);lobbyFig=f;}
+const lobbyLight=new T3.SpotLight(0xffc890,0,9,.5,.6,1.2);lobbyLight.position.set(1.4,3.0,-1.6);lobbyLight.target.position.set(0,1.1,-3.95);SC.add(lobbyLight);SC.add(lobbyLight.target);
+const rimLight=new T3.PointLight(0xff6a1a,0,4,1.5);rimLight.position.set(-.6,1.7,-4.5);SC.add(rimLight);
 [-4.2,-2.0,.2].forEach((z,i)=>{box(.7,1.0,.8,M.brick,-7.55,.5,z);const glow=box(.04,.18,.36,M.fire.clone(),-7.18,.86,z);box(.3,.24,.12,M.anvil,-6.6,.7,z);cyl(.18,.2,.55,M.stump,-6.6,.28,z);
  const s=makeSmith([0x3b4f6b,0x5b3b6b,0x3b6b4f][i],M.skin[i+1]);s.position.set(-6.0,0,z);s.rotation.y=-Math.PI/2;world.add(s);
  const l=label(' ',undefined,.7);l.position.set(0,2.05,0);s.add(l);
@@ -576,6 +641,9 @@ function silSVG(ch,wd=320,ht=96){const w=targetW(ch),len=wd*.7,x0=wd*.25,bh=ht*.
  return `<svg class="sil" viewBox="0 0 ${wd} ${ht}" preserveAspectRatio="xMidYMid meet"><rect x="${(x0-len*.3).toFixed(1)}" y="${(y0+bh*.12).toFixed(1)}" width="${(len*.3).toFixed(1)}" height="${(bh*.5).toFixed(1)}" rx="5" fill="#5b3a22"/><rect x="${(x0-4).toFixed(1)}" y="${(y0+bh*.06).toFixed(1)}" width="6" height="${(bh*.62).toFixed(1)}" fill="#c9ced3"/><path d="${top}${bot}Z" fill="#aeb6be" stroke="#ffd23f" stroke-width="1.5"/></svg>`;}
 function avatar(c){return `<i style="background:${c.col}">${esc(c.name.split(' ').map(s=>s[0]).join(''))}</i>`;}
 const ray=new T3.Raycaster();
+const GRIP=()=>TOUCH?Math.min(120,H*.14):0;
+function showGrip(x,y){if(!TOUCH)return;const g=$('#grip'),l=$('#gripLine'),ty=y-GRIP();g.hidden=false;l.hidden=false;g.style.left=x+'px';g.style.top=y+'px';l.style.left=x+'px';l.style.top=y+'px';l.style.width=(y-ty)+'px';l.style.transform='rotate(-90deg)';}
+function hideGrip(){$('#grip').hidden=true;$('#gripLine').hidden=true;}
 function rayPlane(x,y,plane){ray.setFromCamera({x:x/W*2-1,y:-(y/H)*2+1},cam);const p=new V3();return ray.ray.intersectPlane(plane,p)?p:null;}
 
 /* ================= camera tweening ================= */
@@ -710,7 +778,7 @@ function bestIT(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bs
 
 /* ================= modes ================= */
 const MO={};
-function setMode(name,arg){if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode=name;setTip('');MO[name].enter(arg);}
+function setMode(name,arg){hideGrip();if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode=name;setTip('');MO[name].enter(arg);}
 let joy=null,look=null,keys={};
 MO.menu={enter(arg){this.orbit=arg!=='still';$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;marker.visible=false;setControls([]);if(this.orbit)this.t=this.t||0;},
  update(dt){if(!this.orbit)return;this.t+=dt*.06;const a=this.t;cam.position.set(Math.sin(a)*4.2,2.6,Math.cos(a)*3.2+.3);cam.lookAt(0,1.0,-2.5);}};
@@ -761,7 +829,7 @@ function blow(ci,a,sg,o){const st=B.steel,i0=clamp(Math.round(ci),0,N-1),T=B.Ts[
  if(B.weld&&!B.endsWelded){B.coldShut++;return['The strands splay apart! Weld the ends first.','#ff5a4d'];}
  if(B.weld&&B.weld[i0]<.95){if(T>=st.weld[0]-30&&B.fluxed){for(let i=0;i<N;i++){const d=i-ci;B.weld[i]=Math.min(1,B.weld[i]+.28*Math.exp(-d*d/(2*sg*sg))*Math.min(1,a+.3));}note=['Weld set','#86e39a'];B.texDirty=true;}
   else{B.coldShut++;note=[B.fluxed?'Cold shut! Below welding heat':"No flux: the weld won't take",'#ff5a4d'];}}
- let r=a*plast(T,st)*(1+.15*SAVE.up.anvil)*(o.ph?.05:.03)*(st.stiff||1);
+ let r=a*plast(T,st)*(1+.15*SAVE.up.anvil)*(o.ph?.04:.03)*(st.stiff||1);
  if(T<coldLim){B.cold++;B.stress+=o.ph?.2:.1;r*=.5;note=['Too cold!','#ff5a4d'];buzz(40);}
  if(B.weld)r*=.55+.45*avg(B.weld);
  let bw=0;
@@ -798,10 +866,10 @@ MO.anvil={
  exit(){ghost.visible=false;ghost.position.z=0;hammerG.visible=false;ring.visible=false;},
  leave(done){if(done){if(!welded()){popup('The welds are not all set yet','#ff5a4d');return;}B.forged=true;popup('Shaping done','#86e39a');}put('hand');P.carry='blade';setMode('walk');},
  zone(){const e=.04*SAVE.up.hammer;return[.62-e*.5,.88+e];},
- setAim(x,y){const p=rayPlane(x,y,new T3.Plane(new V3(0,1,0),-this.top));if(p){p.x=clamp(p.x,ANV.x-.34,ANV.x+.5);p.z=clamp(p.z,ANV.z-.1,ANV.z+.1);this.aim.copy(p);}},
+ setAim(x,y){if(this.hold)showGrip(x,y);y-=GRIP();const p=rayPlane(x,y,new T3.Plane(new V3(0,1,0),-this.top));if(p){p.x=clamp(p.x,ANV.x-.34,ANV.x+.5);p.z=clamp(p.z,ANV.z-.1,ANV.z+.1);this.aim.copy(p);}},
  down(x,y){if(this.anim<1)return;this.hold=true;this.wu=0;this.setAim(x,y);},
  move(x,y){this.setAim(x,y);},
- up(){if(this.hold){this.hold=false;this.strike();}},
+ up(){hideGrip();if(this.hold){this.hold=false;this.strike();}},
  strike(){const[s0,s1]=this.zone(),wu=this.wu;let a,q,c;
   if(wu>=s0&&wu<=s1){a=1;q='Perfect';c='#86e39a';}else if(wu>s1){a=1.3;q=wu>1.25?'Wild swing':'Too hard';c='#ff9a3a';}else{a=.2+.6*wu/s0;q=wu<.3?'Tap':'Light';c='#c2b1a1';}
   const err=.0025+(wu>s1?(wu-s1)*.035:0);this.land.set(this.aim.x+gauss()*err,this.top,this.aim.z+gauss()*err);this.startA=this.raise(wu);this.anim=0;this.res={a,q,c,wu,s1};sfx.swoosh();},
@@ -838,7 +906,7 @@ MO.phammer={
  place(){HO.phammer.position.x=PH.x-this.u*B.L;HO.phammer.position.z=PH.z+.05-avg(B.h)*HT/2;},
  down(x){this.lx=x;},move(x){if(this.lx!=null){this.u=clamp(this.u-(x-this.lx)/(W*.6),0,1);this.lx=x;this.place();}},up(){this.lx=null;},
  update(dt){this.t+=dt;const pm=profileMatch(B);setStep(B.weld&&!welded()?`Power hammer · ${Math.round(avg(B.weld)*100)}% welded`:`Power hammer · ${inch(B.L)}" of ${inch(B.LT)}" · ${inch(avgTh())}" thick`);
-  if(this.pedal){this.ram+=dt*4;phRam.position.y=PH.die+.005+Math.abs(Math.sin(this.ram*Math.PI))*.28;const k=Math.floor(this.ram);if(k!==this.lastK){this.lastK=k;B.phBlows++;const note=blow(fi(this.u)+gauss()*.9,1,2.4,{fW:.35,ph:true});this.place();
+  if(this.pedal){this.ram+=dt*2.6;phRam.position.y=PH.die+.005+Math.abs(Math.sin(this.ram*Math.PI))*.28;const k=Math.floor(this.ram);if(k!==this.lastK){this.lastK=k;B.phBlows++;const note=blow(fi(this.u)+gauss()*.9,1,2.4,{fW:.35,ph:true});this.place();
    const p=new V3(PH.x,PH.die+.005,PH.z+.05);sfx.thunk();clang(.5,B.Ts[clamp(Math.round(fi(this.u)),0,N-1)]<B.steel.forge[0]-100,.6);if(B.Tmax>1300){sparks(p,25,{speed:2.4});flakeScale(p);}buzz(10);if(note&&Math.random()<.3)popup(note[0],note[1],p,20);}}
   else phRam.position.y=lerp(phRam.position.y,1.2,dt*6);}
 };
@@ -849,7 +917,7 @@ MO.weld={
   camFocus(c,new V3(0,1,.3),B.L+.1);setTip('Run a bead across each end of the cable: press on an end and sweep slowly across it. The welds keep the strands together while you forge.');
   setControls([{id:'done',label:'Done',cls:'hot',tap:()=>{put('hand');P.carry='blade';setMode('walk');}}]);loopVol('motor',.12);},
  exit(){arcLight.intensity=0;loopVol('grind',0);loopVol('motor',0);},
- down(x,y){this.on=true;this.f=[x,y];},move(x,y){this.f=[x,y];},up(){this.on=false;},
+ down(x,y){this.on=true;this.f=[x,y-GRIP()];showGrip(x,y);},move(x,y){this.f=[x,y-GRIP()];if(this.on)showGrip(x,y);},up(){this.on=false;hideGrip();},
  update(dt){arcLight.intensity=0;setStep(`MIG welder · tang end ${Math.round(this.p[0]*100)}% · tip end ${Math.round(this.p[1]*100)}%`);
   if(!this.on||!this.f){loopVol('grind',0);return;}const p=rayPlane(this.f[0],this.f[1],this.plane);if(!p)return;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(p.clone());
   const end=lp.x<.022&&lp.x>-.015?0:lp.x>B.L-.022&&lp.x<B.L+.015?1:-1;
@@ -908,7 +976,7 @@ MO.profile={
   setTip('Press and trace along the chalk line: the belt eats steel up to your fingertip. Past the drawn tip it cuts the bar back. Go slow. You can only take steel away.');
   setControls([{id:'done',label:'Done',cls:'hot',tap:()=>{ghost.visible=false;put('hand');P.carry='blade';setMode('walk');}}]);},
  exit(){ghost.visible=false;wheel.visible=false;loopVol('grind',0);loopVol('motor',0);},
- down(x,y){this.on=true;this.f=[x,y];},move(x,y){this.f=[x,y];},up(){this.on=false;},
+ down(x,y){this.on=true;this.f=[x,y-GRIP()];showGrip(x,y);},move(x,y){this.f=[x,y-GRIP()];if(this.on)showGrip(x,y);},up(){this.on=false;hideGrip();},
  update(dt){TX.belt.offset.y-=dt*4;const pm=profileMatch(B);setStep(`Profile grinding · ${inch(B.L)}" of ${inch(B.LT)}" · ${Math.round(pm.score*10)}% match`);
   if(!this.on||!this.f){loopVol('grind',0);return;}const p=rayPlane(this.f[0],this.f[1],this.plane);if(!p)return;
   bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(p.clone()),x=lp.x;wheel.position.copy(p);wheel.position.y+=.02;
@@ -949,9 +1017,9 @@ MO.drill={
   ring.visible=true;drillBit.visible=true;const c=bladeMesh.localToWorld(new V3(-.055,-HT*.3,TH*1.45));this.aim.copy(c);this.plane=new T3.Plane(new V3(0,1,0),-c.y);
   camFocus(c,new V3(-.3,1,0),.2);setStep('Drill the pin holes · 1 of 3');setTip('The drill wanders with your hand. Drag the bit over the gold mark and let go to drill. Epoxy and peened pins go in after.');setControls([]);sfx.pickup();},
  exit(){this.marks.forEach(m=>bladeG.remove(m));ring.visible=false;drillBit.visible=false;},
- setAim(x,y){const p=rayPlane(x,y,this.plane);if(p)this.aim.copy(p);},
+ setAim(x,y){if(this.hold)showGrip(x,y);const p=rayPlane(x,y-GRIP(),this.plane);if(p)this.aim.copy(p);},
  down(x,y){this.hold=true;this.setAim(x,y);},move(x,y){if(this.hold)this.setAim(x,y);},
- up(){if(!this.hold||this.i>=3)return;this.hold=false;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(this.cur.clone()),tx=PINX[this.i],ty=-HT*.3,d=Math.hypot(lp.x-tx,lp.y-ty),acc=clamp(1-d/.008,0,1);
+ up(){hideGrip();if(!this.hold||this.i>=3)return;this.hold=false;bladeMesh.updateWorldMatrix(true,false);const lp=bladeMesh.worldToLocal(this.cur.clone()),tx=PINX[this.i],ty=-HT*.3,d=Math.hypot(lp.x-tx,lp.y-ty),acc=clamp(1-d/.008,0,1);
   B.pins[this.i]={x:lp.x,y:lp.y,acc};updatePins();this.marks[this.i].visible=false;sfx.drill();sparks(this.cur,6,{speed:.6,c:[.8,.6,.4],life:.5});
   popup(acc>.85?'Dead on':acc>.5?'Close':'Off the mark',acc>.85?'#86e39a':acc>.5?'#ffd23f':'#ff5a4d',this.cur);this.i++;
   if(this.i>=3){B.handleDone=true;E.clock-=1200;setTimeout(()=>{if(mode==='drill'){popup('Epoxied, pinned and shaped · 20 min','#86e39a');setMode('walk');}},700);}else setStep(`Drill the pin holes · ${this.i+1} of 3`);},
@@ -1132,22 +1200,52 @@ function finishEpisode(){clearRun();closeSheet();stopClock();TL=1;let prize,plac
   ${next?`<p>${next.c<=SAVE.cash?`You can afford the ${esc(next.u.name.toLowerCase())} now (${money(next.c)}).`:`Next upgrade: ${esc(next.u.name.toLowerCase())}, ${money(next.c)}.`}</p>`:''}
   <div class="row"><button class="btn" data-a="shop"><span>Workshop</span></button><button class="btn hot" data-a="play"><span>Next episode</span></button></div>
   <p style="margin-top:10px"><button class="tag" data-a="title">Title screen</button></p>`,{shop:()=>shop(),play:()=>startEpisode(),title:()=>title()});}
-function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg').hidden=true;if(bladeG.parent)bladeG.parent.remove(bladeG);if(mode&&MO[mode]&&MO[mode].exit&&mode!=='menu')MO[mode].exit();mode=null;setMode('menu');buildMyst(null);const st=SAVE;
- sheet(`<h1>Trial by Anvil</h1><p class="lead">Four smiths. One forge. Walk the shop floor, swing the hammer, and hope your blade survives the tests.</p>
-  <div class="stats"><div class="stat"><b>${money(st.cash)}</b><span>Cash</span></div><div class="stat"><b>${st.wins}</b><span>Titles</span></div><div class="stat"><b>${st.ep}</b><span>Episodes</span></div><div class="stat"><b>${st.rep}</b><span>Reputation</span></div></div>
-  ${run?`<div class="row" style="margin-bottom:10px"><button class="btn hot" data-a="resume" style="max-width:none"><span>Resume episode</span><small>${esc((CH.find(c=>c.id===run.e.ch)||CH[0]).name)} · ${run.e.round===3?'final':'round '+run.e.round+' · '+fmtClock(run.e.clock)+' left'} · ${run.pace==='quick'?'quick':'realistic'}</small></button></div>`:''}
-  <div class="row"><button class="btn ${run?'':'hot'}" data-a="play"><span>${run?'New episode':st.ep?'Next episode':'Enter the competition'}</span><small>${run?'abandons the saved one':'episode '+(st.ep+1)}</small></button><button class="btn" data-a="shop"><span>Workshop</span><small>upgrades and steel</small></button></div>
-  ${/github\.io$/.test(location.hostname)?'<p style="margin-top:12px"><a class="tag" style="font-size:14px;padding:8px 14px;text-decoration:none" href="trial-by-anvil.apk" download>Get the Android app (APK)</a></p>':''}
-  <h3>Game mode</h3><div class="row"><button class="btn ${st.pace!=='quick'?'hot':''}" data-a="pace" data-v="real"><span>Realistic</span><small>3 real hours per round</small></button><button class="btn ${st.pace==='quick'?'hot':''}" data-a="pace" data-v="quick"><span>Quick match</span><small>about 40 min per round</small></button></div>
-  <h3>Controls</h3><div class="keys">${TOUCH?'<b>Left thumb</b><span>walk</span><b>Right thumb</b><span>look around</span><b>Use</b><span>work a station, pick up, put down</span><b>Blower</b><span>hold it while your steel is in the fire</span><b>Wait</b><span>hold to fast-forward while steel heats, cools or tempers</span><b>Anvil</b><span>press on the steel, hold to raise the hammer, let go to strike; buttons pick the hammer face, flat or on edge, flip, turn and slide the bar</span><b>Power hammer</b><span>drag to feed, hold the treadle</span><b>Grinder</b><span>trace the line to profile, slide to grind bevels, finger height sets the sharpening angle</span><b>Tests</b><span>swipe fast across the target</span>':'<b>WASD</b><span>walk (arrows turn)</span><b>Drag</b><span>look around</span><b>E</b><span>use a station</span><b>F</b><span>blower</span><b>Q</b><span>hold to fast-forward waits</span><b>Anvil</b><span>click and hold to raise the hammer, release to strike</span><b>Tests</b><span>drag fast across the target</span>'}</div>
-  <p class="muted">Version ${VERSION} · Sound ${st.mute?'off':'on'} · <button class="tag" data-a="mute">${st.mute?'Turn sound on':'Mute'}</button> · <button class="tag" data-a="reset">Reset career</button></p>`,
-  {resume:()=>{const r=loadRun();if(r)resumeRun(r);},play:()=>startEpisode(),shop:()=>shop(),pace:v=>{SAVE.pace=v;store();title();},mute:()=>{setMute(!SAVE.mute);title();},reset:()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>title(),yes:()=>{SAVE=fresh();store();title();}})});}
+/* opening splash: title art and one Start button */
+function splash(){mode=null;setMode('menu');$('#spVer').textContent='Version '+VERSION;$('#splash').hidden=false;$('#lobby').hidden=true;}
+$('#startBtn').addEventListener('click',()=>{audioInit();sfx.good();$('#splash').hidden=true;title();});
+/* the lobby: your smith in the middle, menus around the edges */
+let lobbyTab='play';
+MO.lobby={enter(){$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;marker.visible=false;setControls([]);if(!lobbyFig)buildLobbyFig();lobbyFig.visible=true;lobbyLight.intensity=2.2;rimLight.intensity=2.4;this.t=0;CT.on=false;},
+ exit(){if(lobbyFig)lobbyFig.visible=false;lobbyLight.intensity=0;rimLight.intensity=0;$('#lobby').hidden=true;},
+ update(dt){this.t+=dt;const t=this.t,f=lobbyFig,U=f.userData;const port=W<H;
+  cam.position.set(Math.sin(t*.15)*.12,port?1.35:1.3,port?-0.95:-2.45);cam.lookAt(0,port?1.12:1.05,-3.95);
+  f.rotation.y=Math.sin(t*.3)*.12;U.hm.visible=true;const sw=(t%7)>6?Math.sin((t%7-6)*Math.PI):0;U.arm.rotation.x=-.25-sw*1.5;U.arm.rotation.z=.1;U.armL.rotation.x=-.1+Math.sin(t*1.3)*.03;f.position.y=Math.sin(t*1.6)*.006;
+  if(sw>.95&&!this.hit){this.hit=true;sparks(new V3(.15,.82,-3.1),18,{speed:2});tone(520,.4,.05);}if(sw<.5)this.hit=false;
+  if(Math.random()<dt*14)emit(SPK,rnd(-1.2,1.2),rnd(.2,1.0),-3.95+rnd(-.6,.6),rnd(-.05,.05),rnd(.15,.45),rnd(-.05,.05),rnd(2,4),pick(SPC),-.05);}};
+function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg').hidden=true;closeSheet();if(bladeG.parent)bladeG.parent.remove(bladeG);if(mode&&MO[mode]&&MO[mode].exit&&mode!=='lobby')MO[mode].exit();mode=null;buildMyst(null);
+ RIV.forEach(r=>{r.running=false;r.bar.visible=false;});setMode('lobby');$('#lobby').hidden=false;renderLobby();}
+function renderLobby(){const st=SAVE,run=loadRun(),lvl=1+Math.floor(st.rep/10);
+ $('#lbCash').textContent=money(st.cash);$('#lbRep').textContent='Rep '+st.rep;
+ $('#lbName').innerHTML=`<b>${esc(st.name||'Smith')}</b><span>Level ${lvl} · ${st.wins} title${st.wins===1?'':'s'}</span>`;
+ document.querySelectorAll('#lbTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===lobbyTab));
+ document.querySelectorAll('#lbMode button').forEach(b=>b.classList.toggle('on',(st.pace==='quick')===(b.dataset.mode==='quick')));
+ $('#lbGoT').textContent=run?'New episode':'Play';$('#lbEp').textContent=run?'replaces the saved episode':`Episode ${st.ep+1} · ${st.pace==='quick'?'quick match':'realistic, 3-hour rounds'}`;
+ $('#lbResume').innerHTML=run?`<button class="lb-go lb-res" id="lbRes"><span>Resume</span><small>${esc((CH.find(c=>c.id===run.e.ch)||CH[0]).name)} · ${run.e.round===3?'final':'round '+run.e.round+' · '+fmtClock(run.e.clock)+' left'}</small></button>`:'';
+ const rb=$('#lbRes');if(rb)rb.onclick=()=>{audioInit();const r=loadRun();if(r){$('#lobby').hidden=true;resumeRun(r);}};
+ $('#lbFoot').innerHTML=`<span>v${VERSION}</span><button id="lbMute">${st.mute?'Sound off':'Sound on'}</button>${/github\.io$/.test(location.hostname)?'<a href="trial-by-anvil.apk" download>Android app</a>':''}`;
+ $('#lbMute').onclick=()=>{setMute(!SAVE.mute);renderLobby();};
+ const side=$('#lbSide');side.className='lb-side '+lobbyTab;$('#lobby').className='tab-'+lobbyTab;let h='';
+ if(lobbyTab==='play')h=`<div class="lb-card"><h4>Tonight on the floor</h4><p>Four smiths, three rounds. Forge to the drawing, harden it, finish it, then the tests. Lowest score each round goes home.</p></div>
+  <div class="lb-card"><h4>Your record</h4><div class="kv"><span>Titles</span><b>${st.wins}</b><span>Finals reached</span><b>${st.finals}</b><span>Episodes</span><b>${st.ep}</b><span>Reputation</span><b>${st.rep}</b></div></div>
+  <div class="lb-card"><h4>From the judges</h4><p>${pick(["Read the stamp on the bar before you pick it up.","Flip it every heat or it bows.","Blower off when you heat to harden. The tip burns first.","You can't grind steel back on. Draw it out to length.","Temper it, or it shatters on the drum."])}</p></div>`;
+ else if(lobbyTab==='smith'){const lk=st.look||{};const row=(k)=>`<div class="sw">${LOOKS[k].map((c,i)=>`<button data-k="${k}" data-i="${i}" class="${(lk[k]||0)===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}" aria-label="${k} ${i+1}"></button>`).join('')}</div>`;
+  h=`<div class="lb-card"><h4>Name</h4><input id="lbNm" maxlength="18" value="${esc(st.name||'')}" placeholder="Your smith's name"></div><div class="lb-card"><h4>Shirt</h4>${row('shirt')}<h4>Apron</h4>${row('apron')}<h4>Skin</h4>${row('skin')}<h4>Cap</h4>${row('hat')}</div>`;}
+ else if(lobbyTab==='career')h=`<div class="lb-card"><h4>Career</h4><div class="kv"><span>Cash</span><b>${money(st.cash)}</b><span>Titles</span><b>${st.wins}</b><span>Finals</span><b>${st.finals}</b><span>Episodes</span><b>${st.ep}</b><span>Premium steel</span><b>${STEELS.filter(x=>x.price>0&&st.steels.includes(x.id)).map(x=>x.code).join(', ')||'none'}</b></div></div>
+  <div class="lb-card"><h4>Controls</h4><p>${TOUCH?'Left thumb walks, right thumb looks, Use works a station. Tools are held by the handle: the hammer, drill and grinder work a little above your thumb so you can see the spot.':'WASD walks, drag looks, E uses, F blower, Q waits.'}</p></div>
+  <div class="lb-card"><h4>Start over</h4><p>Wipes cash, upgrades, steel and titles.</p><button class="tag" id="lbReset">Reset career</button></div>`;
+ side.innerHTML=h;
+ side.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{SAVE.look=Object.assign({},SAVE.look,{[b.dataset.k]:+b.dataset.i});store();buildLobbyFig();lobbyFig.visible=true;renderLobby();});
+ const nm=$('#lbNm');if(nm)nm.onchange=()=>{SAVE.name=nm.value.trim().slice(0,18);store();renderLobby();};
+ const rs=$('#lbReset');if(rs)rs.onclick=()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>closeSheet(),yes:()=>{SAVE=fresh();store();closeSheet();buildLobbyFig();lobbyFig.visible=true;renderLobby();}});}
+$('#lbTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audioInit();sfx.click();if(b.dataset.tab==='workshop'){shop();return;}lobbyTab=b.dataset.tab;renderLobby();});
+$('#lbMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sfx.click();SAVE.pace=b.dataset.mode==='quick'?'quick':'real';store();renderLobby();});
+$('#lbGo').addEventListener('click',()=>{audioInit();sfx.good();$('#lobby').hidden=true;startEpisode();});
 function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style="color:var(--hot)">${money(st.cash)}</b></p><h3>Tools</h3><div class="pick">`;
  for(const k in UPG){const u=UPG[k],lv=st.up[k],c=u.costs[lv];h+=`<button class="opt" data-a="buy" data-v="${k}" ${c===undefined||c>st.cash?'disabled':''}><div><b>${u.name} <span class="tag">level ${lv}/3</span></b><span>${u.desc}</span></div><div class="price">${c===undefined?'Maxed':money(c)}</div></button>`;}
  h+=`</div><h3>Steel for your rack</h3><div class="pick">`;
  for(const s of STEELS.filter(s=>s.price>0)){const own=st.steels.includes(s.id);h+=`<button class="opt" data-a="steel" data-v="${s.id}" ${own||s.price>st.cash?'disabled':''}><div><b>${s.name}</b><span>${s.blurb}</span></div><div class="price">${own?'Owned':money(s.price)}</div></button>`;}
  h+=`</div><div class="row" style="margin-top:16px"><button class="btn" data-a="back"><span>Back</span></button><button class="btn hot" data-a="play"><span>Next episode</span></button></div>`;
- sheet(h,{buy:k=>{const c=UPG[k].costs[SAVE.up[k]];if(c<=SAVE.cash){SAVE.cash-=c;SAVE.up[k]++;store();sfx.good();}shop();},steel:id=>{const s=steelById(id);if(s.price<=SAVE.cash){SAVE.cash-=s.price;SAVE.steels.push(id);store();sfx.good();}shop();},back:()=>title(),play:()=>startEpisode()});}
+ sheet(h,{buy:k=>{const c=UPG[k].costs[SAVE.up[k]];if(c<=SAVE.cash){SAVE.cash-=c;SAVE.up[k]++;store();sfx.good();}shop();},steel:id=>{const s=steelById(id);if(s.price<=SAVE.cash){SAVE.cash-=s.price;SAVE.steels.push(id);store();sfx.good();}shop();},back:()=>{closeSheet();if(mode==='lobby')renderLobby();else title();},play:()=>{closeSheet();$('#lobby').hidden=true;startEpisode();}});}
 
 /* ================= pause, input ================= */
 function pause(){if(!E||paused||!sheetEl.hidden||!(E.clockOn||E.round===3))return;paused=true;loopVol('fire',0);loopVol('grind',0);loopVol('motor',0);FIRE.btn=false;keys={};
@@ -1188,7 +1286,7 @@ function navPath(from,to){if(!NAV.grid)navBuild();const s=navNearest(...navCell(
 /* where a smith stands to use each thing, which way they face, and where to wait their turn */
 const face=(dx,dz)=>Math.atan2(dx,dz);
 const SPOT={
- grinder:{p:[GRD.x-.75,GRD.z],yaw:face(1,0),q:[GRD.x-1.4,GRD.z+.9],busy:()=>['grind','profile','sharpen'].includes(mode)},
+ grinder:{p:[GRD.x-.75,GRD.z],yaw:face(1,0),q:[GRD.x-1.5,GRD.z-1.0],busy:()=>['grind','profile','sharpen'].includes(mode)},
  grinder2:{p:[GRD2.x,GRD2.z+.85],yaw:face(0,-1),q:[GRD2.x-1.0,GRD2.z+1.4],busy:()=>false},
  phammer:{p:[PH.x,PH.z+.75],yaw:face(0,-1),q:[PH.x-.9,PH.z+1.2],busy:()=>mode==='phammer'},
  bench:{p:[BEN.x-.75,BEN.z],yaw:face(1,0),q:[BEN.x-1.4,BEN.z-.9],busy:()=>['drill','sand'].includes(mode)},
@@ -1306,9 +1404,9 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   if(mode==='anvil'&&MO.anvil.shake>0){cam.position.x+=rnd(-1,1)*MO.anvil.shake;cam.position.y+=rnd(-1,1)*MO.anvil.shake;}
   poolUpdate(SPK,dt);poolUpdate(STM,dt);}
  R.render(SC,cam);requestAnimationFrame(frame);}
-window.__tba={get mode(){return mode;},RIV,STN,rivSetup,rivStart,navPath,rivUpdate,inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
+window.__tba={get mode(){return mode;},title,GRIP,RIV,STN,rivSetup,rivStart,navPath,rivUpdate,inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
  screenOf(v){const p=v.clone().project(cam);return[(p.x*.5+.5)*W,(-p.y*.5+.5)*H];},ANV,GRD,PH,TPOS,bladeMesh,HT,N,setMode,steelById,heatStep:dt=>heatStep(dt)};
-$('#loading').remove();title();requestAnimationFrame(frame);
+$('#loading').remove();splash();requestAnimationFrame(frame);
 /* Offline cache only for the website. Inside the Android app the files are already on the phone,
    and an old cache there kept serving the previous version, so it is removed. */
 if('serviceWorker' in navigator){const inApp=!!window.Capacitor||location.hostname==='localhost';

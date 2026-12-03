@@ -2,6 +2,14 @@
 
 A first-person bladesmithing competition game for Android phones (and any browser). You walk a 3D competition shop against three rival smiths; the lowest score each round goes home.
 
+## Start screen and lobby
+
+The game opens on the title art with one **Start** button. Start leads to the lobby: your smith stands behind the anvil with the forge glowing behind, and the menus sit around the edges: **Play** (mode, the big Play button, Resume), **Smith** (name, shirt, apron, skin and cap colours), **Workshop** (upgrades and steel) and **Career** (record, controls, reset).
+
+## Tools are held by the handle
+
+On a phone, the hammer, drill, profile grinder and welder are held by a handle under your thumb, and the working point sits a little above it, so your thumb never covers the spot you're aiming at. A grip ring and handle line show while you hold.
+
 ## The rounds
 
 - **Start of every round:** all four smiths stand at their own anvil, empty-handed (in round 2 your blade lies on your anvil). A 3-2-1 countdown, then the clock starts.
