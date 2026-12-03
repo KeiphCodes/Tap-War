@@ -46,6 +46,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#ffffff50}
 #joyHint{position:absolute;left:max(24px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:96px;height:96px;border-radius:50%;border:2px dashed #ffffff30;display:grid;place-items:center;font:500 12px Barlow,sans-serif;color:#ffffff80;pointer-events:none;text-align:center}
 #pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#count{position:absolute;left:0;right:0;top:34%;text-align:center;font:700 120px/1 Oswald,Impact,sans-serif;color:var(--hot);text-shadow:0 0 30px #ff7a1a,0 4px 0 #000;pointer-events:none}
 .pop{position:absolute;transform:translate(-50%,-50%);font:700 26px Oswald,Impact,sans-serif;white-space:nowrap;text-shadow:0 2px 0 #000,0 0 10px #000;animation:pop 1.1s ease-out forwards}
 @keyframes pop{0%{opacity:0;margin-top:10px}12%{opacity:1}70%{opacity:1}100%{opacity:0;margin-top:-46px}}
 #controls{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
@@ -130,6 +131,7 @@ td.tot{font:700 18px Oswald,sans-serif}
   <div id="joyHint" hidden>drag to<br>walk</div>
   <div id="joy" hidden><i></i></div>
   <div id="pops"></div>
+  <div id="count" hidden></div>
   <div id="prompt" hidden></div>
   <div id="controls"></div>
   <div id="sheet" hidden></div>
@@ -151,6 +153,7 @@ const fmtT=t=>Math.round(t/10)*10+'°F';
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const f1=n=>(Math.round(n*10)/10).toFixed(1);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERSION='2026.12.03';
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 const N=24,HT=.055,TH=.008;
 
@@ -384,19 +387,22 @@ const TR={x:-6.2,z:3.5};
  const l=label('TEST RANGE','#ffd23f',.7);l.position.set(-6.9,2.75,3.6);world.add(l);solid(-6.9,3.6,.6,1.6);}
 const targetG=new T3.Group();world.add(targetG);
 
-/* rival stations */
+/* rival stations: each rival has a forge against the west wall and an anvil in front of it */
 function makeSmith(shirt,skin){const g=new T3.Group();const sm=lam({color:shirt});
- box(.12,.8,.14,M.dark,-.09,.4,0,g);box(.12,.8,.14,M.dark,.09,.4,0,g);cyl(.2,.18,.62,sm,0,1.12,0,g);box(.34,.6,.04,lam({color:0x4a2e1c}),0,1.05,.17,g);
+ const legL=new T3.Group();legL.position.set(-.09,.8,0);g.add(legL);box(.12,.8,.14,M.dark,0,-.4,0,legL);
+ const legR=new T3.Group();legR.position.set(.09,.8,0);g.add(legR);box(.12,.8,.14,M.dark,0,-.4,0,legR);
+ cyl(.2,.18,.62,sm,0,1.12,0,g);box(.34,.6,.04,lam({color:0x4a2e1c}),0,1.05,.17,g);
  mesh(new T3.SphereGeometry(.12,14,10),skin,0,1.58,0,g);box(.26,.04,.26,M.black,0,1.7,0,g);
- const armL=new T3.Group();armL.position.set(-.24,1.36,0);g.add(armL);box(.08,.5,.08,sm,0,-.22,.06,armL).rotation.x=-.5;
+ const armL=new T3.Group();armL.position.set(-.24,1.36,0);g.add(armL);box(.08,.5,.08,sm,0,-.22,0,armL);const hand=new T3.Group();hand.position.set(0,-.46,0);armL.add(hand);
  const arm=new T3.Group();arm.position.set(.24,1.36,0);g.add(arm);box(.08,.46,.08,sm,0,-.2,0,arm);const hm=new T3.Group();hm.position.set(0,-.44,0);arm.add(hm);cyl(.015,.015,.34,M.wood,0,0,.15,hm).rotation.x=Math.PI/2;box(.06,.06,.12,M.dark,0,0,.33,hm).rotation.x=Math.PI/2;
- g.userData.arm=arm;return g;}
+ g.userData={arm,armL,legL,legR,hm,hand};return g;}
 const RIV=[];
 [-4.2,-2.0,.2].forEach((z,i)=>{box(.7,1.0,.8,M.brick,-7.55,.5,z);const glow=box(.04,.18,.36,M.fire.clone(),-7.18,.86,z);box(.3,.24,.12,M.anvil,-6.6,.7,z);cyl(.18,.2,.55,M.stump,-6.6,.28,z);
- const s=makeSmith([0x3b4f6b,0x5b3b6b,0x3b6b4f][i],M.skin[i+1]);s.position.set(-6.15,0,z);s.rotation.y=-Math.PI/2;world.add(s);
- const l=label(' ',undefined,.7);l.position.set(-6.15,2.05,z);world.add(l);
- const pl={intensity:0};
- RIV.push({z,s,l,glow,pl,ph:Math.random()*6,prev:0});solid(-7.0,z,1.9,.9);});
+ const s=makeSmith([0x3b4f6b,0x5b3b6b,0x3b6b4f][i],M.skin[i+1]);s.position.set(-6.0,0,z);s.rotation.y=-Math.PI/2;world.add(s);
+ const l=label(' ',undefined,.7);l.position.set(0,2.05,0);s.add(l);
+ const bar=new T3.Mesh(new T3.BoxGeometry(1,.009,.034),lam({color:0x4a494c,emissive:0x000000}));bar.visible=false;world.add(bar);
+ RIV.push({i,z,s,l,glow,bar,ph:Math.random()*6,x:-6.0,zz:z,yaw:-Math.PI/2,plan:[],step:null,anim:'idle'});
+ solid(-7.55,z,.8,.9);solid(-6.6,z,.5,.4);});
 [0,1,2].forEach(i=>{const s=makeSmith([0x222428,0x2c2622,0x1f2a33][i],M.skin[[2,0,3][i]]);s.position.set(JT.x-1+i,0,JT.z+.75);s.rotation.y=Math.PI;s.scale.setScalar(.95);s.userData.arm.rotation.x=-.4;world.add(s);judgeFigs.push(s);const l=label(JUDGES[i].name,'#f6ece2',.6);l.position.set(JT.x-1+i,1.95,JT.z+.75);world.add(l);});
 
 /* ================= particles ================= */
@@ -448,6 +454,11 @@ const ETCH={x:7.4,z:4.5};
 {box(.5,.7,.5,M.table,ETCH.x,.35,ETCH.z);cyl(.14,.14,.3,lam({color:0x203024,transparent:true,opacity:.85}),ETCH.x,.85,ETCH.z);cyl(.13,.13,.01,lam({color:0x4a2a10,emissive:0x120800}),ETCH.x,.99,ETCH.z);
  const l=label('ETCH (FERRIC)','#c8a060',.55);l.position.set(ETCH.x,1.4,ETCH.z);world.add(l);solid(ETCH.x,ETCH.z,.55,.55);}
 
+/* second belt grinder, north wall */
+const GRD2={x:6.6,z:-5.32,y:1.18};
+{box(1.4,.9,.7,M.wood,GRD2.x,.45,GRD2.z-.15);box(1.45,.05,.75,M.table,GRD2.x,.92,GRD2.z-.15);box(.4,.18,.25,lam({color:0x2a4d6b}),GRD2.x,1.04,GRD2.z-.3);box(.08,.7,.06,M.dark,GRD2.x,1.3,GRD2.z-.06);
+ cyl(.09,.09,.06,M.steel,GRD2.x,1.62,GRD2.z-.05).rotation.z=Math.PI/2;cyl(.1,.1,.06,M.steel,GRD2.x,1.0,GRD2.z-.05).rotation.z=Math.PI/2;box(.05,.64,.012,lam({map:TX.belt}),GRD2.x,1.31,GRD2.z);
+ const l=label('GRINDER 2','#ffd23f',.6);l.position.set(GRD2.x,2.0,GRD2.z);world.add(l);solid(GRD2.x,GRD2.z-.15,1.5,.8);}
 /* MIG welder */
 const WLD={x:4.8,z:1.4};
 const arcLight=new T3.PointLight(0xbfd8ff,0,3,1.5);arcLight.position.set(WLD.x,1.1,WLD.z);SC.add(arcLight);
@@ -530,6 +541,7 @@ const HO={
  etch:holder(ETCH.x,1.32,ETCH.z,0,0,-Math.PI/2,'XYZ'),
  table:holder(JT.x+.4,.84,JT.z-.15,-Math.PI/2,.2,0),
  weld:holder(WLD.x,.935,WLD.z,-Math.PI/2,0,0),
+ anvilRest:holder(ANV.x-.15,ANV.face+.001,ANV.z-.03,-Math.PI/2,0,0),
  test:holder(0,0,0,0,0,1.25,'XYZ',swingG)
 };
 function put(where){HO[where].add(bladeG);bladeG.position.set(0,0,0);bladeG.rotation.set(0,0,0);B.loc=where;HO[where].updateMatrixWorld(true);}
@@ -645,10 +657,11 @@ function magnet(){const non=B.Tmin>CURIE;sfx.click();popup(non?'Non-magnetic: pa
 function flux(){if(!B.endsWelded){popup('Weld the cable ends at the MIG welder first, or the strands splay apart','#ff9a3a',null,20);return;}
  if(B.T<1350){popup("Borax won't melt below about 1,370°F. Heat it more first.",'#ff9a3a',null,20);return;}
  B.fluxed=true;sfx.hiss();popup('Fluxed: the borax melts and bubbles','#e8e2d0');setTip(`Now bring it to welding heat (${fmtT(B.steel.weld[0])}–${fmtT(B.steel.weld[1])}) and set the welds with blows on the anvil or power hammer.`);setMode('walk');}
+it('anvilpick',ANV.x,.85,ANV.z+.3,()=>B&&B.loc==='anvilRest'&&!P.carry&&E.clockOn?'Pick up your blade':null,()=>{put('hand');P.carry='blade';sfx.pickup();},'anvil');
 it('anvil',ANV.x,.85,ANV.z+.3,()=>holding()&&r1()&&!B.quenched?'Work it on the anvil':null,()=>setMode('anvil',1));
 it('anvil2',ANV.x,.85,ANV.z-.3,()=>holding()&&r1()&&!B.quenched?'Work it on the anvil (far side)':null,()=>setMode('anvil',-1),'anvil');
 it('welder',WLD.x,1.0,WLD.z-.6,()=>holding()&&E.clockOn&&B.weld&&!B.endsWelded?'Weld the cable ends (MIG)':null,()=>setMode('weld'));
-it('phammer',PH.x,.9,PH.z+.55,()=>holding()&&r1()&&!B.quenched?'Run the power hammer':null,()=>setMode('phammer'));
+it('phammer',PH.x,.9,PH.z+.55,()=>holding()&&r1()&&!B.quenched?(STN.phammer&&STN.phammer.running?`Power hammer in use by ${STN.phammer.c.name}`:'Run the power hammer'):null,()=>{if(STN.phammer&&STN.phammer.running){popup('Wait your turn at the power hammer','#ff9a3a');return;}setMode('phammer');});
 it('hook',-1.5,1.1,-3.95,()=>{if(!B||!E.clockOn)return null;if(holding())return 'Hang it to air-cool';if(B.loc==='hook'&&!P.carry)return `Take it off the rack · ${fmtT(B.T)}`;return null;},()=>{if(holding()){put('hook');P.carry=null;sfx.pickup();}else{put('hand');P.carry='blade';sfx.pickup();}});
 const slack=()=>{if(B.Tmax>=1000){popup('Still glowing: dunking now would harden it','#ff9a3a',null,20);return;}B.Ts.fill(90);B.T=B.Tmax=B.Tmin=90;sfx.hiss();steam(cam.position.clone().add(new V3(0,-.6,-.4).applyQuaternion(cam.quaternion)),8);popup('Cooled in the slack tub','#9ad0ff');};
 it('slack',-.95,.5,-2.35,()=>holding()&&E.clockOn&&B.Tmax>150&&!B.inLiquid?'Cool it in the slack tub':null,slack,'slack');
@@ -656,7 +669,8 @@ it('slack2',6.55,.5,0,()=>holding()&&E.clockOn&&B.Tmax>150?'Cool it in the bucke
 it('oil',OIL.x,.9,OIL.z+.4,()=>holding()&&r1()&&!B.quenched?'Quench in oil':null,()=>setMode('quench','oil'));
 it('water',WAT.x,.6,WAT.z+.4,()=>holding()&&r1()&&!B.quenched?'Quench in water/brine':null,()=>setMode('quench','water'),'oil');
 it('table',JT.x,.85,JT.z-.6,()=>{if(!holding())return null;if(r1())return B.quenched?'Present your blade':'Present it unhardened';if(r2())return B.handleDone?'Present your knife':'Present it unfinished';return null;},()=>{if(E.round===1)endRound1(false);else endRound2(false);});
-it('grinder',GRD.x-.4,1.1,GRD.z,()=>holding()&&E.clockOn&&E.round<3?(B.Tmax>350?`Too hot to hold on the belt (${fmtT(B.Tmax)})`:'Belt grinder'):null,()=>{
+it('grinder',GRD.x-.4,1.1,GRD.z,()=>holding()&&E.clockOn&&E.round<3?(STN.grinder&&STN.grinder.running?`Grinder in use by ${STN.grinder.c.name}`:B.Tmax>350?`Too hot to hold on the belt (${fmtT(B.Tmax)})`:'Belt grinder'):null,()=>{
+ if(STN.grinder&&STN.grinder.running){popup('Wait your turn at the grinder','#ff9a3a');return;}
  if(B.Tmax>350){popup('Let it cool first','#ff9a3a');return;}const o=[{id:'prof',label:'Profile',sub:'grind to the line',tap:()=>setMode('profile')},{id:'bev',label:'Bevels',sub:B.quenched?'after hardening':'before hardening',tap:()=>setMode('grind')}];
  if(B.quenched&&B.ground)o.push({id:'sharp',label:'Sharpen',cls:'hot',tap:()=>setMode('sharpen')});MO.choose.open('Belt grinder',o);});
 it('bench',BEN.x-.4,1.0,BEN.z,()=>{if(!B||!E.clockOn)return null;
@@ -683,7 +697,7 @@ function objective(){if(!E)return null;const r=E.round;
   if(profileMatch(B).score<8.6&&B.Tmax<350)return['Refine the profile to the line at the grinder','grinder'];
   if(B.Tmax<350&&B.norm===0&&profileMatch(B).score>=8.6)return['Heat past non-magnetic to normalize, or to harden','forge'];
   return B.Tmin>=st.aus[0]-40?['Quench it: oil drum or water trough','oil']:['Heat it to hardening temperature','forge'];}
- if(r===2){if(B.loc==='oven')return[`Tempering at ${B.temperT}°F · ${Math.round(B.ovenT/36)}% of cycle ${B.tempers+1} · hold Wait`,'oven'];
+ if(r===2){if(B.loc==='anvilRest')return['Pick up your blade from the anvil','anvil'];if(B.loc==='oven')return[`Tempering at ${B.temperT}°F · ${Math.round(B.ovenT/36)}% of cycle ${B.tempers+1} · hold Wait`,'oven'];
   if(B.tempers===0)return['Temper it in the oven (about 400°F)','oven'];
   if(!B.ground)return['Grind the bevels on the belt grinder','grinder'];
   if(!B.sanded&&B.loc!=='bench')return['Hand sand it at the bench, 120 to 600 grit','bench'];
@@ -700,6 +714,12 @@ function setMode(name,arg){if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode
 let joy=null,look=null,keys={};
 MO.menu={enter(arg){this.orbit=arg!=='still';$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;marker.visible=false;setControls([]);if(this.orbit)this.t=this.t||0;},
  update(dt){if(!this.orbit)return;this.t+=dt*.06;const a=this.t;cam.position.set(Math.sin(a)*4.2,2.6,Math.cos(a)*3.2+.3);cam.lookAt(0,1.0,-2.5);}};
+MO.countdown={enter(round){this.round=round;this.t=3.999;this.last=4;$('#cross').hidden=true;promptEl.hidden=true;setControls([]);marker.visible=false;
+  cam.position.set(P.x,1.62,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');CT.on=false;
+  setStep(round===1?'Hands off until the clock starts':'Your blade is on your anvil');setTip(round===1?'Everyone starts at their anvil, empty-handed.':'Round 2: temper, grind, sand, handle and sharpen.');$('#count').hidden=false;},
+ exit(){$('#count').hidden=true;},
+ update(dt){this.t-=dt;const n=Math.ceil(this.t);if(n!==this.last){this.last=n;if(n>0){$('#count').textContent=n;tone(660,.15,.2,'square');}else{$('#count').textContent=this.round===1?'Forge!':'Go!';tone(990,.5,.25,'square');buzz(80);}}
+  if(this.t<-.8){startClock(10800,()=>this.round===1?endRound1(true):endRound2(true));rivStart();setMode('walk');}}};
 MO.choose={open(title,opts){this.title=title;this.opts=opts;setMode('choose');},
  enter(){setStep(this.title);setControls([...this.opts,{id:'cancel',label:'Back',tap:()=>setMode('walk')}]);},
  update(){if(!CT.on){cam.position.set(P.x,1.62,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');}}};
@@ -723,7 +743,7 @@ MO.walk={
   const canWait=!!(B&&!P.carry&&(B.loc==='hook'||B.loc==='oven'||B.loc==='forge')),wb=$('#b-wait');if(wb)wb.hidden=!canWait;TL=canWait&&E.ff&&(WAITBTN||!!keys.KeyQ)?10:1;
   const ob=objective();if(ob){setStep(ob[0]);const tgt=IT.find(o=>o.grp===ob[1]&&(o.label()||['forge','wood','rack','bench','oven','hook','crate','grinder','welder'].includes(ob[1])));if(tgt&&Math.hypot(tgt.pos.x-P.x,tgt.pos.z-P.z)>2.3){marker.visible=true;marker.position.set(tgt.pos.x,tgt.pos.y+.6+Math.sin(performance.now()/300)*.05,tgt.pos.z);marker.rotation.y+=dt*2;}else marker.visible=false;}else marker.visible=false;}
 };
-function collide(){const r=.3;P.x=clamp(P.x,-RX+r,RX-r);P.z=clamp(P.z,-RZ+r,RZ-r);for(const b of COL){const cx=clamp(P.x,b.x0,b.x1),cz=clamp(P.z,b.z0,b.z1),dx=P.x-cx,dz=P.z-cz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){P.x=cx+dx/d*r;P.z=cz+dz/d*r;}else{const o=[b.x1-P.x,P.x-b.x0,b.z1-P.z,P.z-b.z0],m=Math.min(...o);if(m===o[0])P.x=b.x1+r;else if(m===o[1])P.x=b.x0-r;else if(m===o[2])P.z=b.z1+r;else P.z=b.z0-r;}}}}
+function collide(){const r=.3;for(const v of RIV){if(!v.s.visible)continue;const dx=P.x-v.x,dz=P.z-v.zz,d=Math.hypot(dx,dz);if(d<.55&&d>1e-4){P.x=v.x+dx/d*.55;P.z=v.zz+dz/d*.55;}}P.x=clamp(P.x,-RX+r,RX-r);P.z=clamp(P.z,-RZ+r,RZ-r);for(const b of COL){const cx=clamp(P.x,b.x0,b.x1),cz=clamp(P.z,b.z0,b.z1),dx=P.x-cx,dz=P.z-cz,d=Math.hypot(dx,dz);if(d<r){if(d>1e-4){P.x=cx+dx/d*r;P.z=cz+dz/d*r;}else{const o=[b.x1-P.x,P.x-b.x0,b.z1-P.z,P.z-b.z0],m=Math.min(...o);if(m===o[0])P.x=b.x1+r;else if(m===o[1])P.x=b.x0-r;else if(m===o[2])P.z=b.z1+r;else P.z=b.z0-r;}}}}
 
 /* shared: what one blow does to the steel at section ci. Plasticity follows temperature:
    steel moves easily near 2,000°F, barely at 1,600°F, and hammering below the steel's
@@ -993,7 +1013,7 @@ function loadRun(){try{const r=JSON.parse(localStorage.getItem(RUNKEY)||'null');
 function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
  E={ch:CH.find(c=>c.id===e.ch)||CH[0],myst:e.myst?steelById(e.myst):null,cast:e.cast,round:e.round,clock:e.clock,clockOn:false,ti:e.ti||0,res:e.res||[],rres:e.rres,grind:e.grind,hinted:true,testDone:e.testDone,won:e.won,ff:!!e.ff};
  E.you=E.cast.find(c=>c.you);E.rival=e.rival?E.cast.find(c=>c.name===e.rival):null;B=null;resetWorld();
- RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;r.l.visible=false;}});
+ RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;}});
  if(Rn.b){B=Object.assign(newBlade(Rn.b.steel),Rn.b,{steel:steelById(Rn.b.steel),ch:E.ch,handle:Rn.b.handle?HANDLES.find(h=>h.id===Rn.b.handle):null,texDirty:true});
   rebuildBlade();buildGhost();updatePins();put(B.loc);buildMyst(null);RACK.forEach(r=>{if(r.steel.id===B.steel.id)r.g.visible=false;});}
  P.x=Rn.p.x;P.z=Rn.p.z;P.yaw=Rn.p.yaw;P.pitch=-.1;P.carry=Rn.p.carry;P.wood=Rn.p.wood?HANDLES.find(h=>h.id===Rn.p.wood):null;FIRE.Tf=Rn.f||1750;
@@ -1001,7 +1021,7 @@ function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
  if(e.pendingFinish){finishEpisode();return;}
  if(e.pendingNext){nextRound(e.pendingNext);return;}
  hud.hidden=false;$('#hRound').textContent=(E.round===3?'Final · ':'Round '+E.round+' · ')+E.ch.name;
- if(E.round===3){$('#hClock').textContent='';}else startClock(E.clock,()=>E.round===1?endRound1(true):endRound2(true));
+ if(E.round===3){$('#hClock').textContent='';rivSetup(3);}else{startClock(E.clock,()=>E.round===1?endRound1(true):endRound2(true));rivSetup(E.round,clamp(1-E.clock/10800,0,1));}rivStart();
  setMode('walk');popup('Welcome back','#ffd23f');}
 let saveT=0;
 /* Fast-forward is locked each competition until the player watches an ad. This is an in-house
@@ -1033,7 +1053,7 @@ function startEpisode(){
   <h3>Round 1 · 3 hours on the clock</h3><p>Pick your bar carefully: the rack is stamped with grades, and not all of them make a knife. Draw it out and shape it on the anvil or power hammer (hammering moves steel, it doesn't remove it), true the profile on the grinder, normalize if you have time, then bring it to hardening heat (check with the magnet) and quench. Present it at the judges' table. Steel cools at real rates: a fresh 3/8" bar gives you about a minute per heat, less as it gets thinner. Fast-forward is locked until you watch an ad.</p>
   <p class="muted">${SAVE.pace==='quick'?'Quick match: the clock runs 4.5× real time, about 40 minutes per round.':'Realistic: the clock is real time, a full 3 hours per round. Your progress saves as you go, so you can stop and resume.'} Final tests: ${ch.tests.map(t=>esc(TESTS[t].name.toLowerCase())).join(', ')}.</p>
   <div class="row" style="margin-top:12px"><button class="btn" data-a="back"><span>Back</span></button><button class="btn hot" data-a="go"><span>Start the clock</span></button></div>`,
-  {back:()=>title(),go:()=>{closeSheet();hud.hidden=false;$('#hRound').textContent='Round 1 · '+ch.name;startClock(10800,()=>endRound1(true));setMode('walk');}});}
+  {back:()=>title(),go:()=>{closeSheet();roundStart(1);}});}
 const BADLINE={mild:"That's mild steel. Not enough carbon to harden: the file bites right in. It will never hold an edge.",stainless:"That bar is 304 stainless. Beautiful, tough, and it will never get hard. You picked the wrong bar off the rack.",iron:"Wrought iron. Lovely grain, almost no carbon. It won't harden, so it won't cut.",cast:"Cast iron. It came apart under the hammer, as cast iron does.",alu:"Aluminium on a forging floor?",brass:"Brass is for guards and pins, not blades. It crumbled.",copper:"Copper. Pretty, and soft as butter. That's no blade steel."};
 function judgeLines1(Q,pm){const h=hrcNow();if(B.steel.bad)return[[JUDGES[0],BADLINE[B.steel.bad]],[JUDGES[1],pm.score>7?'The shape is good, which makes the material choice hurt more.':'The shape needed work too.'],[JUDGES[2],"I can't test a blade that won't take a hardness."]];return[
  B.delam?[JUDGES[0],"The welds let go in the quench. You can see the layers peeling apart. That can't go forward."]:B.cracked?[JUDGES[0],"There's a crack running up from the edge. A cracked blade can't be tested, and that's the hardest thing I have to tell you."]:!B.quenched?[JUDGES[0],"This never saw the quench. It's soft steel in the shape of a blade."]:B.underHard>.15?[JUDGES[0],`You quenched it below critical. The file bites: about ${Math.round(h)} HRC. It didn't fully harden.`]:Q>8?[JUDGES[0],`The file skates. About ${Math.round(h)} HRC out of the ${B.quenchant}${B.norm?`, and ${B.norm} normalizing cycle${B.norm>1?'s':''} shows`:''}. Straight, too.`]:B.warp>.4?[JUDGES[0],"It came out of the quench with a warp. You can see it sighting down the spine."]:[JUDGES[0],"The heat treat is passable, but your temperatures were drifting."],
@@ -1045,7 +1065,7 @@ function endRound1(timeUp){if(!E||E.round!==1||E.judging)return;E.judging=true;s
  const F=clamp(9.2+strikeR*.8-Math.abs(B.bow)*3-Math.max(0,avgTh()-.0065)*600-B.burn*3-(blows?B.cold/blows*14:0)-B.over*.01-B.miss*.02-B.stress*1.2-B.grain*1.5-B.coldShut*.25-B.teeth*3-(blows<20?6:0),0,10);
  const Q=!B.quenched?1:B.cracked?0:Math.min(clamp((B.hrcQ-35)/25*10,0,10),clamp(9.3-B.warp*3.5-B.qErr*1.4-B.grain*2.5-B.underHard*6+B.norm*.25+(B.tempers?.3:0)-(B.steel.fast&&B.quenchant==='oil'?1:0),0,10));
  E.you.s.r1={Profile:pm.score,Forging:F,'Heat treat':Q};E.you.cracked=B.cracked;
- for(const c of E.cast)if(!c.you&&c.alive){const cr=Math.random()<.05;c.cracked=cr;c.s.r1={Profile:aiScore(c.skill),Forging:aiScore(c.skill),'Heat treat':cr?0:aiScore(c.skill)};}
+ for(const c of E.cast)if(!c.you&&c.alive){const rv=RIV.find(v=>v.c===c),done=timeUp&&rv&&rv.running;const q=rv&&done?rv.quenched:true,pr=rv&&done?(rv.profiled?1:.5+.5*(rv.prog||0)):1;const cr=!!c.cracked;c.s.r1={Profile:aiScore(c.skill)*pr,Forging:aiScore(c.skill),'Heat treat':cr?0:q?aiScore(c.skill):1};}
  E.lines=judgeLines1(Q,pm);toTable();setTimeout(()=>judge(1),timeUp?1000:500);}
 function endRound2(timeUp){if(!E||E.round!==2||E.judging)return;E.judging=true;stopClock();TL=1;if(timeUp){sfx.bad();popup('Time!','#ff5a4d',null,34);}
  const g=grindScore();E.grind=g;const pins=B.pins.map(p=>p?p.acc:0);const hd=B.handleDone?B.handle:null;
@@ -1054,7 +1074,7 @@ function endRound2(timeUp){if(!E||E.round!==2||E.judging)return;E.judging=true;s
  const etchB=B.etched?(['pw','cable'].includes(B.steel.id)?1.4:['w2','rasp'].includes(B.steel.id)?.9:.2):0;
  const design=clamp(4+pm.score*.38+B.steel.beauty*.8+etchB+(hd?hd.beauty:-1.5)-g.blued*4-(B.cracked?3:0),0,10);
  E.you.s.r2={Grind:g.score,'Fit and finish':fit,Design:design};
- for(const c of E.cast)if(!c.you&&c.alive)c.s.r2={Grind:aiScore(c.skill),'Fit and finish':aiScore(c.skill),Design:aiScore(c.skill)};
+ for(const c of E.cast)if(!c.you&&c.alive){const rv=RIV.find(v=>v.c===c),done=timeUp&&rv&&rv.running;c.s.r2={Grind:aiScore(c.skill)*(done&&!rv.ground?.4:1),'Fit and finish':aiScore(c.skill)*(done&&!rv.handled?.35:1),Design:aiScore(c.skill)*(done&&!rv.sharp?.85:1)};}
  const sh=avg(B.sharp),h=hrcNow();
  E.lines=[B.tempers===0?[JUDGES[0],"You never tempered it. Glass-hard steel will shatter when Tom swings it."]:g.blued>.08?[JUDGES[0],"Those blue streaks mean you overheated it on the grinder. That part of the edge is soft now."]:g.score>8?[JUDGES[0],`Crisp, even bevels, and a sensible ${B.temperT}°F temper: about ${Math.round(h)} HRC.`]:[JUDGES[0],"Your bevels wander. Thick here, thin there. It'll cut unevenly."],
   [JUDGES[1],hd?`The ${hd.name} suits this ${E.ch.name.toLowerCase()}.${etchB>1?' And that etch makes the steel sing.':''}${!B.sanded?' But I can still see coarse grinder scratches.':''}`:"No handle. The tester has to hold that somehow."],
@@ -1072,13 +1092,18 @@ function judge(r){const alive=E.cast.filter(c=>c.alive);const cats=Object.keys(E
   <div id="vd"></div><div class="row" id="jbtn" style="margin-top:8px"></div>`,{next:()=>nextRound(r),home:()=>finishEpisode()});
  sfx.drum();ranked.forEach((x,i)=>setTimeout(()=>{const el=$('#jr'+i);if(el){el.className=el.className.replace('hide','show');sfx.click();}},500+i*550));
  setTimeout(()=>{out.c.alive=false;const row=document.querySelector('tr[data-out="1"]');if(row)row.className+=' cut';const vd=$('#vd'),jb=$('#jbtn');if(!vd)return;
-  RIV.forEach(rv=>{if(rv.c===out.c){rv.s.visible=false;rv.l.visible=false;}});
+  RIV.forEach(rv=>{if(rv.c===out.c){rv.s.visible=false;rv.bar.visible=false;rv.running=false;}});
   saveRun(out.c.you?{pendingFinish:true}:{pendingNext:r});
   if(out.c.you){sfx.bad();buzz(200);vd.innerHTML=`<div class="verdict bad">Your forge goes cold tonight.</div><p>The judges sent you home in round ${r}.${B.cracked?' A cracked blade is almost always the end.':''}</p>`;jb.innerHTML=`<button class="btn hot" data-a="home"><span>Leave the floor</span></button>`;}
   else{sfx.good();vd.innerHTML=`<div class="verdict good">${esc(out.c.name)} is out.</div><p>${r===1?'Round 2, 3 hours: temper it in the oven, grind the bevels, hand sand, (etch it), fit and pin the handle, then sharpen.':`You're in the final against ${esc(E.cast.find(c=>c.alive&&!c.you).name)}. Take your knife to the test range for three proving tests.`}</p>`;jb.innerHTML=`<button class="btn hot" data-a="next"><span>${r===1?'Start round 2':'To the final'}</span></button>`;}},700+ranked.length*550);}
-function nextRound(r){closeSheet();E.judging=false;E.res=E.res||[];put('hand');P.carry='blade';B.Ts.fill(70);B.T=70;P.x=JT.x;P.z=JT.z-1.6;P.yaw=Math.PI;P.pitch=-.1;hud.hidden=false;
- if(r===1){E.round=2;$('#hRound').textContent='Round 2 · '+E.ch.name;startClock(10800,()=>endRound2(true));setMode('walk');}
- else{E.round=3;$('#hRound').textContent='Final · '+E.ch.name;$('#hClock').textContent='';$('#hClock').classList.remove('low');E.rival=E.cast.find(c=>c.alive&&!c.you);E.res=[];E.ti=0;E.testDone=false;
+function roundStart(round){E.round=round;E.judging=false;hud.hidden=false;$('#hRound').textContent='Round '+round+' · '+E.ch.name;$('#hClock').textContent=fmtClock(10800);
+ P.x=ANV.x;P.z=ANV.z+.85;P.yaw=0;P.pitch=-.45;P.carry=null;P.wood=null;carryWood.visible=false;
+ if(B){B.Ts.fill(70);B.T=B.Tmax=B.Tmin=70;put('anvilRest');}
+ rivSetup(round);setMode('countdown',round);}
+function nextRound(r){closeSheet();E.judging=false;E.res=E.res||[];
+ if(r===1){roundStart(2);return;}
+ put('hand');P.carry='blade';B.Ts.fill(70);B.T=70;P.x=JT.x;P.z=JT.z-1.6;P.yaw=Math.PI;P.pitch=-.1;hud.hidden=false;rivSetup(3);rivStart();
+ {E.round=3;$('#hRound').textContent='Final · '+E.ch.name;$('#hClock').textContent='';$('#hClock').classList.remove('low');E.rival=E.cast.find(c=>c.alive&&!c.you);E.res=[];E.ti=0;E.testDone=false;
   E.rres=E.ch.tests.map(k=>{const t=TESTS[k],fail=t.type!=='sharp'&&Math.random()<.07;return{fail,v:fail?0:aiScore(E.rival.skill)};});P.yaw=Math.PI/2+.6;setMode('walk');}}
 /* blade properties for the proving tests, from hardness (HRC) and the temper */
 function bladeStats(){const g=E.grind||grindScore(),w=B.quenchant==='water';const hd=B.handleDone?B.handle:{tough:-.5};const st=B.steel;
@@ -1115,7 +1140,7 @@ function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg')
   ${/github\.io$/.test(location.hostname)?'<p style="margin-top:12px"><a class="tag" style="font-size:14px;padding:8px 14px;text-decoration:none" href="trial-by-anvil.apk" download>Get the Android app (APK)</a></p>':''}
   <h3>Game mode</h3><div class="row"><button class="btn ${st.pace!=='quick'?'hot':''}" data-a="pace" data-v="real"><span>Realistic</span><small>3 real hours per round</small></button><button class="btn ${st.pace==='quick'?'hot':''}" data-a="pace" data-v="quick"><span>Quick match</span><small>about 40 min per round</small></button></div>
   <h3>Controls</h3><div class="keys">${TOUCH?'<b>Left thumb</b><span>walk</span><b>Right thumb</b><span>look around</span><b>Use</b><span>work a station, pick up, put down</span><b>Blower</b><span>hold it while your steel is in the fire</span><b>Wait</b><span>hold to fast-forward while steel heats, cools or tempers</span><b>Anvil</b><span>press on the steel, hold to raise the hammer, let go to strike; buttons pick the hammer face, flat or on edge, flip, turn and slide the bar</span><b>Power hammer</b><span>drag to feed, hold the treadle</span><b>Grinder</b><span>trace the line to profile, slide to grind bevels, finger height sets the sharpening angle</span><b>Tests</b><span>swipe fast across the target</span>':'<b>WASD</b><span>walk (arrows turn)</span><b>Drag</b><span>look around</span><b>E</b><span>use a station</span><b>F</b><span>blower</span><b>Q</b><span>hold to fast-forward waits</span><b>Anvil</b><span>click and hold to raise the hammer, release to strike</span><b>Tests</b><span>drag fast across the target</span>'}</div>
-  <p class="muted">Sound ${st.mute?'off':'on'} · <button class="tag" data-a="mute">${st.mute?'Turn sound on':'Mute'}</button> · <button class="tag" data-a="reset">Reset career</button></p>`,
+  <p class="muted">Version ${VERSION} · Sound ${st.mute?'off':'on'} · <button class="tag" data-a="mute">${st.mute?'Turn sound on':'Mute'}</button> · <button class="tag" data-a="reset">Reset career</button></p>`,
   {resume:()=>{const r=loadRun();if(r)resumeRun(r);},play:()=>startEpisode(),shop:()=>shop(),pace:v=>{SAVE.pace=v;store();title();},mute:()=>{setMute(!SAVE.mute);title();},reset:()=>sheet(`<h2>Start over?</h2><p>Your cash, upgrades, steels and titles go back to zero.</p><div class="row"><button class="btn" data-a="no"><span>Keep my career</span></button><button class="btn hot" data-a="yes"><span>Reset</span></button></div>`,{no:()=>title(),yes:()=>{SAVE=fresh();store();title();}})});}
 function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style="color:var(--hot)">${money(st.cash)}</b></p><h3>Tools</h3><div class="pick">`;
  for(const k in UPG){const u=UPG[k],lv=st.up[k],c=u.costs[lv];h+=`<button class="opt" data-a="buy" data-v="${k}" ${c===undefined||c>st.cash?'disabled':''}><div><b>${u.name} <span class="tag">level ${lv}/3</span></b><span>${u.desc}</span></div><div class="price">${c===undefined?'Maxed':money(c)}</div></button>`;}
@@ -1139,6 +1164,120 @@ window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',()=>{keys={};});
 
 
+/* ================= rival smiths =================
+   Each rival is an agent with a work plan built for the round: walk somewhere, do something
+   for a while or until a condition holds. They path-find around the equipment on a grid,
+   take turns at shared stations (power hammer, grinder, bench) with each other and with you,
+   and their bar heats and cools on the same clock as yours. */
+const NAV={res:.2,w:0,h:0,grid:null};
+function navBuild(){const r=NAV.res;NAV.w=Math.round(RX*2/r);NAV.h=Math.round(RZ*2/r);NAV.grid=new Uint8Array(NAV.w*NAV.h);
+ for(let j=0;j<NAV.h;j++)for(let i=0;i<NAV.w;i++){const x=-RX+(i+.5)*r,z=-RZ+(j+.5)*r;let bl=x<-RX+.3||x>RX-.3||z<-RZ+.3||z>RZ-.3;
+  if(!bl)for(const b of COL){if(x>b.x0-.27&&x<b.x1+.27&&z>b.z0-.27&&z<b.z1+.27){bl=true;break;}}NAV.grid[j*NAV.w+i]=bl?1:0;}}
+const navCell=(x,z)=>[clamp(Math.floor((x+RX)/NAV.res),0,NAV.w-1),clamp(Math.floor((z+RZ)/NAV.res),0,NAV.h-1)];
+const navPt=(i,j)=>[-RX+(i+.5)*NAV.res,-RZ+(j+.5)*NAV.res];
+function navFree(i,j){return i>=0&&j>=0&&i<NAV.w&&j<NAV.h&&!NAV.grid[j*NAV.w+i];}
+function navNearest(i,j){if(navFree(i,j))return[i,j];for(let r=1;r<12;r++)for(let a=-r;a<=r;a++)for(const[di,dj]of[[a,-r],[a,r],[-r,a],[r,a]])if(navFree(i+di,j+dj))return[i+di,j+dj];return[i,j];}
+function navLine(a,b){const d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(d/(NAV.res*.5));for(let k=0;k<=n;k++){const t=k/n,c=navCell(lerp(a[0],b[0],t),lerp(a[1],b[1],t));if(!navFree(c[0],c[1]))return false;}return true;}
+function navPath(from,to){if(!NAV.grid)navBuild();const s=navNearest(...navCell(...from)),g=navNearest(...navCell(...to)),W_=NAV.w,key=(i,j)=>j*W_+i;
+ const open=[[0,s[0],s[1]]],came=new Map(),cost=new Map([[key(...s),0]]);let found=false,it=0;
+ while(open.length&&it++<20000){let bi=0;for(let k=1;k<open.length;k++)if(open[k][0]<open[bi][0])bi=k;const[,i,j]=open.splice(bi,1)[0];if(i===g[0]&&j===g[1]){found=true;break;}
+  for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(!navFree(ni,nj))continue;if(di&&dj&&(!navFree(i+di,j)||!navFree(i,j+dj)))continue;
+   const nc=cost.get(key(i,j))+(di&&dj?1.414:1);if(nc<(cost.get(key(ni,nj))??1e9)){cost.set(key(ni,nj),nc);came.set(key(ni,nj),[i,j]);open.push([nc+Math.hypot(g[0]-ni,g[1]-nj),ni,nj]);}}}
+ if(!found)return[to];const cells=[];let c=g;while(c){cells.unshift(c);c=came.get(key(...c));}
+ const pts=cells.map(c=>navPt(...c));pts.push(to);const out=[pts[0]];let k=0;while(k<pts.length-1){let j=pts.length-1;while(j>k+1&&!navLine(pts[k],pts[j]))j--;out.push(pts[j]);k=j;}return out;}
+/* where a smith stands to use each thing, which way they face, and where to wait their turn */
+const face=(dx,dz)=>Math.atan2(dx,dz);
+const SPOT={
+ grinder:{p:[GRD.x-.75,GRD.z],yaw:face(1,0),q:[GRD.x-1.4,GRD.z+.9],busy:()=>['grind','profile','sharpen'].includes(mode)},
+ grinder2:{p:[GRD2.x,GRD2.z+.85],yaw:face(0,-1),q:[GRD2.x-1.0,GRD2.z+1.4],busy:()=>false},
+ phammer:{p:[PH.x,PH.z+.75],yaw:face(0,-1),q:[PH.x-.9,PH.z+1.2],busy:()=>mode==='phammer'},
+ bench:{p:[BEN.x-.75,BEN.z],yaw:face(1,0),q:[BEN.x-1.4,BEN.z-.9],busy:()=>['drill','sand'].includes(mode)},
+ oil:{p:[OIL.x,OIL.z+.75],yaw:face(0,-1),q:[OIL.x-.8,OIL.z+1.3],busy:()=>mode==='quench'},
+ oven:{p:[OVEN.x,OVEN.z-.75],yaw:face(0,1),q:[OVEN.x+.9,OVEN.z-1.1],busy:()=>false,multi:true},
+ wood:{p:[6.2,5.15],yaw:face(0,1),q:[5.4,4.6],busy:()=>false,multi:true}
+};
+const STN={};const stationUser=k=>STN[k];
+function stationFree(k,r){const sp=SPOT[k];if(sp.multi)return true;if(sp.busy())return false;return !STN[k]||STN[k]===r;}
+const forgeSpot=r=>({p:[-6.75,r.z+.55],yaw:face(-.4,-.55)}),anvilSpot=r=>({p:[-6.0,r.z],yaw:face(-1,0)});
+function rackSpot(r){const pickable=RACK.filter(b=>!b.steel.bad&&b.steel.price===0);const b=pickable[(r.i*2+1)%pickable.length];return{p:[b.x,-5.2],yaw:face(0,-1),bar:b};}
+function rWalk(spot,station){return{k:'walk',spot,station};}
+function rDo(anim,o){return Object.assign({k:'do',anim},o||{});}
+/* the bar's temperature: a 2,300°F fire brings it up, still air cools it (thinner = faster) */
+function rivHeat(r,dt){if(!r.hasBar)return;if(r.barLoc==='forge')r.barT+=(2300-r.barT)*dt*.025*(1+r.prog*.6);else if(r.barLoc==='oven')r.barT+=((r.temperT||400)-r.barT)*dt*.01;else if(r.barLoc==='quench')r.barT+=(90-r.barT)*dt*2;else r.barT+=(70-r.barT)*dt*.011*(1+r.prog*.8);}
+const rCS=()=>CS();
+function rivPlanR1(r,skipFrac=0){const real=10800/rCS(),c=r.c,sk=c.skill;
+ const n=clamp(Math.round(real/200),8,40),pause=clamp((real*.5-n*60)/n,2,110),grindDur=real*.08,norms=real>5000?3:1;
+ const P_=[];const rs=rackSpot(r);r.rackBar=rs.bar;
+ P_.push(rWalk(rs),rDo('pick',{dur:1.5,start:r=>{r.hasBar=true;r.barT=70;r.barLoc='hand';r.prog=0;}}));
+ for(let k=0;k<n;k++){const usePH=k<2;P_.push(rWalk(forgeSpot(r)),rDo('reach',{dur:1,end:r=>{r.barLoc='forge';}}),rDo('pump',{until:r=>r.barT>=1950-sk*40}),rDo('reach',{dur:1,end:r=>{r.barLoc='hand';}}));
+  if(usePH)P_.push(rWalk(SPOT.phammer,'phammer'),rDo('press',{station:'phammer',start:r=>{r.barLoc='phammer';},until:r=>r.barT<1600,tick:(r,dt)=>{r.phT=(r.phT||0)+dt;if(r.phT>.25){r.phT=0;r.blows++;rivBlow(r,true);}},end:r=>{r.barLoc='hand';r.prog=Math.min(1,r.prog+.12);}}));
+  else P_.push(rWalk(anvilSpot(r)),rDo('hammer',{start:r=>{r.barLoc='anvil';},until:r=>r.barT<1550-(1-sk)*120,end:r=>{r.barLoc='hand';r.prog=Math.min(1,r.prog+.85/n);}}),rDo('inspect',{dur:pause*rnd(.6,1.4)}));}
+ P_.push(rDo('inspect',{dur:2,end:r=>{r.forged=true;}}),rWalk(SPOT.grinder,'grinder'),rDo('grind',{station:'grinder',start:r=>{r.barLoc='grinder';},dur:grindDur,end:r=>{r.barLoc='hand';r.profiled=true;}}));
+ for(let k=0;k<norms;k++)P_.push(rWalk(forgeSpot(r)),rDo('reach',{dur:1,end:r=>{r.barLoc='forge';}}),rDo('pump',{until:r=>r.barT>=1500}),rDo('reach',{dur:1,end:r=>{r.barLoc='hand';}}),rWalk(anvilSpot(r)),rDo('inspect',{start:r=>{r.barLoc='anvil';},until:r=>r.barT<950}),rDo('reach',{dur:1,end:r=>{r.barLoc='hand';}}));
+ P_.push(rWalk(forgeSpot(r)),rDo('reach',{dur:1,end:r=>{r.barLoc='forge';}}),rDo('pump',{until:r=>r.barT>=1490}),rDo('reach',{dur:1,end:r=>{r.barLoc='hand';}}),
+  rWalk(SPOT.oil,'oil'),rDo('quench',{station:'oil',dur:4,start:r=>{r.barLoc='quench';const p=new V3(OIL.x,.9,OIL.z);steam(p,10);for(let i=0;i<25;i++)emit(SPK,OIL.x+rnd(-.2,.2),.9,OIL.z+rnd(-.2,.2),0,rnd(.5,1.5),0,.8,pick(SPC),-1);rSound(r,()=>sfx.hiss());
+   r.quenched=true;r.c.cracked=Math.random()<.04+(1-sk)*.06;if(r.c.cracked){setTimeout(()=>{rSound(r,()=>sfx.ping());if(cam.position.distanceTo(r.s.position)<7)popup(`${r.c.name}: ping. A crack.`,'#ff5a4d',r.s.position.clone().add(new V3(0,2.2,0)),18);},1500);}},end:r=>{r.barLoc='hand';}}),
+  rWalk(anvilSpot(r)),rDo('inspect',{dur:3,start:r=>{r.barLoc='anvil';}}),rDo('idle',{until:()=>false}));
+ if(skipFrac>0){let drop=Math.floor(P_.length*clamp(skipFrac,0,.9));P_.splice(0,drop);r.hasBar=true;r.barLoc='hand';r.barT=70;r.prog=clamp(skipFrac*1.3,0,1);}
+ return P_;}
+function rivPlanR2(r,skipFrac=0){const real=10800/rCS(),cycles=real>5000?2:1,rest=Math.max(300,real-cycles*3600/rCS())*.7;
+ const P_=[];r.hasBar=true;r.barLoc='anvil';r.barT=70;r.prog=1;r.ovenT=0;r.temperT=[375,400,400,425][r.i%4];
+ P_.push(rDo('reach',{dur:1.5,end:r=>{r.barLoc='hand';}}),rWalk(SPOT.oven,'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='oven';r.ovenT=0;}}),
+  rWalk(SPOT.wood,'wood'),rDo('pick',{dur:2,start:r=>{r.scales=true;}}),rWalk(SPOT.bench,'bench'),rDo('sand',{station:'bench',dur:rest*.12}),
+  rWalk(anvilSpot(r)),rDo('inspect',{until:r=>r.ovenT>=cycles*3600}),rWalk(SPOT.oven,'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='hand';r.tempered=true;}}),
+  rWalk(SPOT.grinder,'grinder'),rDo('grind',{station:'grinder',start:r=>{r.barLoc='grinder';},dur:rest*.32,end:r=>{r.barLoc='hand';r.ground=true;}}),
+  rWalk(SPOT.bench,'bench'),rDo('sand',{station:'bench',start:r=>{r.barLoc='bench';},dur:rest*.22}),rDo('drill',{station:'bench',dur:rest*.16,end:r=>{r.barLoc='hand';r.handled=true;}}),
+  rWalk(SPOT.grinder,'grinder'),rDo('grind',{station:'grinder',start:r=>{r.barLoc='grinder';},dur:rest*.12,end:r=>{r.barLoc='hand';r.sharp=true;}}),
+  rWalk(anvilSpot(r)),rDo('inspect',{dur:3,start:r=>{r.barLoc='anvil';}}),rDo('idle',{until:()=>false}));
+ if(skipFrac>0){P_.splice(0,Math.floor(P_.length*clamp(skipFrac,0,.9)));r.barLoc='hand';r.tempered=skipFrac>.4;}
+ return P_;}
+function rSound(r,f){const d=cam.position.distanceTo(r.s.position);if(d<5&&TL===1)f();}
+function rivBlow(r,ph){const p=r.barLoc==='phammer'?new V3(PH.x,PH.die+.01,PH.z+.05):new V3(-6.6,.83,r.z);if(r.barT>1300)sparks(p,ph?16:12,{speed:2});const d=cam.position.distanceTo(p);if(TL===1&&d<12)clang(.5,r.barT<1500,clamp(.9/(d*d),0,.18));if(ph&&d<10&&TL===1)burst('lowpass',260,.2,clamp(.6/(d*d),0,.4));}
+/* set up every remaining rival at their own anvil for the start of a round */
+function rivSetup(round,skipFrac=0){for(const k in STN)delete STN[k];RIV.forEach(r=>{if(!r.c){r.s.visible=false;r.bar.visible=false;return;}
+ r.s.visible=r.c.alive;r.bar.visible=false;r.hasBar=false;r.barLoc=null;r.step=null;r.anim='idle';r.blows=0;r.prog=0;r.forged=r.profiled=r.quenched=r.tempered=r.ground=r.handled=r.sharp=false;r.scales=false;r.running=false;
+ const a=anvilSpot(r);r.x=a.p[0];r.zz=a.p[1];r.yaw=a.yaw;if(!r.c.alive)return;
+ r.plan=round===1?rivPlanR1(r,skipFrac):round===2?rivPlanR2(r,skipFrac):[rDo('idle',{until:()=>false})];});}
+function rivStart(){RIV.forEach(r=>{r.running=!!(r.c&&r.c.alive);});}
+function rivUpdate(dt){
+ RIV.forEach(r=>{if(!r.c||!r.s.visible)return;const U=r.s.userData;if(r.running&&r.barLoc==='oven'&&E&&!E.judging)r.ovenT=(r.ovenT||0)+CLKDT;
+  if(r.running&&E&&!E.judging&&dt>0){let left=dt;while(left>1e-6){const h=Math.min(.05,left);rivTick(r,h);rivHeat(r,h);left-=h;}}
+  r.ph+=dt*(r.anim==='walk'?7:r.anim==='hammer'?6.6:r.anim==='grind'||r.anim==='sand'?5:2);const s=Math.sin(r.ph);
+  U.legL.rotation.x=r.anim==='walk'?s*.5:0;U.legR.rotation.x=r.anim==='walk'?-s*.5:0;U.hm.visible=r.anim==='hammer';
+  U.arm.rotation.x=r.anim==='hammer'?-.3-Math.max(0,s)*1.6:r.anim==='walk'?-s*.4:r.anim==='grind'||r.anim==='sand'||r.anim==='drill'?-1.1+s*.15:r.anim==='pump'?-.6+s*.35:r.anim==='quench'?-1.2:r.anim==='reach'||r.anim==='pick'?-1.0:-.2;
+  U.armL.rotation.x=r.anim==='walk'?s*.4:r.hasBar&&r.barLoc==='hand'?-.9:r.anim==='grind'||r.anim==='sand'?-1.1+s*.15:-.2;
+  if(r.anim==='hammer'&&r.prevS>0&&s<=0&&dt>0){r.blows=(r.blows||0)+1;rivBlow(r,false);}r.prevS=s;
+  r.s.position.set(r.x,0,r.zz);r.s.rotation.y=r.yaw;
+  if(r.anim==='grind'&&Math.random()<dt*20){if(r.gsel==='grinder2')sparks(new V3(GRD2.x,GRD2.y,GRD2.z+.03),2,{speed:2.5,vz:1.6,vy:-1.2,spread:.4,up:.2,life:.6});else sparks(new V3(GRD.x,GRD.y,GRD.z),2,{speed:2.5,vx:-1.6,vy:-1.2,spread:.4,up:.2,life:.6});}
+  if(r.anim==='press'){phRam.position.y=PH.die+.005+Math.abs(Math.sin(r.ph*2))*.28;}
+  r.glow.material.color.setHex(E&&E.round===1&&!E.judging?0xff7a1a:0x3a1a0a);
+  rivBar(r);});}
+function rivTick(r,dt){
+ if(!r.step){r.step=r.plan.shift()||null;if(!r.step){r.anim='idle';return;}r.step.t=0;r.step.started=false;r.step.path=null;}
+ const st=r.step;
+ if(st.k==='walk'){
+  if(st.station==='grinder'&&!st.chosen){st.chosen=true;const g=stationFree('grinder2',r)?'grinder2':stationFree('grinder',r)?'grinder':'grinder2';st.station=g;st.spot=SPOT[g];r.gsel=g;const nx=r.plan[0];if(nx&&nx.station==='grinder')nx.station=g;}
+  if(st.station&&!stationFree(st.station,r)){const q=SPOT[st.station].q;if(Math.hypot(r.x-q[0],r.zz-q[1])>.15){if(!st.qpath){st.qpath=navPath([r.x,r.zz],q);}rivMove(r,st.qpath,dt);}else{r.anim='idle';r.yaw=face(SPOT[st.station].p[0]-r.x,SPOT[st.station].p[1]-r.zz);}st.path=null;return;}
+  st.qpath=null;if(!st.path)st.path=navPath([r.x,r.zz],st.spot.p);
+  if(rivMove(r,st.path,dt)){r.yaw=st.spot.yaw;if(st.station&&!SPOT[st.station].multi)STN[st.station]=r;r.step=null;}return;}
+ if(st.station&&!SPOT[st.station].multi){if(SPOT[st.station].busy()){r.anim='idle';return;}STN[st.station]=r;}
+ if(!st.started){st.started=true;st.start&&st.start(r);}
+ st.t+=dt;r.anim=st.anim;st.tick&&st.tick(r,dt);
+ if((st.dur!=null&&st.t>=st.dur)||(st.until&&st.until(r))){st.end&&st.end(r);if(st.station&&STN[st.station]===r){const nx=r.plan[0];if(!(nx&&nx.station===st.station))delete STN[st.station];}r.step=null;}}
+function rivMove(r,path,dt){if(!path.length)return true;const t=path[0],dx=t[0]-r.x,dz=t[1]-r.zz,d=Math.hypot(dx,dz),sp=1.25;r.anim='walk';
+ if(d<.06){path.shift();return !path.length;}const m=Math.min(d,sp*dt);r.x+=dx/d*m;r.zz+=dz/d*m;const ty=face(dx,dz);let dy=ty-r.yaw;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;r.yaw+=dy*Math.min(1,dt*8);return false;}
+/* where the rival's work-piece is and how hot it looks */
+function rivBar(r){const b=r.bar;if(!r.hasBar||r.barLoc==='oven'){b.visible=false;return;}b.visible=true;const L=.2+.1*(r.prog||0);
+ const a=glowA(r.barT),c=heatRGB(r.barT);b.material.emissive.setRGB(c[0]/255*a,c[1]/255*a,c[2]/255*a);b.material.color.setHex(r.tempered?0x9aa0a8:r.quenched?0x5b5e64:0x4a494c);
+ if(r.barLoc==='hand'){if(b.parent!==r.s.userData.hand){r.s.userData.hand.add(b);}b.position.set(0,0,L/2+.02);b.rotation.set(0,Math.PI/2,0);b.scale.set(L,1,1);return;}
+ if(b.parent!==world)world.add(b);b.scale.set(L,1,1);b.rotation.set(0,0,0);
+ if(r.barLoc==='forge'){b.position.set(-7.25,.86,r.z);b.rotation.y=0;}
+ else if(r.barLoc==='anvil'){b.position.set(-6.6,.825,r.z);}
+ else if(r.barLoc==='phammer'){b.position.set(PH.x,PH.die+.006,PH.z+.05);}
+ else if(r.barLoc==='grinder'){if(r.gsel==='grinder2'){b.position.set(GRD2.x,GRD2.y,GRD2.z+.06);b.rotation.set(Math.PI/2,0,0);}else{b.position.set(GRD.x-.06,GRD.y,GRD.z);b.rotation.set(Math.PI/2,Math.PI/2,0);}}
+ else if(r.barLoc==='bench'){b.position.set(BEN.x-.15,BEN.y+.01,BEN.z+.3);b.rotation.y=Math.PI/2;}
+ else if(r.barLoc==='quench'){b.position.set(OIL.x,.95,OIL.z);b.rotation.z=Math.PI/2;}}
+
 /* ================= main loop ================= */
 let last=performance.now(),fireT=0;
 const tgEl=$('#tg');
@@ -1160,20 +1299,21 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
    $('#tgWin').style.left=pct(w[0])+'%';$('#tgWin').style.width=(pct(w[1])-pct(w[0]))+'%';$('#tgNeedle').style.left=pct(B.T)+'%';$('#tgVal').textContent=fmtT(B.T);const c=heatRGB(Math.max(B.T,1250));$('#tgVal').style.color=`rgb(${c})`;
    $('#tgLbl').textContent=ov?`tempering at ${B.temperT}°F`:(!welded()?'welding window':B.forged?'hardening window':'forging window')+` · tip ${fmtT(B.Ts[N-1])}`+(B.loc==='forge'?` · forge ${fmtT(FIRE.Tf)}`:'');}
   else tgEl.hidden=true;
-  const r1=E&&E.round===1&&!E.judging;
-  RIV.forEach(r=>{if(!r.s.visible)return;r.ph+=dtw*(r1?6.5:2);const a=r.s.userData.arm,s=Math.sin(r.ph);a.rotation.x=r1?-.3-Math.max(0,s)*1.6:-.3+s*.2;
-   r.glow.material.color.setHex(r1||!E?0xff7a1a:0x3a1a0a);
-   if(r1&&r.prev>0&&s<=0){const p=new V3(-6.6,.84,r.z);sparks(p,14,{speed:2});const d=cam.position.distanceTo(p);if(TL===1)clang(.5,false,clamp(.9/(d*d),0,.18));}r.prev=s;});
+  rivUpdate(dtw);
   judgeFigs.forEach((j,i)=>{j.rotation.y=Math.PI+Math.sin(fireT*.4+i*2)*.15;});
   if(mode&&MO[mode]&&MO[mode].update)MO[mode].update(dt);
   camUpdate(dt);
   if(mode==='anvil'&&MO.anvil.shake>0){cam.position.x+=rnd(-1,1)*MO.anvil.shake;cam.position.y+=rnd(-1,1)*MO.anvil.shake;}
   poolUpdate(SPK,dt);poolUpdate(STM,dt);}
  R.render(SC,cam);requestAnimationFrame(frame);}
-window.__tba={get mode(){return mode;},inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
+window.__tba={get mode(){return mode;},RIV,STN,rivSetup,rivStart,navPath,rivUpdate,inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
  screenOf(v){const p=v.clone().project(cam);return[(p.x*.5+.5)*W,(-p.y*.5+.5)*H];},ANV,GRD,PH,TPOS,bladeMesh,HT,N,setMode,steelById,heatStep:dt=>heatStep(dt)};
 $('#loading').remove();title();requestAnimationFrame(frame);
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+/* Offline cache only for the website. Inside the Android app the files are already on the phone,
+   and an old cache there kept serving the previous version, so it is removed. */
+if('serviceWorker' in navigator){const inApp=!!window.Capacitor||location.hostname==='localhost';
+ if(inApp){navigator.serviceWorker.getRegistrations().then(rs=>{const had=rs.length>0||!!navigator.serviceWorker.controller;rs.forEach(r=>r.unregister());if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));if(had&&!sessionStorage.getItem('tba-sw-cleared')){try{sessionStorage.setItem('tba-sw-cleared','1');}catch(e){}location.reload();}}).catch(()=>{});}
+ else if(location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});}
 }
 </script>
 </body>

@@ -4,6 +4,9 @@ A first-person bladesmithing competition game for Android phones (and any browse
 
 ## The rounds
 
+- **Start of every round:** all four smiths stand at their own anvil, empty-handed (in round 2 your blade lies on your anvil). A 3-2-1 countdown, then the clock starts.
+- **The rivals really work.** Each one walks the shop on its own path: takes a bar from the rack, heats it at its own forge until it's hot, hammers at its own anvil until it cools, uses the power hammer, queues for a free grinder, normalizes, heats for hardening and quenches in the oil drum; in round 2 it tempers in the oven, preps scales, grinds, sands, fits the handle and sharpens. Their bars glow by temperature and grow as they forge. Shared machines are used one at a time, by them and by you. If time runs out before a rival finishes a step, the judges score what they actually finished.
+
 - **Round 1, forge (3 hours on the clock):** pick a bar off the rack. Every bar is stamped with its grade, and not all of them make a knife: mild steel (A36, 1018), 304 stainless and wrought iron never harden, cast iron shatters under the hammer, brass crumbles hot, copper is soft, and aluminium melts in the forge at about 1,080°F before it ever glows. Some episodes hand out a mystery material instead (leaf spring, bearing race, farrier's rasp, steel wire rope, railroad spike).
 - **Forging moves steel, it never removes it.** The 8" × 1½" × ⅜" bar is 24 sections, each with its own length, width and thickness, and every blow keeps the volume (apart from a little scale). Flat blows thin the bar and push metal sideways and lengthways: the **cross-peen** across the bar or the **horn** draws it longer, the **peen along** the bar spreads it wider, the **hammer face** does a bit of both. Stand the bar **on edge** to narrow it (it thickens). **Flip** it or it bows; **turn it around**, **slide** it along the face, and work from **either side of the anvil**. Parts hanging off the anvil can't be struck. The **power hammer** flattens and draws out fast but imprecisely. You have to draw the bar out to the drawn length: a short blade can't be fixed later.
 - **Removing steel happens only at the grinder:** profile to the chalk line (and cut the tip back if you drew it too long), then later the bevels.
@@ -41,6 +44,10 @@ Steel data used (forging range, hardening range, as-quenched and tempered hardne
 Controls: on a phone, left thumb walks, right thumb looks, Use works a station, Blower and Wait are hold buttons. On a computer, WASD walks, drag looks, E uses, F is the blower, Q waits.
 
 Built with Three.js (`three.min.js`, r128, bundled so the APK works offline). All models, textures and sounds are generated in code in `index.html`.
+
+## Updates
+
+The title screen shows the version. The website copy now always loads the newest version when online (the offline cache is only used without a connection), and the Android app no longer uses that cache at all: an old cache was what kept serving the previous version after updates.
 
 ## Play
 
