@@ -10,6 +10,10 @@ The game opens on the title art with one **Start** button. Start leads to the lo
 
 On a phone, the hammer, drill, profile grinder and welder are held by a handle under your thumb, and the working point sits a little above it, so your thumb never covers the spot you're aiming at. A grip ring and handle line show while you hold.
 
+## The shop floor
+
+All four smiths work side by side along the north wall: four gas forges in a row, each with its anvil in front, yours among the rivals'. The forges are small competition gas forges: an insulated steel box on a welded stand with three burners and brass valves on top, a glowing front opening, a bar rest and fire bricks. There is no blower. The burner valves run **full** (about 2,060°F) or **low** (about 1,600°F, for normalizing and hardening, so the thin tip doesn't race past the spine), and **bricking the back port** holds more heat (about 2,330°F at full, needed for forge welding). The forge's own mass means it takes a couple of minutes to settle after a change. The steel rack is on the west wall; the quench tanks, power hammer and second grinder are on the east side.
+
 ## The rounds
 
 - **Start of every round:** all four smiths stand at their own anvil, empty-handed (in round 2 your blade lies on your anvil). A 3-2-1 countdown, then the clock starts.
