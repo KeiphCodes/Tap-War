@@ -26,10 +26,13 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-
 #hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(#000000c8,#0000);pointer-events:none}
 #hud>*{pointer-events:auto}
 #hRound{font:600 13px/1.2 Barlow,sans-serif;color:var(--hot)}
-#hStep{font:700 20px/1.1 Oswald,Impact,sans-serif}
-#hClock{margin-left:auto;font:700 26px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hStep{font:700 18px/1.1 Oswald,Impact,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#hud>div:first-child{min-width:0;flex:1 1 auto}
+#hClock{margin-left:auto;flex:none;font:700 26px/1 Oswald,Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 #hClock.low{color:var(--bad);animation:pulse .5s infinite alternate}
 @keyframes pulse{to{opacity:.55}}
+#rulesBtn{height:44px;padding:0 8px;flex:none;margin-right:-4px;border-radius:12px;border:1px solid #ffd23f70;background:#00000060;color:#ffd23f;font:700 14px Oswald,sans-serif;letter-spacing:.5px}
+.spec td,.spec th{padding:4px 6px;text-align:left}.spec .ok{color:#86e39a}.spec .no{color:#ff8a7a}.host{display:flex;gap:10px;align-items:center;margin:6px 0 2px}.host i{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#e0a77a 0 30%,#2b2f36 31%);flex:none;border:2px solid #ffd23f}
 #pauseBtn{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid #ffffff30;background:#00000060;color:var(--ink);font:700 16px Oswald,sans-serif}
 #gv{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);width:min(92vw,420px);pointer-events:none;background:rgba(10,10,12,.78);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 6px 4px}
 #gv canvas{display:block;width:100%;height:150px}#gvL{display:block;font:600 11px/1.3 system-ui,sans-serif;color:#cfd3d8;text-align:center;margin-top:2px}
@@ -174,6 +177,7 @@ td.tot{font:700 18px Oswald,sans-serif}
   <header id="hud" hidden>
     <div><div id="hRound"></div><div id="hStep"></div></div>
     <div id="hClock"></div>
+    <button id="rulesBtn" aria-label="Round rules">Rules</button>
     <button id="pauseBtn" aria-label="Pause">II</button>
   </header>
   <div id="gv" hidden><canvas id="gvC"></canvas><span id="gvL"></span></div>
@@ -213,7 +217,7 @@ const fmtT=t=>Math.round(t/10)*10+'°F';
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const f1=n=>(Math.round(n*10)/10).toFixed(1);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION='2026.12.04.2';
+const VERSION='2026.12.04.3';
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 const N=24,HT=.055,TH=.008;
 
@@ -408,6 +412,9 @@ function makeForge(fx,fz,lit){
  solid(fx,bz,.75,.75);return F;}
 const forgeLight=new T3.PointLight(0xff6a1a,2,9,1.4);forgeLight.position.set(FORGE.x,1.05,-4.55);SC.add(forgeLight);
 const PF=makeForge(FORGE.x,FORGE.z,M.fire);const forgeMouth=PF.mouth;
+/* the rules chalkboard on the wall beside your forge */
+const BOARD={x:1.45,z:-RZ+.04};const boardC=document.createElement('canvas');boardC.width=512;boardC.height=384;const boardTex=new T3.CanvasTexture(boardC);
+box(1.12,.86,.04,M.beam,BOARD.x,1.85,BOARD.z);mesh(new T3.PlaneGeometry(1.04,.78),lam({map:boardTex,emissive:0x202020,emissiveMap:boardTex}),BOARD.x,1.85,BOARD.z+.025);box(1.1,.03,.07,M.beam,BOARD.x,1.44,BOARD.z+.03);
 function setBricks(F,blocked){if(blocked){F.bricks.position.set(F.fx,.98,F.bz-.29);F.bricks.rotation.y=Math.PI/2;F.port.visible=false;}else{F.bricks.position.set(F.fx+.24,.85,F.bz-.12);F.bricks.rotation.y=0;F.port.visible=true;}}
 setBricks(PF,false);
 {const l=label('FORGE','#ffd23f',.6);l.position.set(FORGE.x,1.95,FORGE.z+.5);world.add(l);}
@@ -576,6 +583,10 @@ const ghost=new T3.Line(new T3.BufferGeometry(),new T3.LineDashedMaterial({color
    bar's current length. */
 const STOCK={L:.2,w:.038,t:.0095}; /* 8" of 1.5" x 3/8" bar */
 const CHLEN={chef:.3,bowie:.3,seax:.3,kukri:.3,tanto:.28,cleaver:.25,leaf:.34,falchion:.32,dagger:.26};
+/* spine thickness the challenge calls for (the bar starts at 3/8") */
+const CHTH={chef:.0048,bowie:.0064,seax:.0056,kukri:.0064,tanto:.0064,cleaver:.0064,leaf:.0056,falchion:.0056,dagger:.0048};
+const specTh=()=>CHTH[E.ch.id]||.0064;
+const frac=(m,d=16)=>{const n=Math.round(m/.0254*d),w=Math.floor(n/d),r=n%d;if(!r)return w+'"';let a=r,b=d;while(a%2===0){a/=2;b/=2;}return (w?w+' ':'')+a+'/'+b+'"';};
 function geom(b=B){let x=0;b.cx=b.cx||[];for(let i=0;i<N;i++){b.cx[i]=x+b.dx[i]/2;x+=b.dx[i];}b.L=x;}
 function fi(u){const x=u*B.L,c=B.cx;if(x<=c[0])return (x-c[0])/B.dx[0];if(x>=c[N-1])return N-1+(x-c[N-1])/B.dx[N-1];let i=0;while(c[i+1]<x)i++;return i+(x-c[i])/(c[i+1]-c[i]);}
 function sampleIdx(a,f){if(f<=0)return a[0];if(f>=a.length-1)return a[a.length-1];const i=Math.floor(f);return lerp(a[i],a[i+1],f-i);}
@@ -761,6 +772,7 @@ function flux(){const back=()=>{if(mode==='choose')setMode('walk');};if(B.weld&&
  if(B.T<1200){popup("Borax just bounces off steel this cool. Heat it to a bright red first.",'#ff9a3a',null,20);back();return;}
  B.fluxed=true;sfx.hiss();steam(new V3(FORGE.x,1.0,FORGE.z+.5),5,{c:[.5,.45,.3]});popup('Fluxed: the borax melts into glass on the steel','#e8e2d0');const wt=B.steel.weld?B.steel.weld[0]:2250;
  setTip(B.weld&&!welded()?`Bring it to welding heat (${fmtT(wt)}+, brick the back port) and set the welds with light blows.`:B.cracked?`To weld the crack shut: welding heat (${fmtT(wt)}+, brick the back port), then blows right on the crack.`:'Fluxed. Flux protects the surface and lets a forge weld take.');back();}
+it('board',BOARD.x,1.3,-RZ+.6,()=>E&&!P.carry?'Read the rules (chalkboard)':E?'Read the rules':null,()=>showRules(),'board');
 it('fluxcan',-.95,1.0,-4.55,()=>holding()&&E.clockOn&&!B.fluxed?'Flux the hot steel (borax)':null,()=>flux(),'forge');
 it('anvilpick',ANV.x,.85,ANV.z+.3,()=>B&&B.loc==='anvilRest'&&!P.carry&&E.clockOn?'Pick up your blade':null,()=>{put('hand');P.carry='blade';sfx.pickup();},'anvil');
 const forgeable=()=>holding()&&E.clockOn&&E.round<3;
@@ -1175,7 +1187,7 @@ function clearRun(){try{localStorage.removeItem(RUNKEY);}catch(err){}}
 function loadRun(){try{const r=JSON.parse(localStorage.getItem(RUNKEY)||'null');return r&&r.e&&r.e.cast?r:null;}catch(err){return null;}}
 function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
  E={ch:CH.find(c=>c.id===e.ch)||CH[0],myst:e.myst?steelById(e.myst):null,cast:e.cast,round:e.round,clock:e.clock,clockOn:false,ti:e.ti||0,res:e.res||[],rres:e.rres,grind:e.grind,hinted:true,testDone:e.testDone,won:e.won,ff:!!e.ff};
- E.you=E.cast.find(c=>c.you);E.rival=e.rival?E.cast.find(c=>c.name===e.rival):null;B=null;resetWorld();
+ E.you=E.cast.find(c=>c.you);E.rival=e.rival?E.cast.find(c=>c.name===e.rival):null;B=null;resetWorld();drawBoard();
  RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;}});
  if(Rn.b){B=Object.assign(newBlade(Rn.b.steel),Rn.b,{steel:steelById(Rn.b.steel),ch:E.ch,handle:Rn.b.handle?HANDLES.find(h=>h.id===Rn.b.handle):null,texDirty:true});
   rebuildBlade();buildGhost();updatePins();put(B.loc);buildMyst(null);RACK.forEach(r=>{if(r.steel.id===B.steel.id)r.g.visible=false;});}
@@ -1201,6 +1213,39 @@ const aiScore=s=>clamp(10*(s+gauss()*.085),1.5,9.9);
 function resetWorld(){if(bladeG.parent)bladeG.parent.remove(bladeG);RACK.forEach(r=>r.g.visible=ownedSteel(r.steel));WOOD.forEach(w=>w.m.visible=true);carryWood.visible=false;tongs.visible=false;
  P.x=0;P.z=1.4;P.yaw=0;P.pitch=-.12;P.carry=null;P.wood=null;FIRE.back=false;FIRE.low=false;FIRE.Tf=2050;setBricks(PF,false);TL=1;while(targetG.children.length)targetG.remove(targetG.children[0]);buildMyst(E.myst?E.myst.id:null);
  const rv=E.cast.filter(c=>!c.you);RIV.forEach((r,i)=>{const c=rv[i];r.c=c;r.s.visible=r.l.visible=true;const nl=label(c.name,c.col,.7);r.l.material.map.dispose();r.l.material=nl.material;});}
+/* ---- the rules: specs for tonight's blade and what each round asks for ---- */
+function specs(){const LT=CHLEN[E.ch.id]||.3;let mw=0;for(let k=0;k<=60;k++)mw=Math.max(mw,clamp(E.ch.prof(k/60),0,.95));return{len:LT,w:mw*HT,th:specTh(),handle:.1143,overall:LT+.1143};}
+function myMeasure(){if(!B)return null;return{len:B.L,w:Math.max(...B.h)*HT,th:avgTh()};}
+function roundRules(r){const ch=E.ch,tl=ch.tests.map(t=>TESTS[t].name.toLowerCase()).join(', ');
+ if(r===1)return['Pick your own bar from the rack. Grades are stamped on the end, and not every bar will harden.',E.myst?`Stipulation: tonight you must use the mystery material, ${E.myst.name}. Rack steel is off limits.`:'Any bar from the rack that hardens is legal.','Forge the blade to shape on the anvil and power hammer. Hammering moves steel, it never removes it, so draw it out to the full length.','Only the grinder removes steel: true the profile to the chalk line.','Heat treat it: normalize, bring it to critical (the magnet stops sticking) and quench in oil or water.','Present it at the judges\' table before the clock runs out.','Judged on: profile against the drawing, forging (thickness, bow, scale, cold or burned steel) and heat treat (hardness, warp, cracks).'];
+ if(r===2)return['Temper it in the oven first, or it is glass-hard and will shatter.','Grind the bevels evenly to the centre line without bluing the steel.','Hand sand 120 to 600 grit. Etching is optional.','Fit a handle: choose scales, drill, pin and glue them.',`Sharpen at about 20°. The final tests are: ${tl}.`,'Judged on: grind, fit and finish, and design.'];
+ return[`Three proving tests: ${tl}.`,'A blade that breaks, chips or rolls in testing is almost impossible to come back from.','Swipe fast and straight across each target.'];}
+function specTable(){const sp=specs(),me=myMeasure(),row=(n,v,m,ok)=>`<tr><td>${n}</td><td><b>${v}</b></td>${me?`<td class="${ok===null?'':ok?'ok':'no'}">${m}</td>`:''}</tr>`;
+ return`<table class="spec"><thead><tr><th>Spec</th><th>Rule</th>${me?'<th>Your blade</th>':''}</tr></thead><tbody>
+ ${row('Blade length',frac(sp.len,8)+' (±1/4")',me?frac(me.len):'',me?Math.abs(me.len-sp.len)<=.0064:null)}
+ ${row('Widest point',frac(sp.w)+' (±1/8")',me?frac(me.w):'',me?Math.abs(me.w-sp.w)<=.0032:null)}
+ ${row('Spine thickness',frac(sp.th)+' max',me?(me.th*1000).toFixed(1)+' mm · '+frac(me.th):'',me?me.th<=sp.th+.0008:null)}
+ ${row('Handle',frac(sp.handle)+' or more (round 2)',me?(B.handleDone?'fitted':'none yet'):'',me?(B.handleDone?true:null):null)}
+ ${row('Overall length',frac(sp.overall,8)+' finished',me?'':'',null)}</tbody></table>`;}
+function rulesHTML(r,brief){const R=roundRules(r),title=r===3?'The final':`Round ${r} · ${r===1?'forge it':'finish it'}`;
+ return`<p class="muted">${brief?'Before the clock starts':'The rules · read them any time'}</p><h2>${title}</h2>
+ ${brief?`<div class="host"><i></i><div><b>Your host</b><br><span class="muted">Smiths, here is what the judges want.</span></div></div>`:''}
+ <h3>${esc(E.ch.name)}</h3>${silSVG(E.ch)}${specTable()}
+ <ul>${R.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+ <p class="muted">${r<3?(SAVE.pace==='quick'?'Clock: 3 hours, running 4.5× (about 40 minutes).':'Clock: 3 hours, real time.')+' The specs are also on the chalkboard by your forge and behind the Rules button.':''}</p>`;}
+function hostSay(r){if(SAVE.mute||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const sp=specs(),R=roundRules(r);
+ const t=r===3?`Smiths, welcome to the final. Your blades face three tests: ${E.ch.tests.map(t=>TESTS[t].name).join(', ')}.`:r===1?`Smiths, tonight's challenge is a ${E.ch.name}. The blade must be ${(sp.len/.0254).toFixed(1)} inches long, no thicker than ${frac(sp.th).replace('"',' of an inch')} at the spine. ${E.myst?'You must use the mystery material. ':''}You have three hours to forge it and heat treat it. Your time starts on my mark.`:`Smiths, round two. Temper your blades, grind the bevels, fit a handle and sharpen it. Your blade must survive the ${E.ch.tests.map(t=>TESTS[t].name).join(', ')}. Three hours, starting on my mark.`;
+ const u=new SpeechSynthesisUtterance(t);u.rate=1.02;u.pitch=.9;speechSynthesis.speak(u);}catch(e){}}
+function showRules(){if(!E||!sheetEl.hidden)return;const r=Math.min(3,E.round||1);sheet(rulesHTML(r,false)+`<div class="row"><button class="btn hot" data-a="ok"><span>Back to work</span></button></div>`,{ok:()=>closeSheet()});}
+function drawBoard(){const g=boardC.getContext('2d'),w=512,h=384;g.fillStyle='#1d2a22';g.fillRect(0,0,w,h);for(let i=0;i<300;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.04})`;g.fillRect(Math.random()*w,Math.random()*h,Math.random()*30,2);}
+ g.fillStyle='#f2efe6';g.textBaseline='top';const r=E?Math.min(3,E.round||1):1;
+ if(!E){g.font='700 40px Oswald, Impact, sans-serif';g.fillText('RULES',30,30);}else{const sp=specs();
+  g.font='700 38px Oswald, Impact, sans-serif';g.fillText((r===3?'FINAL':'ROUND '+r)+' · '+E.ch.name.toUpperCase(),24,20);
+  g.font='28px "Comic Sans MS", "Chalkboard", cursive, sans-serif';const L=[`Blade  ${frac(sp.len,8)}  long`,`Widest  ${frac(sp.w)}`,`Spine  ${frac(sp.th)}  max`,r===1?(E.myst?'Use: '+E.myst.name:'Your pick of the rack'):r===2?'Temper · bevels · handle · edge':'3 tests',`Tests: ${E.ch.tests.map(t=>TESTS[t].name).join(', ')}`];
+  L.forEach((t,i)=>{g.font=(i===4?'22px':'28px')+' "Comic Sans MS", "Chalkboard", cursive, sans-serif';g.fillText(t,30,82+i*52);});
+  g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=3;g.beginPath();g.moveTo(24,66);g.lineTo(488,66);g.stroke();}
+ boardTex.needsUpdate=true;}
+drawBoard();
 function startEpisode(){
  const pool=CH.filter(c=>c.id!==SAVE.last);const ch=pick(pool);SAVE.last=ch.id;
  const names=[...NAMES].sort(()=>Math.random()-.5).slice(0,3),cols=[...COLS].sort(()=>Math.random()-.5);
@@ -1221,11 +1266,11 @@ const BADLINE={mild:"That's mild steel. Not enough carbon to harden: the file bi
 function judgeLines1(Q,pm){const h=hrcNow();if(B.steel.bad)return[[JUDGES[0],BADLINE[B.steel.bad]],[JUDGES[1],pm.score>7?'The shape is good, which makes the material choice hurt more.':'The shape needed work too.'],[JUDGES[2],"I can't test a blade that won't take a hardness."]];return[
  B.crackWelded&&!B.cracked?[JUDGES[0],"You welded a crack shut and re-hardened it. Gutsy. I can see the weld line, and I'll be watching it in testing."]:B.crackGround&&!B.cracked?[JUDGES[0],"You ground a crack out. It cost you some width, but it's sound now."]:B.delam?[JUDGES[0],"The welds let go in the quench. You can see the layers peeling apart. That can't go forward."]:B.cracked?[JUDGES[0],"There's a crack running up from the edge. A cracked blade can't be tested, and that's the hardest thing I have to tell you."]:!B.quenched?[JUDGES[0],"This never saw the quench. It's soft steel in the shape of a blade."]:B.underHard>.15?[JUDGES[0],`You quenched it below critical. The file bites: about ${Math.round(h)} HRC. It didn't fully harden.`]:Q>8?[JUDGES[0],`The file skates. About ${Math.round(h)} HRC out of the ${B.quenchant}${B.norm?`, and ${B.norm} normalizing cycle${B.norm>1?'s':''} shows`:''}. Straight, too.`]:B.warp>.4?[JUDGES[0],"It came out of the quench with a warp. You can see it sighting down the spine."]:[JUDGES[0],"The heat treat is passable, but your temperatures were drifting."],
  pm.short>.04?[JUDGES[1],`It's short. You didn't draw it out to the full ${inch(B.LT)} inches, and you can't grind steel back on.`]:pm.score>8.5?[JUDGES[1],`That's the ${E.ch.name.toLowerCase()} on the drawing, line for line.`]:pm.under>.03?[JUDGES[1],"You took it past the line in places. Those spots are thin and the shape suffers."]:[JUDGES[1],"The shape is in there, but it's still lumpy. It needed more time under the hammer and on the grinder."],
- B.weld&&B.coldShut>3?[JUDGES[2],"I see cold shuts where you hit it below welding heat. Those are cracks waiting to happen."]:B.teeth>.25?[JUDGES[2],"You left rasp teeth in there. Every one of those is a crack starter."]:Math.abs(B.bow)>.3?[JUDGES[2],"It's bowed. You hammered one face and never flipped it."]:avgTh()>.0075?[JUDGES[2],`It's still ${inch(avgTh())} inches thick. That's a pry bar, not a ${E.ch.name.toLowerCase()}.`]:B.burn>.3?[JUDGES[2],"I see sparkle on the surface. You burned that steel in the fire, and burned steel is brittle."]:B.cold>10?[JUDGES[2],"You were hammering it cold. I worry about hidden stress cracks when I test this."]:[JUDGES[2],"Clean forging. Not much scale or pitting. I'll be happy to test this."]];}
+ B.weld&&B.coldShut>3?[JUDGES[2],"I see cold shuts where you hit it below welding heat. Those are cracks waiting to happen."]:B.teeth>.25?[JUDGES[2],"You left rasp teeth in there. Every one of those is a crack starter."]:Math.abs(B.bow)>.3?[JUDGES[2],"It's bowed. You hammered one face and never flipped it."]:avgTh()>specTh()+.0015?[JUDGES[2],`The rules said ${frac(specTh())} at the spine. It's still ${inch(avgTh())} inches thick. That's a pry bar, not a ${E.ch.name.toLowerCase()}.`]:B.burn>.3?[JUDGES[2],"I see sparkle on the surface. You burned that steel in the fire, and burned steel is brittle."]:B.cold>10?[JUDGES[2],"You were hammering it cold. I worry about hidden stress cracks when I test this."]:[JUDGES[2],"Clean forging. Not much scale or pitting. I'll be happy to test this."]];}
 function endRound1(timeUp){if(!E||E.round!==1||E.judging)return;E.judging=true;stopClock();TL=1;if(timeUp){sfx.bad();popup('Time! Hammers down.','#ff5a4d',null,34);}
  if(!B){B=newBlade(E.myst?E.myst.id:SAVE.steels[0]);rebuildBlade();}
  const pm=profileMatch(B),blows=B.strikes+B.phBlows*.5,strikeR=B.strikes?B.perfect/B.strikes:0;
- const F=clamp(9.2+strikeR*.8-Math.abs(B.bow)*3-Math.max(0,avgTh()-.0065)*600-B.burn*3-(blows?B.cold/blows*14:0)-B.over*.01-B.miss*.02-B.stress*1.2-B.grain*1.5-B.coldShut*.25-B.teeth*3-(blows<20?6:0),0,10);
+ const F=clamp(9.2+strikeR*.8-Math.abs(B.bow)*3-Math.max(0,avgTh()-specTh()-.0008)*600-Math.max(0,specTh()*.6-avgTh())*900-B.burn*3-(blows?B.cold/blows*14:0)-B.over*.01-B.miss*.02-B.stress*1.2-B.grain*1.5-B.coldShut*.25-B.teeth*3-(blows<20?6:0),0,10);
  const Q=!B.quenched?1:B.cracked?0:Math.min(clamp((B.hrcQ-35)/25*10,0,10),clamp(9.3-B.warp*3.5-B.qErr*1.4-B.grain*2.5-B.underHard*6+B.norm*.25+(B.tempers?.3:0)-(B.steel.fast&&B.quenchant==='oil'?1:0),0,10));
  E.you.s.r1={Profile:pm.score,Forging:F,'Heat treat':Q};E.you.cracked=B.cracked;
  for(const c of E.cast)if(!c.you&&c.alive){const rv=RIV.find(v=>v.c===c),done=timeUp&&rv&&rv.running;const q=rv&&done?rv.quenched:true,pr=rv&&done?(rv.profiled?1:.5+.5*(rv.prog||0)):1;const cr=!!c.cracked;c.s.r1={Profile:aiScore(c.skill)*pr,Forging:aiScore(c.skill),'Heat treat':cr?0:q?aiScore(c.skill):1};}
@@ -1262,12 +1307,14 @@ function judge(r){const alive=E.cast.filter(c=>c.alive);const cats=Object.keys(E
 function roundStart(round){E.round=round;E.judging=false;hud.hidden=false;$('#hRound').textContent='Round '+round+' · '+E.ch.name;$('#hClock').textContent=fmtClock(10800);
  P.x=ANV.x;P.z=ANV.z+.85;P.yaw=0;P.pitch=-.45;P.carry=null;P.wood=null;carryWood.visible=false;
  if(B){B.Ts.fill(70);B.T=B.Tmax=B.Tmin=70;put('anvilRest');}
- rivSetup(round);setMode('countdown',round);}
+ rivSetup(round);drawBoard();setMode('menu','still');hud.hidden=true;hostSay(round);
+ sheet(rulesHTML(round,true)+`<div class="row"><button class="btn hot" data-a="ready"><span>Hands ready</span><small>start the countdown</small></button></div>`,{ready:()=>{try{speechSynthesis.cancel();}catch(e){}closeSheet();hud.hidden=false;setMode('countdown',round);}});}
 function nextRound(r){closeSheet();E.judging=false;E.res=E.res||[];
  if(r===1){roundStart(2);return;}
  put('hand');P.carry='blade';B.Ts.fill(70);B.T=70;P.x=JT.x;P.z=JT.z-1.6;P.yaw=Math.PI;P.pitch=-.1;hud.hidden=false;rivSetup(3);rivStart();
  {E.round=3;$('#hRound').textContent='Final · '+E.ch.name;$('#hClock').textContent='';$('#hClock').classList.remove('low');E.rival=E.cast.find(c=>c.alive&&!c.you);E.res=[];E.ti=0;E.testDone=false;
-  E.rres=E.ch.tests.map(k=>{const t=TESTS[k],fail=t.type!=='sharp'&&Math.random()<.07;return{fail,v:fail?0:aiScore(E.rival.skill)};});P.yaw=Math.PI/2+.6;setMode('walk');}}
+  E.rres=E.ch.tests.map(k=>{const t=TESTS[k],fail=t.type!=='sharp'&&Math.random()<.07;return{fail,v:fail?0:aiScore(E.rival.skill)};});P.yaw=Math.PI/2+.6;setMode('walk');
+  drawBoard();hostSay(3);sheet(rulesHTML(3,true)+`<div class="row"><button class="btn hot" data-a="ready"><span>To the test range</span></button></div>`,{ready:()=>{try{speechSynthesis.cancel();}catch(e){}closeSheet();}});}}
 /* blade properties for the proving tests, from hardness (HRC) and the temper */
 function bladeStats(){const g=E.grind||grindScore(),w=B.quenchant==='water';const hd=B.handleDone?B.handle:{tough:-.5};const st=B.steel;
  const h=hrcNow()||40,hard=clamp((h-50)/1.45,0,10)-g.blued*4;
@@ -1345,7 +1392,7 @@ function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style=
 /* ================= pause, input ================= */
 function pause(){if(!E||paused||!sheetEl.hidden||!(E.clockOn||E.round===3))return;paused=true;loopVol('fire',0);loopVol('grind',0);loopVol('motor',0);keys={};
  sheet(`<h2>Paused</h2><p>The clock is stopped.</p><div class="row"><button class="btn hot" data-a="resume"><span>Back to the floor</span></button><button class="btn" data-a="exit"><span>Save and exit</span><small>resume later</small></button><button class="btn" data-a="quit"><span>Quit episode</span><small>counts as a round ${E.round} exit</small></button></div>`,{resume:()=>{paused=false;closeSheet();if(mode==='grind')loopVol('motor',.25);},exit:()=>{saveRun();paused=false;stopClock();if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode=null;title();},quit:()=>{paused=false;E.you.alive=false;E.won=false;finishEpisode();}});}
-$('#pauseBtn').addEventListener('click',pause);
+$('#pauseBtn').addEventListener('click',pause);$('#rulesBtn').addEventListener('click',()=>{audioInit();sfx.click();showRules();});
 function pos(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 cv.addEventListener('pointerdown',e=>{audioInit();if(paused||!mode)return;try{cv.setPointerCapture(e.pointerId);}catch(_){}const[x,y]=pos(e);const m=MO[mode];m&&m.down&&m.down(x,y,e.pointerId,e.pointerType);});
 cv.addEventListener('pointermove',e=>{if(paused||!mode)return;const[x,y]=pos(e);const m=MO[mode];m&&m.move&&m.move(x,y,e.pointerId);});

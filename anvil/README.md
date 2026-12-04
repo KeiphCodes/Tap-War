@@ -16,6 +16,7 @@ All four smiths work side by side along the north wall: four gas forges in a row
 
 ## The rounds
 
+- **The rules for every round.** Before each round's countdown the host briefs you: tonight's blade, its specs (blade length, widest point, maximum spine thickness, handle and overall length), the round's stipulations and how the judges score it (spoken aloud where the device supports it). The same specs are chalked on the board on the wall beside your forge (walk up and tap Use to read the full sheet), and the **Rules** button in the top bar opens them any time, with your blade's current measurements next to each spec in green or red. Spine thickness counts: the judges mark you down if you leave it thicker than the rules say, or forge it far too thin.
 - **Start of every round:** all four smiths stand at their own anvil, empty-handed (in round 2 your blade lies on your anvil). A 3-2-1 countdown, then the clock starts.
 - **The rivals really work.** Each one walks the shop on its own path: takes a bar from the rack, heats it at its own forge until it's hot, hammers at its own anvil until it cools, uses the power hammer, queues for a free grinder, normalizes, heats for hardening and quenches in the oil drum; in round 2 it tempers in the oven, preps scales, grinds, sands, fits the handle and sharpens. Their bars glow by temperature and grow as they forge. Shared machines are used one at a time, by them and by you. If time runs out before a rival finishes a step, the judges score what they actually finished.
 
