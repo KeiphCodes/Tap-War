@@ -210,7 +210,7 @@ const fmtT=t=>Math.round(t/10)*10+'°F';
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const f1=n=>(Math.round(n*10)/10).toFixed(1);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION='2026.12.03.2';
+const VERSION='2026.12.04';
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 const N=24,HT=.055,TH=.008;
 
@@ -260,7 +260,7 @@ const MYST=[
 ];
 const steelById=id=>STEELS.find(s=>s.id===id)||MYST.find(s=>s.id===id)||STEELS[0];
 const UPG={
- bellows:{name:'Forced-air blower',desc:'Forge reaches higher heat and answers the blower quicker.',costs:[400,1000,2200]},
+ bellows:{name:'Forge insulation',desc:'Thicker ceramic-blanket lining: the forge runs about 40°F hotter per level.',costs:[400,1000,2200]},
  hammer:{name:'Balanced hammer',desc:'Wider sweet spot on every swing.',costs:[350,900,2000]},
  anvil:{name:'Heavier anvil',desc:'Each blow moves more steel.',costs:[500,1200,2500]},
  grinder:{name:'Variable-speed grinder',desc:'Blade heats slower on the belt.',costs:[400,1000,2200]}
@@ -384,34 +384,51 @@ SC.add(new T3.HemisphereLight(0x9a8878,0x1a1210,.75));
 
 /* forge */
 const FORGE={x:0,z:-5.3};
-const forgeLight=new T3.PointLight(0xff6a1a,2,9,1.4);forgeLight.position.set(0,1.35,-4.3);SC.add(forgeLight);
-let forgeMouth,bellowsArm;
-{const fx=FORGE.x,fz=FORGE.z;box(1.9,.8,1.2,M.brick,fx,.4,fz);box(1.7,.8,1.05,M.brick,fx,1.2,fz);
- box(.72,.32,.05,M.black,fx,1.2,fz+.52);forgeMouth=box(.62,.24,.04,M.fire,fx,1.2,fz+.535);
- box(2.0,.12,1.35,M.dark,fx,1.66,fz);const hood=mesh(new T3.CylinderGeometry(.3,.75,.6,4),M.dark,fx,1.98,fz);hood.rotation.y=Math.PI/4;cyl(.22,.22,2.2,M.dark,fx,3.3,fz);
- const bg=new T3.Group();bg.position.set(fx+1.15,0,fz+.25);world.add(bg);box(.5,.5,.6,lam({color:0x4a2a18}),0,.6,0,bg);box(.5,.08,.62,M.wood,0,.88,0,bg);
- bellowsArm=new T3.Group();bellowsArm.position.set(0,.95,.25);bg.add(bellowsArm);box(.05,.05,.7,M.wood,0,0,.3,bellowsArm);cyl(.03,.03,.25,M.wood,0,0,.65,bellowsArm).rotation.z=Math.PI/2;
- solid(fx+.1,fz,2.5,1.3);
- cyl(.22,.18,.4,M.dark,fx-1.3,.2,fz+.3);mesh(new T3.SphereGeometry(.2,8,6),M.black,fx-1.3,.36,fz+.3).scale.y=.4;
- const l=label('FORGE','#ffd23f',.6);l.position.set(fx,2.45,fz+.7);world.add(l);
-}
+/* A gas forge: the burner runs at a fixed rate. The only adjustment a smith has is the back
+   port: block it with fire bricks and the forge holds more heat (needed for forge welding). */
+const FLAMES=[];
+const flameTex=canvasTex(64,128,(g,w,h)=>{const r=g.createRadialGradient(w/2,h*.85,2,w/2,h*.7,h*.7);r.addColorStop(0,'rgba(255,230,140,1)');r.addColorStop(.35,'rgba(255,140,40,.85)');r.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+function makeForge(fx,fz,lit){
+ /* a competition gas forge: a small insulated steel box on a welded stand, three burners on top */
+ const st=lam({color:0x3a3d42}),blk=lam({color:0x1c1d20}),brass=lam({color:0xc9a43a}),red=lam({color:0xb0262a});
+ const bz=fz+.1;
+ [[-.3,-.22],[.3,-.22],[-.3,.22],[.3,.22]].forEach(([dx,dz])=>box(.04,.8,.04,blk,fx+dx,.4,bz+dz));box(.66,.03,.5,blk,fx,.8,bz);box(.66,.03,.04,blk,fx,.25,bz+.22);
+ box(.56,.34,.44,st,fx,.985,bz);box(.58,.02,.46,lam({color:0x4a4d52}),fx,1.16,bz);
+ box(.24,.17,.02,M.black,fx,.98,bz+.221);const mouth=box(.2,.13,.02,lit||M.fire.clone(),fx,.98,bz+.227);
+ box(.16,.12,.02,M.black,fx,.98,bz-.221);const port=box(.12,.09,.02,M.fire.clone(),fx,.98,bz-.226);
+ box(.5,.02,.06,blk,fx,.9,bz+.3);box(.02,.1,.06,blk,fx-.24,.85,bz+.3);box(.02,.1,.06,blk,fx+.24,.85,bz+.3);
+ [-.16,0,.16].forEach(dx=>{cyl(.025,.025,.32,lam({color:0x6b4a3a}),fx+dx,1.33,bz);cyl(.045,.035,.07,lam({color:0xb8bcc0}),fx+dx,1.52,bz);cyl(.018,.018,.12,brass,fx+dx,1.6,bz);box(.04,.02,.02,red,fx+dx+.03,1.63,bz);});
+ box(.42,.03,.03,lam({color:0x8a7a3a}),fx,1.67,bz);cyl(.015,.015,.9,blk,fx+.28,1.25,bz-.12).rotation.z=.5;
+ const bricks=new T3.Group();world.add(bricks);box(.11,.065,.23,lam({color:0xd9c7a6}),0,.0,0,bricks);box(.11,.065,.23,lam({color:0xcbb895}),0,.07,0,bricks);
+ const fl=[];[-.06,.05].forEach((dx,k)=>{const m=new T3.Mesh(new T3.PlaneGeometry(.12,.22),new T3.MeshBasicMaterial({map:flameTex,transparent:true,depthWrite:false,blending:T3.AdditiveBlending,side:T3.DoubleSide}));m.position.set(fx+dx,1.1,bz+.24);world.add(m);fl.push(m);});
+ const F={mouth,port,bricks,fx,fz,bz,fl,lit:true};FLAMES.push(F);
+ solid(fx,bz,.75,.75);return F;}
+const forgeLight=new T3.PointLight(0xff6a1a,2,9,1.4);forgeLight.position.set(FORGE.x,1.05,-4.55);SC.add(forgeLight);
+const PF=makeForge(FORGE.x,FORGE.z,M.fire);const forgeMouth=PF.mouth;
+function setBricks(F,blocked){if(blocked){F.bricks.position.set(F.fx,.98,F.bz-.29);F.bricks.rotation.y=Math.PI/2;F.port.visible=false;}else{F.bricks.position.set(F.fx+.24,.85,F.bz-.12);F.bricks.rotation.y=0;F.port.visible=true;}}
+setBricks(PF,false);
+{const l=label('FORGE','#ffd23f',.6);l.position.set(FORGE.x,1.95,FORGE.z+.5);world.add(l);}
 /* anvil */
 const ANV={x:0,z:-3.0,face:.806};
+function makeAnvil(ax,az){const a=new T3.Group();a.position.set(ax,0,az);world.add(a);
+ cyl(.26,.3,.5,M.stump,0,.25,0,a);box(.34,.08,.24,M.anvil,0,.54,0,a);box(.18,.12,.14,M.anvil,0,.64,0,a);box(.5,.1,.15,M.anvil,0,.75,0,a);box(.5,.006,.15,M.face,0,.803,0,a);
+ const horn=mesh(new T3.ConeGeometry(.07,.26,14),M.anvil,.37,.765,0,a);horn.rotation.z=-Math.PI/2;box(.08,.08,.12,M.anvil,-.28,.76,0,a);
+ solid(ax,az,.75,.6);box(.06,1.0,.06,M.wood,ax+.75,.5,az-.2);box(.4,.04,.1,M.wood,ax+.75,1.0,az-.2);return a;}
 {const a=new T3.Group();a.position.set(ANV.x,0,ANV.z);world.add(a);
  cyl(.26,.3,.5,M.stump,0,.25,0,a);box(.34,.08,.24,M.anvil,0,.54,0,a);box(.18,.12,.14,M.anvil,0,.64,0,a);box(.5,.1,.15,M.anvil,0,.75,0,a);box(.5,.006,.15,M.face,0,.803,0,a);
  const horn=mesh(new T3.ConeGeometry(.07,.26,14),M.anvil,.37,.765,0,a);horn.rotation.z=-Math.PI/2;box(.08,.08,.12,M.anvil,-.28,.76,0,a);
  solid(ANV.x,ANV.z,.75,.6);
  box(.06,1.0,.06,M.wood,.75,.5,ANV.z-.2);box(.4,.04,.1,M.wood,.75,1.0,ANV.z-.2);
 }
-/* steel rack: every bar is stamped with its grade; read the stamp */
+/* steel rack on the west wall: every bar is stamped with its grade; read the stamp */
 const RACK=[];
-{const rack=STEELS.filter(st=>st.price===0||st.id),n=rack.length,x0=-6.55,sp=.235;
- box(n*sp+.2,.08,.3,M.wood,x0+(n-1)*sp/2,.15,-5.82);box(n*sp+.2,.08,.18,M.wood,x0+(n-1)*sp/2,1.5,-5.9);
- rack.forEach((st,i)=>{const x=x0+i*sp,g=new T3.Group();g.position.set(x,0,-5.75);world.add(g);const mt=st.bad==='alu'?lam({color:0xb8c4d0}):st.bad==='brass'?lam({color:0xc8a040}):st.bad==='copper'?lam({color:0xb0603a}):st.id==='304'?lam({color:0xa8adb2}):M.metal;
-  const bar=box(.038,1.2,.012,mt,0,.8,0,g);bar.rotation.x=-.12;const p=box(.045,.1,.02,lam({color:st.paint}),0,1.33,-.07,g);p.rotation.x=-.12;const l=label(st.code,'#'+st.paint.toString(16).padStart(6,'0'),.36);l.position.set(0,1.62+(i%2)*.12,.1);g.add(l);RACK.push({steel:st,g,x});});
- const l=label('STEEL RACK','#ffd23f',.7);l.position.set(x0+(n-1)*sp/2,2.1,-5.6);world.add(l);solid(x0+(n-1)*sp/2,-5.75,n*sp+.3,.4);}
+{const rack=STEELS,n=rack.length,z0=-4.95,sp=.235,wx=-7.78,zc=z0+(n-1)*sp/2;
+ box(.3,.08,n*sp+.2,M.wood,wx,.15,zc);box(.18,.08,n*sp+.2,M.wood,wx-.08,1.5,zc);
+ rack.forEach((st,i)=>{const z=z0+i*sp,g=new T3.Group();g.position.set(wx,0,z);g.rotation.y=Math.PI/2;world.add(g);const mt=st.bad==='alu'?lam({color:0xb8c4d0}):st.bad==='brass'?lam({color:0xc8a040}):st.bad==='copper'?lam({color:0xb0603a}):st.id==='304'?lam({color:0xa8adb2}):M.metal;
+  const bar=box(.038,1.2,.012,mt,0,.8,0,g);bar.rotation.x=-.12;const p=box(.045,.1,.02,lam({color:st.paint}),0,1.33,-.07,g);p.rotation.x=-.12;const l=label(st.code,'#'+st.paint.toString(16).padStart(6,'0'),.36);l.position.set(0,1.62+(i%2)*.12,.1);g.add(l);RACK.push({steel:st,g,x:wx,z});});
+ const l=label('STEEL RACK','#ffd23f',.7);l.position.set(wx+.2,2.15,zc);world.add(l);solid(wx,zc,.42,n*sp+.3);}
 /* quench */
-const OIL={x:2.6,z:-5.1},WAT={x:4.3,z:-5.0};
+const OIL={x:4.6,z:-5.1},WAT={x:5.75,z:-5.0};
 {cyl(.32,.32,.9,lam({color:0x203024}),OIL.x,.45,OIL.z);cyl(.3,.3,.02,M.oil,OIL.x,.86,OIL.z);const l1=label('OIL','#ffd23f',.6);l1.position.set(OIL.x,1.35,OIL.z);world.add(l1);solid(OIL.x,OIL.z,.7,.7);
  box(1.1,.55,.55,M.metal,WAT.x,.275,WAT.z);box(1.0,.02,.45,M.water,WAT.x,.5,WAT.z);const l2=label('WATER','#7cc6ff',.6);l2.position.set(WAT.x,1.1,WAT.z);world.add(l2);solid(WAT.x,WAT.z,1.2,.65);}
 /* grinder */
@@ -459,15 +476,14 @@ const LOOKS={shirt:[0x2c4a6e,0x6e2c2c,0x2c6e45,0x5a3a6e,0x1f1f22,0x8a6a2a,0xb0b4
 let lobbyFig=null;
 function buildLobbyFig(){if(lobbyFig)world.remove(lobbyFig);const lk=SAVE.look||{};const f=makeSmith(LOOKS.shirt[lk.shirt||0],lam({color:LOOKS.skin[lk.skin||0]}));
  f.children.forEach(c=>{if(c.geometry&&c.geometry.parameters&&c.geometry.parameters.depth===.04&&c.geometry.parameters.height===.6)c.material=lam({color:LOOKS.apron[lk.apron||0]});if(c.geometry&&c.geometry.parameters&&c.geometry.parameters.height===.04&&c.geometry.parameters.width===.26)c.material=lam({color:LOOKS.hat[lk.hat||0]});});
- f.position.set(0,0,-3.95);f.scale.setScalar(1.06);f.visible=false;world.add(f);lobbyFig=f;}
-const lobbyLight=new T3.SpotLight(0xffc890,0,9,.5,.6,1.2);lobbyLight.position.set(1.4,3.0,-1.6);lobbyLight.target.position.set(0,1.1,-3.95);SC.add(lobbyLight);SC.add(lobbyLight.target);
+ f.position.set(-.45,0,-3.75);f.scale.setScalar(1.06);f.visible=false;world.add(f);lobbyFig=f;}
+const lobbyLight=new T3.SpotLight(0xffc890,0,9,.5,.6,1.2);lobbyLight.position.set(1.0,3.0,-1.5);lobbyLight.target.position.set(-.45,1.1,-3.75);SC.add(lobbyLight);SC.add(lobbyLight.target);
 const rimLight=new T3.PointLight(0xff6a1a,0,4,1.5);rimLight.position.set(-.6,1.7,-4.5);SC.add(rimLight);
-[-4.2,-2.0,.2].forEach((z,i)=>{box(.7,1.0,.8,M.brick,-7.55,.5,z);const glow=box(.04,.18,.36,M.fire.clone(),-7.18,.86,z);box(.3,.24,.12,M.anvil,-6.6,.7,z);cyl(.18,.2,.55,M.stump,-6.6,.28,z);
- const s=makeSmith([0x3b4f6b,0x5b3b6b,0x3b6b4f][i],M.skin[i+1]);s.position.set(-6.0,0,z);s.rotation.y=-Math.PI/2;world.add(s);
+[-6.0,-3.0,3.0].forEach((sx,i)=>{const F=makeForge(sx,FORGE.z);setBricks(F,true);makeAnvil(sx,ANV.z);const z=ANV.z;
+ const s=makeSmith([0x3b4f6b,0x5b3b6b,0x3b6b4f][i],M.skin[i+1]);s.position.set(sx,0,ANV.z+.85);s.rotation.y=Math.PI;world.add(s);
  const l=label(' ',undefined,.7);l.position.set(0,2.05,0);s.add(l);
  const bar=new T3.Mesh(new T3.BoxGeometry(1,.009,.034),lam({color:0x4a494c,emissive:0x000000}));bar.visible=false;world.add(bar);
- RIV.push({i,z,s,l,glow,bar,ph:Math.random()*6,x:-6.0,zz:z,yaw:-Math.PI/2,plan:[],step:null,anim:'idle'});
- solid(-7.55,z,.8,.9);solid(-6.6,z,.5,.4);});
+ RIV.push({i,sx,z,s,l,glow:F.mouth,F,bar,ph:Math.random()*6,x:sx,zz:ANV.z+.85,yaw:Math.PI,plan:[],step:null,anim:'idle'});});
 [0,1,2].forEach(i=>{const s=makeSmith([0x222428,0x2c2622,0x1f2a33][i],M.skin[[2,0,3][i]]);s.position.set(JT.x-1+i,0,JT.z+.75);s.rotation.y=Math.PI;s.scale.setScalar(.95);s.userData.arm.rotation.x=-.4;world.add(s);judgeFigs.push(s);const l=label(JUDGES[i].name,'#f6ece2',.6);l.position.set(JT.x-1+i,1.95,JT.z+.75);world.add(l);});
 
 /* ================= particles ================= */
@@ -483,7 +499,7 @@ function poolUpdate(P,dt){let any=false;for(let i=0;i<P.n;i++){if(P.life[i]>=P.m
  if(any){P.g.attributes.position.needsUpdate=true;P.g.attributes.color.needsUpdate=true;}}
 
 /* power hammer */
-const PH={x:2.5,z:-2.7,die:.86};
+const PH={x:5.4,z:-2.8,die:.86};
 let phRam;
 {const g=new T3.Group();g.position.set(PH.x,0,PH.z);world.add(g);const blue=lam({color:0x2a4258});
  box(.9,.12,.8,M.dark,0,.06,0,g);box(.34,1.9,.34,blue,0,1.05,-.22,g);box(.5,.3,.5,blue,0,2.0,-.1,g);cyl(.16,.16,.22,M.dark,.0,2.28,-.1,g);
@@ -492,10 +508,9 @@ let phRam;
  box(.3,.04,.2,M.dark,0,.03,.45,g);
  const l=label('POWER HAMMER','#ffd23f',.7);l.position.set(PH.x,2.6,PH.z);world.add(l);solid(PH.x,PH.z,.9,.8);}
 /* forge-side shelf: flux and magnet; air-cooling rack; mystery crate */
-{box(.3,.04,.25,M.wood,-1.05,1.0,-4.75);cyl(.06,.06,.12,lam({color:0xe8e2d0}),-1.05,1.08,-4.75);const l=label('FLUX','#e8e2d0',.4);l.position.set(-1.05,1.35,-4.75);world.add(l);
- box(.04,.04,.25,M.dark,1.05,1.25,-4.75);cyl(.03,.03,.05,lam({color:0xb0262a}),1.05,1.2,-4.62).rotation.x=Math.PI/2;const l2=label('MAGNET','#ff7a7a',.4);l2.position.set(1.05,1.5,-4.75);world.add(l2);
+{box(.42,.8,.36,lam({color:0x2a2c30}),-.95,.4,-4.95);cyl(.06,.06,.12,lam({color:0xe8e2d0}),-1.05,.86,-4.95);box(.04,.03,.18,M.dark,-.85,.815,-4.95);cyl(.03,.03,.05,lam({color:0xb0262a}),-.85,.83,-4.84).rotation.x=Math.PI/2;const l=label('FLUX','#e8e2d0',.4);l.position.set(-.95,1.25,-4.95);world.add(l);const l2=label('MAGNET','#ff7a7a',.4);l2.position.set(-.85,1.05,-4.95);world.add(l2);
  box(.06,1.3,.06,M.dark,-1.7,.65,-3.6);box(.06,1.3,.06,M.dark,-1.7,.65,-4.3);box(.06,.06,.76,M.dark,-1.7,1.3,-3.95);
- const l3=label('COOLING RACK','#9ad0ff',.55);l3.position.set(-1.7,1.65,-3.95);world.add(l3);solid(-1.7,-3.95,.3,.8);}
+ const l3=label('COOLING RACK','#9ad0ff',.55);l3.position.set(-1.7,1.65,-3.95);world.add(l3);solid(-1.7,-3.95,.3,.8);solid(-.95,-4.95,.45,.4);}
 const CRATE={x:-1.6,z:-5.45};
 const mystMesh=new T3.Group();
 {box(.6,.5,.45,M.wood,CRATE.x,.25,CRATE.z);mystMesh.position.set(CRATE.x,.52,CRATE.z);world.add(mystMesh);
@@ -520,7 +535,7 @@ const ETCH={x:7.4,z:4.5};
  const l=label('ETCH (FERRIC)','#c8a060',.55);l.position.set(ETCH.x,1.4,ETCH.z);world.add(l);solid(ETCH.x,ETCH.z,.55,.55);}
 
 /* second belt grinder, north wall */
-const GRD2={x:6.6,z:-5.32,y:1.18};
+const GRD2={x:7.2,z:-5.32,y:1.18};
 {box(1.4,.9,.7,M.wood,GRD2.x,.45,GRD2.z-.15);box(1.45,.05,.75,M.table,GRD2.x,.92,GRD2.z-.15);box(.4,.18,.25,lam({color:0x2a4d6b}),GRD2.x,1.04,GRD2.z-.3);box(.08,.7,.06,M.dark,GRD2.x,1.3,GRD2.z-.06);
  cyl(.09,.09,.06,M.steel,GRD2.x,1.62,GRD2.z-.05).rotation.z=Math.PI/2;cyl(.1,.1,.06,M.steel,GRD2.x,1.0,GRD2.z-.05).rotation.z=Math.PI/2;box(.05,.64,.012,lam({map:TX.belt}),GRD2.x,1.31,GRD2.z);
  const l=label('GRINDER 2','#ffd23f',.6);l.position.set(GRD2.x,2.0,GRD2.z);world.add(l);solid(GRD2.x,GRD2.z-.15,1.5,.8);}
@@ -594,7 +609,7 @@ function holder(x,y,z,rx,ry,rz,order='YXZ',parent=world){const o=new T3.Object3D
 const swingG=new T3.Group();swingG.position.set(.2,-.3,-.5);cam.add(swingG);
 const HO={
  hand:holder(.21,-.24,-.46,0,Math.PI/2+.38,.12,'YZX',cam),
- forge:holder(FORGE.x+.04,1.17,-4.66,-Math.PI/2,Math.PI/2,0),
+ forge:holder(FORGE.x+.015,.955,FORGE.z+.1+.52,-Math.PI/2,Math.PI/2,0),
  anvil:holder(-.16,ANV.face,ANV.z-.035,-Math.PI/2,0,0),
  phammer:holder(PH.x,PH.die+.001,PH.z+.05-.02,-Math.PI/2,0,0),
  quench:holder(0,0,0,0,0,-Math.PI/2,'XYZ'),
@@ -609,7 +624,7 @@ const HO={
  anvilRest:holder(ANV.x-.15,ANV.face+.001,ANV.z-.03,-Math.PI/2,0,0),
  test:holder(0,0,0,0,0,1.25,'XYZ',swingG)
 };
-function put(where){HO[where].add(bladeG);bladeG.position.set(0,0,0);bladeG.rotation.set(0,0,0);B.loc=where;HO[where].updateMatrixWorld(true);}
+function put(where){if(where==='forge'&&B)HO.forge.position.z=FORGE.z+.1+.227-.09+B.L;HO[where].add(bladeG);bladeG.position.set(0,0,0);bladeG.rotation.set(0,0,0);B.loc=where;HO[where].updateMatrixWorld(true);}
 const tongs=new T3.Group();cam.add(tongs);tongs.position.copy(HO.hand.position);tongs.rotation.copy(HO.hand.rotation);tongs.visible=false;
 box(.42,.01,.012,M.black,-.27,-HT*.3+.008,0,tongs);box(.42,.01,.012,M.black,-.27,-HT*.3-.008,-.004,tongs);
 const carryWood=box(.14,.045,.06,lam({color:0x6b4426}),.22,-.25,-.45,cam);carryWood.visible=false;
@@ -658,7 +673,9 @@ function camUpdate(dt){if(!CT.on)return;CT.t=Math.min(1,CT.t+dt/CT.dur);const k=
 /* ================= game state ================= */
 let E=null,B=null,paused=false,mode=null,TL=1,WAITBTN=false;
 const P={x:0,z:2,yaw:0,pitch:-.08,carry:null,wood:null,stepT:0};
-const FIRE={f:.25,Tf:1750,bellows:false,btn:false,warn:0};
+const FIRE={f:.5,Tf:2050,back:false,low:false,warn:0};
+/* burner valves: full or turned down for heat treating; bricking the back port holds more heat */
+const forgeTarget=()=>FIRE.low?1600+(FIRE.back?60:0):(FIRE.back?2330:2060)+40*SAVE.up.bellows;
 const CS=()=>SAVE.pace==='quick'?4.5:1; // competition-clock seconds per real second (realistic = true 3 hours)
 let CLKDT=0;
 function newBlade(id){const st=steelById(id);const b={steel:st,ch:E.ch,LT:CHLEN[E.ch.id]||.3,dx:new Array(N).fill(STOCK.L/N),h:new Array(N).fill(STOCK.w/HT),th:new Array(N).fill(STOCK.t),bow:0,faceUp:true,Ts:new Array(N).fill(70),T:70,Tmax:70,Tmin:70,burn:0,cold:0,over:0,miss:0,perfect:0,strikes:0,phBlows:0,stress:0,grain:0,forged:false,quenched:false,quenchant:null,cracked:false,delam:false,warp:0,qErr:0,underHard:0,norm:0,normHot:false,hrcQ:0,tempers:0,temperT:0,ovenT:0,ground:false,bev:new Array(N).fill(0),gq:new Array(N).fill(0),blued:new Array(N).fill(false),sharp:new Array(N).fill(0),grit:-1,gritStrokes:0,sandMiss:0,sanded:false,etched:false,fluxed:false,weld:st.weld?new Array(N).fill(0):null,endsWelded:!st.weld,coldShut:0,teeth:st.teeth?1:0,handle:null,handleFit:false,handleDone:false,pins:[null,null,null],loc:'hand',inLiquid:false,texDirty:true};geom(b);return b;}
@@ -697,13 +714,13 @@ function heatStep(dt){const loc=B.loc,TfK=F2K(FIRE.Tf),Ts=B.Ts;
   Ts[i]=K2F(Math.max(TAK-1,T+q/(RHO*cpK(T)*th)*dt));}
  const k=Math.min(.4,.035*dt);for(let i=0;i<N-1;i++){const d=(Ts[i+1]-Ts[i])*k;Ts[i]+=d;Ts[i+1]-=d;}
  let s=0,mx=-1e9,mn=1e9;for(const t of Ts){s+=t;if(t>mx)mx=t;if(t<mn)mn=t;}B.T=s/N;B.Tmax=mx;B.Tmin=mn;}
-function meltdown(){const st=B.steel;popup(`The ${st.code} melted in the fire!`,'#ff5a4d',null,26);sfx.bad();sparks(new V3(FORGE.x,1.2,-4.75),40,{speed:2});if(bladeG.parent)bladeG.parent.remove(bladeG);
+function meltdown(){const st=B.steel;popup(`The ${st.code} melted in the fire!`,'#ff5a4d',null,26);sfx.bad();sparks(new V3(FORGE.x,1.0,FORGE.z+.34),40,{speed:2});if(bladeG.parent)bladeG.parent.remove(bladeG);
  if(mode&&mode!=='walk'&&MO[mode]&&MO[mode].exit)MO[mode].exit();B=null;P.carry=null;RACK.forEach(r=>r.g.visible=ownedSteel(r.steel));setTip(`${st.name} melts at about ${fmtT(st.melt)}, below forging heat for steel. Grab a real knife steel.`);if(mode!=='walk')setMode('walk');}
 function worldStep(dt){const st=B.steel;
  if(st.melt&&B.Tmax>st.melt){meltdown();return;}
  if(B.loc==='forge')for(let i=0;i<N;i++)if(B.Ts[i]>1700)B.th[i]=Math.max(.0015,B.th[i]*(1-dt*1.2e-5*(B.Ts[i]-1700)/300));
  for(let left=dt;left>1e-6;){const h=Math.min(.03,left);heatStep(h);left-=h;}
- if(B.loc==='forge'&&!B.quenched){if(B.Tmax>st.burn){B.burn+=dt*(B.Tmax-st.burn)/260/3;FIRE.warn-=dt;if(Math.random()<dt*25)sparks(new V3(FORGE.x,1.25,-4.75),2,{speed:1.5,c:[1,1,.9]});if(FIRE.warn<=0){FIRE.warn=1.4;popup('Burning the steel!','#ff5a4d');buzz(30);}}
+ if(B.loc==='forge'&&!B.quenched){if(B.Tmax>st.burn){B.burn+=dt*(B.Tmax-st.burn)/260/3;FIRE.warn-=dt;if(Math.random()<dt*25)sparks(new V3(FORGE.x,1.0,FORGE.z+.34),2,{speed:1.5,c:[1,1,.9]});if(FIRE.warn<=0){FIRE.warn=1.4;popup('Burning the steel!','#ff5a4d');buzz(30);}}
   if(B.forged&&B.Tmax>st.aus[1]+150)B.grain+=dt*.007*(B.Tmax-st.aus[1]-150)/50;}
  if(B.forged&&!B.quenched){if(B.Tmin>CURIE+40)B.normHot=true;if(B.normHot&&B.Tmax<1000&&B.loc!=='forge'){B.normHot=false;if(B.norm<3){B.norm++;B.grain=Math.max(0,B.grain-.35);B.stress=Math.max(0,B.stress-.35);popup(`Normalizing cycle ${B.norm} of 3 done`,'#9ad0ff');sfx.good();}}}
  if(B.loc==='oven'){if(B.T>B.temperT-60){B.ovenT+=CLKDT;if(B.ovenT>=3600){B.ovenT=0;B.tempers++;B.texDirty=true;popup(`Temper cycle ${B.tempers} done · ${f1(hrcNow())} HRC`,'#86e39a');sfx.good();}}}}
@@ -714,13 +731,15 @@ function it(id,x,y,z,label,use,grp){IT.push({id,pos:new V3(x,y,z),label,use,grp:
 const r1=()=>E&&E.round===1&&E.clockOn,r2=()=>E&&E.round===2&&E.clockOn,holding=()=>B&&P.carry==='blade';
 function takeBlade(id){B=newBlade(id);P.carry='blade';rebuildBlade();buildGhost();put('hand');sfx.pickup();popup(B.steel.code?`Bar stamped ${B.steel.code}`:B.steel.name,'#ffd23f');}
 const ownedSteel=st=>st.price===0||SAVE.steels.includes(st.id);
-RACK.forEach(r=>it('rack-'+r.steel.id,r.x,1.0,-5.55,()=>r1()&&!B&&!E.myst&&ownedSteel(r.steel)&&r.g.visible?`Take the bar stamped ${r.steel.code}`:null,()=>{r.g.visible=false;takeBlade(r.steel.id);},'rack'));
+RACK.forEach(r=>it('rack-'+r.steel.id,r.x+.45,1.0,r.z,()=>r1()&&!B&&!E.myst&&ownedSteel(r.steel)&&r.g.visible?`Take the bar stamped ${r.steel.code}`:null,()=>{r.g.visible=false;takeBlade(r.steel.id);},'rack'));
 it('crate',CRATE.x,.8,CRATE.z+.45,()=>r1()&&!B&&E.myst?`Take the ${E.myst.name}`:null,()=>{buildMyst(null);takeBlade(E.myst.id);});
-it('forge',FORGE.x,1.2,-4.7,()=>{if(!B||!E.clockOn||B.quenched)return null;if(holding())return 'Forge';if(B.loc==='forge'&&!P.carry)return `Forge · steel at ${fmtT(B.T)}`;return null;},()=>{const canFlux=B.weld&&!welded();
- if(holding()){const o=[{id:'in',label:'Into the fire',cls:'hot',tap:()=>{put('forge');P.carry=null;sfx.pickup();setMode('walk');if(B.forged&&!B.quenched)setTip('Heat treating: keep the blower off so the forge settles near 1,600°F. A roaring forge overheats the thin tip long before the spine is hot.');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}];
-  if(canFlux)o.splice(1,0,{id:'flux',label:'Flux it',sub:'borax',tap:()=>flux()});MO.choose.open('At the forge',o);}
+it('forge',FORGE.x,1.2,-4.7,()=>{if(!E||!E.clockOn)return null;if(!B||B.quenched)return P.carry?null:`Forge · ${fmtT(FIRE.Tf)} · burners ${FIRE.low?'low':'full'} · port ${FIRE.back?'bricked':'open'}`;if(holding())return 'Forge';if(B.loc==='forge'&&!P.carry)return `Forge · steel at ${fmtT(B.T)}`;return null;},()=>{if(!B||B.quenched){MO.choose.open('At the forge',[valveBtn(),portBtn()]);return;}const canFlux=B.weld&&!welded();
+ if(holding()){const o=[{id:'in',label:'Into the fire',cls:'hot',tap:()=>{put('forge');P.carry=null;sfx.pickup();setMode('walk');if(B.forged&&!B.quenched)setTip(FIRE.low?'Burners are low: the forge settles near 1,600°F, so the whole blade can soak evenly to hardening heat.':'Heat treating: turn the burner valves down first (Burners low). At full fire the thin tip races far past hardening heat before the spine gets there.');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}];
+  if(canFlux)o.splice(1,0,{id:'flux',label:'Flux it',sub:'borax',tap:()=>flux()});o.push(valveBtn(),portBtn());MO.choose.open('At the forge',o);}
  else{const o=[{id:'out',label:'Pull it out',cls:'hot',tap:()=>{put('hand');P.carry='blade';sfx.pickup();const w=win();popup(B.T<w[0]?'Below the window':B.T>w[1]?'Over the window':'In the window',B.T<w[0]?'#ff9a3a':B.T>w[1]?'#ff5a4d':'#86e39a');setMode('walk');}},{id:'mag',label:'Magnet test',tap:()=>magnet()}];
-  if(canFlux)o.splice(1,0,{id:'flux',label:'Sprinkle flux',sub:'borax, in the fire',tap:()=>flux()});MO.choose.open('At the forge',o);}});
+  if(canFlux)o.splice(1,0,{id:'flux',label:'Sprinkle flux',sub:'borax, in the fire',tap:()=>flux()});o.push(valveBtn(),portBtn());MO.choose.open('At the forge',o);}});
+function valveBtn(){return FIRE.low?{id:'valve',label:'Burners full',sub:'valves open, ~2,060°F',tap:()=>{FIRE.low=false;sfx.flare();popup('Valves open: the burners roar back up','#ffd23f',null,20);setMode('walk');}}:{id:'valve',label:'Burners low',sub:'for heat treating, ~1,600°F',tap:()=>{FIRE.low=true;sfx.click();popup('Valves turned down: the forge settles near 1,600°F','#9ad0ff',null,20);setMode('walk');}};}
+function portBtn(){return FIRE.back?{id:'port',label:'Open back port',sub:'cooler, ~2,060°F',tap:()=>{FIRE.back=false;setBricks(PF,false);sfx.thunk();popup('Back port open: the forge settles cooler','#9ad0ff',null,20);setMode('walk');}}:{id:'port',label:'Brick the back port',sub:'hotter, ~2,330°F',tap:()=>{FIRE.back=true;setBricks(PF,true);sfx.thunk();popup('Fire bricks in the back port: the forge climbs hotter','#ffd23f',null,20);setMode('walk');}};}
 function magnet(){const non=B.Tmin>CURIE;sfx.click();popup(non?'Non-magnetic: past critical':'The magnet sticks',non?'#86e39a':'#ff9a3a',null,24);setTip(non?`The whole blade is past the Curie point (1,414°F). Harden from ${fmtT(B.steel.aus[0])}–${fmtT(B.steel.aus[1])}: a little hotter than this, then quench.`:`Still magnetic somewhere (coolest section ${fmtT(B.Tmin)}). Steel loses its magnetism at about 1,414°F, just below hardening heat.`);}
 function flux(){if(!B.endsWelded){popup('Weld the cable ends at the MIG welder first, or the strands splay apart','#ff9a3a',null,20);return;}
  if(B.T<1350){popup("Borax won't melt below about 1,370°F. Heat it more first.",'#ff9a3a',null,20);return;}
@@ -760,7 +779,7 @@ function objective(){if(!E)return null;const r=E.round;
   if(B.loc==='hook')return[B.forged?`Normalizing: air-cooling to black (${fmtT(B.T)})`:'Cooling on the rack','hook'];
   if(B.weld&&!B.endsWelded)return['Weld both cable ends shut at the MIG welder','welder'];
   if(!welded()){if(!B.fluxed)return[B.T<1300?'Forge-weld first: heat it, then flux it at the forge':'Flux it at the forge','forge'];if(B.loc==='forge')return[B.Tmin<w[0]?`Welding heat: ${fmtT(w[0])}+ (coolest ${fmtT(B.Tmin)})`:'Welding heat! Pull it and set the welds','forge'];return B.Tmax>=w[0]-100?['Set the welds: light blows, anvil or power hammer','anvil']:['Back in the fire: welding heat','forge'];}
-  if(B.loc==='forge')return[B.forged?(B.Tmax>st.aus[1]+100?'Tip overheating! Blower off, pull it':B.Tmin<st.aus[0]?`Harden: blower off, soak to ${fmtT(st.aus[0])}–${fmtT(st.aus[1])}`:'At hardening heat. Quench it!'):(B.Tmin<w[0]?`Heating: pull it at ${fmtT(w[0])}+`:B.Tmax>w[1]?'Too hot! Pull it':'Forging heat. Pull it'),'forge'];
+  if(B.loc==='forge')return[B.forged?(B.Tmax>st.aus[1]+100?FIRE.low?'Tip overheating! Pull it':'Tip overheating! Turn the burners low':B.Tmin<st.aus[0]?`Harden: burners low, soak to ${fmtT(st.aus[0])}–${fmtT(st.aus[1])}`:'At hardening heat. Quench it!'):(B.Tmin<w[0]?`Heating: pull it at ${fmtT(w[0])}+`:B.Tmax>w[1]?'Too hot! Pull it':'Forging heat. Pull it'),'forge'];
   if(!B.forged)return B.Tmax>=st.forge[0]-100?[B.L<B.LT*.97?`Draw it out: ${inch(B.L)}" of ${inch(B.LT)}" (cross-peen or horn)`:'Forge it to the chalk line','anvil']:['Too cold to forge. Back in the fire','forge'];
   if(profileMatch(B).score<8.6&&B.Tmax<350)return['Refine the profile to the line at the grinder','grinder'];
   if(B.Tmax<350&&B.norm===0&&profileMatch(B).score>=8.6)return['Heat past non-magnetic to normalize, or to harden','forge'];
@@ -793,9 +812,9 @@ MO.choose={open(title,opts){this.title=title;this.opts=opts;setMode('choose');},
  update(){if(!CT.on){cam.position.set(P.x,1.62,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');}}};
 MO.walk={
  enter(){$('#cross').hidden=false;CT.p0.copy(cam.position);CT.q0.copy(cam.quaternion);CT.t=0;CT.on=true;CT.follow=true;CT.dur=.4;
-  setControls([{id:'wait',label:'Wait',sub:E.ff?'hold: fast-forward':'locked · watch ad',cls:'cool',hold:true,hidden:true,down:()=>{if(!E.ff){adOffer();return;}WAITBTN=true;},up:()=>{WAITBTN=false;}},{id:'bellows',label:'Blower',sub:'hold',cls:'cool',hold:true,hidden:true,down:()=>{FIRE.btn=true;},up:()=>{FIRE.btn=false;}},{id:'use',label:'Use',cls:'hot',tap:()=>this.use()}],'walk');
-  $('#joyHint').hidden=!TOUCH;if(!E.hinted){E.hinted=true;setTip(TOUCH?'Left thumb walks, right thumb looks. Follow the gold marker and tap Use.':'WASD to walk, drag to look, E to use, F for the blower, hold Q to wait.');setTimeout(()=>{if(mode==='walk')setTip('');},7000);}},
- exit(){$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;FIRE.bellows=false;FIRE.btn=false;TL=1;WAITBTN=false;joy=null;look=null;$('#joy').hidden=true;marker.visible=false;},
+  setControls([{id:'wait',label:'Wait',sub:E.ff?'hold: fast-forward':'locked · watch ad',cls:'cool',hold:true,hidden:true,down:()=>{if(!E.ff){adOffer();return;}WAITBTN=true;},up:()=>{WAITBTN=false;}},{id:'use',label:'Use',cls:'hot',tap:()=>this.use()}],'walk');
+  $('#joyHint').hidden=!TOUCH;if(!E.hinted){E.hinted=true;setTip(TOUCH?'Left thumb walks, right thumb looks. Follow the gold marker and tap Use.':'WASD to walk, drag to look, E to use, hold Q to wait.');setTimeout(()=>{if(mode==='walk')setTip('');},7000);}},
+ exit(){$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;TL=1;WAITBTN=false;joy=null;look=null;$('#joy').hidden=true;marker.visible=false;},
  use(){const b=bestIT();if(b){audioInit();b.o.use();}},
  down(x,y,id,type){if(type!=='mouse'&&x<W*.45&&y>H*.3){joy={id,x0:x,y0:y,x,y};const j=$('#joy');j.hidden=false;j.style.left=x+'px';j.style.top=y+'px';j.firstChild.style.transform='';$('#joyHint').hidden=true;}else look={id,x,y};},
  move(x,y,id){if(joy&&joy.id===id){joy.x=x;joy.y=y;const dx=clamp(x-joy.x0,-50,50),dy=clamp(y-joy.y0,-50,50);$('#joy').firstChild.style.transform=`translate(${dx}px,${dy}px)`;}else if(look&&look.id===id){const s=TOUCH?.006:.0045;P.yaw-=(x-look.x)*s;P.pitch=clamp(P.pitch-(y-look.y)*s,-1.2,1.1);look.x=x;look.y=y;}},
@@ -807,7 +826,6 @@ MO.walk={
   if(m>.2){P.stepT+=dt*m;if(P.stepT>.42){P.stepT=0;sfx.step();}}
   if(!CT.on){const bob=m>.1?Math.sin(performance.now()/120)*.025*Math.min(1,m):0;cam.position.set(P.x,1.62+bob,P.z);cam.rotation.set(P.pitch,P.yaw,0,'YXZ');}
   const b=bestIT(),u=$('#b-use');if(b){promptEl.hidden=false;promptEl.innerHTML=`<b>${TOUCH?'Use':'E'}</b> · `+esc(b.l);if(u)u.disabled=false;}else{promptEl.hidden=true;if(u)u.disabled=true;}
-  const nearForge=!!(B&&B.loc==='forge'&&Math.hypot(P.x-FORGE.x,P.z-(FORGE.z+.9))<2.6),bb=$('#b-bellows');if(bb)bb.hidden=!nearForge;FIRE.bellows=nearForge&&(FIRE.btn||!!keys.KeyF);
   const canWait=!!(B&&!P.carry&&(B.loc==='hook'||B.loc==='oven'||B.loc==='forge')),wb=$('#b-wait');if(wb)wb.hidden=!canWait;TL=canWait&&E.ff&&(WAITBTN||!!keys.KeyQ)?10:1;
   const ob=objective();if(ob){setStep(ob[0]);const tgt=IT.find(o=>o.grp===ob[1]&&(o.label()||['forge','wood','rack','bench','oven','hook','crate','grinder','welder'].includes(ob[1])));if(tgt&&Math.hypot(tgt.pos.x-P.x,tgt.pos.z-P.z)>2.3){marker.visible=true;marker.position.set(tgt.pos.x,tgt.pos.y+.6+Math.sin(performance.now()/300)*.05,tgt.pos.z);marker.rotation.y+=dt*2;}else marker.visible=false;}else marker.visible=false;}
 };
@@ -1084,7 +1102,7 @@ function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
  RIV.forEach(r=>{if(r.c&&!r.c.alive){r.s.visible=false;}});
  if(Rn.b){B=Object.assign(newBlade(Rn.b.steel),Rn.b,{steel:steelById(Rn.b.steel),ch:E.ch,handle:Rn.b.handle?HANDLES.find(h=>h.id===Rn.b.handle):null,texDirty:true});
   rebuildBlade();buildGhost();updatePins();put(B.loc);buildMyst(null);RACK.forEach(r=>{if(r.steel.id===B.steel.id)r.g.visible=false;});}
- P.x=Rn.p.x;P.z=Rn.p.z;P.yaw=Rn.p.yaw;P.pitch=-.1;P.carry=Rn.p.carry;P.wood=Rn.p.wood?HANDLES.find(h=>h.id===Rn.p.wood):null;FIRE.Tf=Rn.f||1750;
+ P.x=Rn.p.x;P.z=Rn.p.z;P.yaw=Rn.p.yaw;P.pitch=-.1;P.carry=Rn.p.carry;P.wood=Rn.p.wood?HANDLES.find(h=>h.id===Rn.p.wood):null;FIRE.Tf=Rn.f||2050;
  if(P.wood){carryWood.material.color.setHex(P.wood.col);carryWood.visible=true;}WOOD.forEach(w=>w.m.visible=!(P.wood===w.h||(B&&B.handleFit&&B.handle===w.h)));
  if(e.pendingFinish){finishEpisode();return;}
  if(e.pendingNext){nextRound(e.pendingNext);return;}
@@ -1094,7 +1112,7 @@ function resumeRun(Rn){const e=Rn.e;closeSheet();SAVE.pace=Rn.pace||SAVE.pace;
 let saveT=0;
 /* Fast-forward is locked each competition until the player watches an ad. This is an in-house
    placeholder ad; a real ad network (AdMob through a Capacitor plugin) slots in at playAd(). */
-function adOffer(){if(paused||!E)return;paused=true;FIRE.btn=false;WAITBTN=false;keys={};
+function adOffer(){if(paused||!E)return;paused=true;WAITBTN=false;keys={};
  sheet(`<h2>Unlock fast-forward</h2><p>Watch one short ad to fast-forward heating, cooling and tempering for the rest of this competition.</p><div class="row"><button class="btn" data-a="no"><span>No thanks</span></button><button class="btn hot" data-a="watch"><span>Watch ad</span><small>15 seconds</small></button></div>`,{no:()=>{paused=false;closeSheet();},watch:()=>playAd()});}
 function playAd(){let t=15;const tick=()=>{const c=$('#adc');if(!c)return;if(t<=0){c.textContent='';const b=$('#adclose');if(b){b.disabled=false;b.firstChild.textContent='Close';}return;}c.textContent=t+' s';t--;setTimeout(tick,1000);};
  sheet(`<p class="muted">Advertisement <span id="adc" style="float:right"></span></p><div class="ad"><b>Living Town</b><span>A city builder where the citizens build the city. Zone land, pass laws, and read why every Sim did what they did.</span><div class="roofs"></div><span>Play free: keiphcodes.github.io/Tap-War</span></div><div class="row"><button class="btn hot" id="adclose" data-a="close" disabled><span>Ad playing…</span></button></div>`,
@@ -1104,7 +1122,7 @@ window.addEventListener('pagehide',()=>{if(E&&!E.judging&&(E.clockOn||E.round===
 /* ================= flow ================= */
 const aiScore=s=>clamp(10*(s+gauss()*.085),1.5,9.9);
 function resetWorld(){if(bladeG.parent)bladeG.parent.remove(bladeG);RACK.forEach(r=>r.g.visible=ownedSteel(r.steel));WOOD.forEach(w=>w.m.visible=true);carryWood.visible=false;tongs.visible=false;
- P.x=0;P.z=1.4;P.yaw=0;P.pitch=-.12;P.carry=null;P.wood=null;FIRE.f=.25;FIRE.Tf=1750;TL=1;while(targetG.children.length)targetG.remove(targetG.children[0]);buildMyst(E.myst?E.myst.id:null);
+ P.x=0;P.z=1.4;P.yaw=0;P.pitch=-.12;P.carry=null;P.wood=null;FIRE.back=false;FIRE.low=false;FIRE.Tf=2050;setBricks(PF,false);TL=1;while(targetG.children.length)targetG.remove(targetG.children[0]);buildMyst(E.myst?E.myst.id:null);
  const rv=E.cast.filter(c=>!c.you);RIV.forEach((r,i)=>{const c=rv[i];r.c=c;r.s.visible=r.l.visible=true;const nl=label(c.name,c.col,.7);r.l.material.map.dispose();r.l.material=nl.material;});}
 function startEpisode(){
  const pool=CH.filter(c=>c.id!==SAVE.last);const ch=pick(pool);SAVE.last=ch.id;
@@ -1208,9 +1226,9 @@ let lobbyTab='play';
 MO.lobby={enter(){$('#cross').hidden=true;promptEl.hidden=true;$('#joyHint').hidden=true;marker.visible=false;setControls([]);if(!lobbyFig)buildLobbyFig();lobbyFig.visible=true;lobbyLight.intensity=2.2;rimLight.intensity=2.4;this.t=0;CT.on=false;},
  exit(){if(lobbyFig)lobbyFig.visible=false;lobbyLight.intensity=0;rimLight.intensity=0;$('#lobby').hidden=true;},
  update(dt){this.t+=dt;const t=this.t,f=lobbyFig,U=f.userData;const port=W<H;
-  cam.position.set(Math.sin(t*.15)*.12,port?1.35:1.3,port?-0.95:-2.45);cam.lookAt(0,port?1.12:1.05,-3.95);
+  cam.position.set(-.2+Math.sin(t*.15)*.12,port?1.35:1.3,port?-0.85:-2.3);cam.lookAt(-.2,port?1.12:1.05,-3.85);
   f.rotation.y=Math.sin(t*.3)*.12;U.hm.visible=true;const sw=(t%7)>6?Math.sin((t%7-6)*Math.PI):0;U.arm.rotation.x=-.25-sw*1.5;U.arm.rotation.z=.1;U.armL.rotation.x=-.1+Math.sin(t*1.3)*.03;f.position.y=Math.sin(t*1.6)*.006;
-  if(sw>.95&&!this.hit){this.hit=true;sparks(new V3(.15,.82,-3.1),18,{speed:2});tone(520,.4,.05);}if(sw<.5)this.hit=false;
+  if(sw>.95&&!this.hit){this.hit=true;sparks(new V3(-.25,.82,-3.1),18,{speed:2});tone(520,.4,.05);}if(sw<.5)this.hit=false;
   if(Math.random()<dt*14)emit(SPK,rnd(-1.2,1.2),rnd(.2,1.0),-3.95+rnd(-.6,.6),rnd(-.05,.05),rnd(.15,.45),rnd(-.05,.05),rnd(2,4),pick(SPC),-.05);}};
 function title(){const run=loadRun();E=null;B=null;TL=1;hud.hidden=true;$('#tg').hidden=true;closeSheet();if(bladeG.parent)bladeG.parent.remove(bladeG);if(mode&&MO[mode]&&MO[mode].exit&&mode!=='lobby')MO[mode].exit();mode=null;buildMyst(null);
  RIV.forEach(r=>{r.running=false;r.bar.visible=false;});setMode('lobby');$('#lobby').hidden=false;renderLobby();}
@@ -1231,7 +1249,7 @@ function renderLobby(){const st=SAVE,run=loadRun(),lvl=1+Math.floor(st.rep/10);
  else if(lobbyTab==='smith'){const lk=st.look||{};const row=(k)=>`<div class="sw">${LOOKS[k].map((c,i)=>`<button data-k="${k}" data-i="${i}" class="${(lk[k]||0)===i?'on':''}" style="background:#${c.toString(16).padStart(6,'0')}" aria-label="${k} ${i+1}"></button>`).join('')}</div>`;
   h=`<div class="lb-card"><h4>Name</h4><input id="lbNm" maxlength="18" value="${esc(st.name||'')}" placeholder="Your smith's name"></div><div class="lb-card"><h4>Shirt</h4>${row('shirt')}<h4>Apron</h4>${row('apron')}<h4>Skin</h4>${row('skin')}<h4>Cap</h4>${row('hat')}</div>`;}
  else if(lobbyTab==='career')h=`<div class="lb-card"><h4>Career</h4><div class="kv"><span>Cash</span><b>${money(st.cash)}</b><span>Titles</span><b>${st.wins}</b><span>Finals</span><b>${st.finals}</b><span>Episodes</span><b>${st.ep}</b><span>Premium steel</span><b>${STEELS.filter(x=>x.price>0&&st.steels.includes(x.id)).map(x=>x.code).join(', ')||'none'}</b></div></div>
-  <div class="lb-card"><h4>Controls</h4><p>${TOUCH?'Left thumb walks, right thumb looks, Use works a station. Tools are held by the handle: the hammer, drill and grinder work a little above your thumb so you can see the spot.':'WASD walks, drag looks, E uses, F blower, Q waits.'}</p></div>
+  <div class="lb-card"><h4>Controls</h4><p>${TOUCH?'Left thumb walks, right thumb looks, Use works a station. Tools are held by the handle: the hammer, drill and grinder work a little above your thumb so you can see the spot.':'WASD walks, drag looks, E uses, Q waits.'}</p></div>
   <div class="lb-card"><h4>Start over</h4><p>Wipes cash, upgrades, steel and titles.</p><button class="tag" id="lbReset">Reset career</button></div>`;
  side.innerHTML=h;
  side.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{SAVE.look=Object.assign({},SAVE.look,{[b.dataset.k]:+b.dataset.i});store();buildLobbyFig();lobbyFig.visible=true;renderLobby();});
@@ -1248,7 +1266,7 @@ function shop(){const st=SAVE;let h=`<h2>Workshop</h2><p>Cash on hand: <b style=
  sheet(h,{buy:k=>{const c=UPG[k].costs[SAVE.up[k]];if(c<=SAVE.cash){SAVE.cash-=c;SAVE.up[k]++;store();sfx.good();}shop();},steel:id=>{const s=steelById(id);if(s.price<=SAVE.cash){SAVE.cash-=s.price;SAVE.steels.push(id);store();sfx.good();}shop();},back:()=>{closeSheet();if(mode==='lobby')renderLobby();else title();},play:()=>{closeSheet();$('#lobby').hidden=true;startEpisode();}});}
 
 /* ================= pause, input ================= */
-function pause(){if(!E||paused||!sheetEl.hidden||!(E.clockOn||E.round===3))return;paused=true;loopVol('fire',0);loopVol('grind',0);loopVol('motor',0);FIRE.btn=false;keys={};
+function pause(){if(!E||paused||!sheetEl.hidden||!(E.clockOn||E.round===3))return;paused=true;loopVol('fire',0);loopVol('grind',0);loopVol('motor',0);keys={};
  sheet(`<h2>Paused</h2><p>The clock is stopped.</p><div class="row"><button class="btn hot" data-a="resume"><span>Back to the floor</span></button><button class="btn" data-a="exit"><span>Save and exit</span><small>resume later</small></button><button class="btn" data-a="quit"><span>Quit episode</span><small>counts as a round ${E.round} exit</small></button></div>`,{resume:()=>{paused=false;closeSheet();if(mode==='grind')loopVol('motor',.25);},exit:()=>{saveRun();paused=false;stopClock();if(mode&&MO[mode]&&MO[mode].exit)MO[mode].exit();mode=null;title();},quit:()=>{paused=false;E.you.alive=false;E.won=false;finishEpisode();}});}
 $('#pauseBtn').addEventListener('click',pause);
 function pos(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
@@ -1296,8 +1314,10 @@ const SPOT={
 };
 const STN={};const stationUser=k=>STN[k];
 function stationFree(k,r){const sp=SPOT[k];if(sp.multi)return true;if(sp.busy())return false;return !STN[k]||STN[k]===r;}
-const forgeSpot=r=>({p:[-6.75,r.z+.55],yaw:face(-.4,-.55)}),anvilSpot=r=>({p:[-6.0,r.z],yaw:face(-1,0)});
-function rackSpot(r){const pickable=RACK.filter(b=>!b.steel.bad&&b.steel.price===0);const b=pickable[(r.i*2+1)%pickable.length];return{p:[b.x,-5.2],yaw:face(0,-1),bar:b};}
+const ovenSpot=r=>{const dx=[-1.05,1.05,-1.5][r.i%3],dz=[-.55,-.55,-1.1][r.i%3];return{p:[OVEN.x+dx,OVEN.z+dz],yaw:face(-dx*.6,-dz)};};
+const woodSpot=r=>{const dx=[-.65,.65,0][r.i%3];return{p:[6.2+dx,5.15-(r.i%3===2?.6:0)],yaw:face(0,1)};};
+const forgeSpot=r=>({p:[r.sx,FORGE.z+1.0],yaw:face(0,-1)}),anvilSpot=r=>({p:[r.sx,ANV.z+.85],yaw:face(0,-1)});
+function rackSpot(r){const pickable=RACK.filter(b=>!b.steel.bad&&b.steel.price===0);const b=pickable[(r.i*2+1)%pickable.length];return{p:[b.x+.75,b.z],yaw:face(-1,0),bar:b};}
 function rWalk(spot,station){return{k:'walk',spot,station};}
 function rDo(anim,o){return Object.assign({k:'do',anim},o||{});}
 /* the bar's temperature: a 2,300°F fire brings it up, still air cools it (thinner = faster) */
@@ -1320,9 +1340,9 @@ function rivPlanR1(r,skipFrac=0){const real=10800/rCS(),c=r.c,sk=c.skill;
  return P_;}
 function rivPlanR2(r,skipFrac=0){const real=10800/rCS(),cycles=real>5000?2:1,rest=Math.max(300,real-cycles*3600/rCS())*.7;
  const P_=[];r.hasBar=true;r.barLoc='anvil';r.barT=70;r.prog=1;r.ovenT=0;r.temperT=[375,400,400,425][r.i%4];
- P_.push(rDo('reach',{dur:1.5,end:r=>{r.barLoc='hand';}}),rWalk(SPOT.oven,'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='oven';r.ovenT=0;}}),
-  rWalk(SPOT.wood,'wood'),rDo('pick',{dur:2,start:r=>{r.scales=true;}}),rWalk(SPOT.bench,'bench'),rDo('sand',{station:'bench',dur:rest*.12}),
-  rWalk(anvilSpot(r)),rDo('inspect',{until:r=>r.ovenT>=cycles*3600}),rWalk(SPOT.oven,'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='hand';r.tempered=true;}}),
+ P_.push(rDo('reach',{dur:1.5,end:r=>{r.barLoc='hand';}}),rWalk(ovenSpot(r),'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='oven';r.ovenT=0;}}),
+  rWalk(woodSpot(r),'wood'),rDo('pick',{dur:2,start:r=>{r.scales=true;}}),rWalk(SPOT.bench,'bench'),rDo('sand',{station:'bench',dur:rest*.12}),
+  rWalk(anvilSpot(r)),rDo('inspect',{until:r=>r.ovenT>=cycles*3600}),rWalk(ovenSpot(r),'oven'),rDo('reach',{dur:2,end:r=>{r.barLoc='hand';r.tempered=true;}}),
   rWalk(SPOT.grinder,'grinder'),rDo('grind',{station:'grinder',start:r=>{r.barLoc='grinder';},dur:rest*.32,end:r=>{r.barLoc='hand';r.ground=true;}}),
   rWalk(SPOT.bench,'bench'),rDo('sand',{station:'bench',start:r=>{r.barLoc='bench';},dur:rest*.22}),rDo('drill',{station:'bench',dur:rest*.16,end:r=>{r.barLoc='hand';r.handled=true;}}),
   rWalk(SPOT.grinder,'grinder'),rDo('grind',{station:'grinder',start:r=>{r.barLoc='grinder';},dur:rest*.12,end:r=>{r.barLoc='hand';r.sharp=true;}}),
@@ -1330,7 +1350,7 @@ function rivPlanR2(r,skipFrac=0){const real=10800/rCS(),cycles=real>5000?2:1,res
  if(skipFrac>0){P_.splice(0,Math.floor(P_.length*clamp(skipFrac,0,.9)));r.barLoc='hand';r.tempered=skipFrac>.4;}
  return P_;}
 function rSound(r,f){const d=cam.position.distanceTo(r.s.position);if(d<5&&TL===1)f();}
-function rivBlow(r,ph){const p=r.barLoc==='phammer'?new V3(PH.x,PH.die+.01,PH.z+.05):new V3(-6.6,.83,r.z);if(r.barT>1300)sparks(p,ph?16:12,{speed:2});const d=cam.position.distanceTo(p);if(TL===1&&d<12)clang(.5,r.barT<1500,clamp(.9/(d*d),0,.18));if(ph&&d<10&&TL===1)burst('lowpass',260,.2,clamp(.6/(d*d),0,.4));}
+function rivBlow(r,ph){const p=r.barLoc==='phammer'?new V3(PH.x,PH.die+.01,PH.z+.05):new V3(r.sx,.83,ANV.z);if(r.barT>1300)sparks(p,ph?16:12,{speed:2});const d=cam.position.distanceTo(p);if(TL===1&&d<12)clang(.5,r.barT<1500,clamp(.9/(d*d),0,.18));if(ph&&d<10&&TL===1)burst('lowpass',260,.2,clamp(.6/(d*d),0,.4));}
 /* set up every remaining rival at their own anvil for the start of a round */
 function rivSetup(round,skipFrac=0){for(const k in STN)delete STN[k];RIV.forEach(r=>{if(!r.c){r.s.visible=false;r.bar.visible=false;return;}
  r.s.visible=r.c.alive;r.bar.visible=false;r.hasBar=false;r.barLoc=null;r.step=null;r.anim='idle';r.blows=0;r.prog=0;r.forged=r.profiled=r.quenched=r.tempered=r.ground=r.handled=r.sharp=false;r.scales=false;r.running=false;
@@ -1369,8 +1389,8 @@ function rivBar(r){const b=r.bar;if(!r.hasBar||r.barLoc==='oven'){b.visible=fals
  const a=glowA(r.barT),c=heatRGB(r.barT);b.material.emissive.setRGB(c[0]/255*a,c[1]/255*a,c[2]/255*a);b.material.color.setHex(r.tempered?0x9aa0a8:r.quenched?0x5b5e64:0x4a494c);
  if(r.barLoc==='hand'){if(b.parent!==r.s.userData.hand){r.s.userData.hand.add(b);}b.position.set(0,0,L/2+.02);b.rotation.set(0,Math.PI/2,0);b.scale.set(L,1,1);return;}
  if(b.parent!==world)world.add(b);b.scale.set(L,1,1);b.rotation.set(0,0,0);
- if(r.barLoc==='forge'){b.position.set(-7.25,.86,r.z);b.rotation.y=0;}
- else if(r.barLoc==='anvil'){b.position.set(-6.6,.825,r.z);}
+ if(r.barLoc==='forge'){b.position.set(r.sx,.955,FORGE.z+.1+.3);b.rotation.y=Math.PI/2;}
+ else if(r.barLoc==='anvil'){b.position.set(r.sx,.825,ANV.z);}
  else if(r.barLoc==='phammer'){b.position.set(PH.x,PH.die+.006,PH.z+.05);}
  else if(r.barLoc==='grinder'){if(r.gsel==='grinder2'){b.position.set(GRD2.x,GRD2.y,GRD2.z+.06);b.rotation.set(Math.PI/2,0,0);}else{b.position.set(GRD.x-.06,GRD.y,GRD.z);b.rotation.set(Math.PI/2,Math.PI/2,0);}}
  else if(r.barLoc==='bench'){b.position.set(BEN.x-.15,BEN.y+.01,BEN.z+.3);b.rotation.y=Math.PI/2;}
@@ -1382,11 +1402,10 @@ const tgEl=$('#tg');
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(!paused){const dtw=dt*TL;
   CLKDT=Math.max(dtw,dt*CS());if(E&&E.clockOn){E.clock-=CLKDT;const c=Math.max(0,E.clock),el=$('#hClock');el.textContent=fmtClock(c);el.classList.toggle('low',c<=900);const ti=Math.ceil(c/Math.max(CS(),TL));if(ti<=10&&ti!==E.lastTick){E.lastTick=ti;sfx.tick();}if(E.clock<=0){E.clockOn=false;E.onUp&&E.onUp();}}
-  const up=SAVE.up.bellows;FIRE.f=clamp(FIRE.f+(FIRE.bellows?dtw*(1+.35*up):-dtw*.3),.08,1);fireT+=dtw;
-  const target=1500+950*FIRE.f+60*up;FIRE.Tf+=(target-FIRE.Tf)*Math.min(1,dtw*(.18+.05*up));
-  const fl=(FIRE.Tf-1550)/950+Math.sin(fireT*13)*.03+Math.sin(fireT*7.3)*.04;
-  forgeLight.intensity=1.0+2.6*fl;const fc=heatRGB(FIRE.Tf);forgeMouth.material.color.setRGB(fc[0]/255,fc[1]/255,fc[2]/255);bellowsArm.rotation.x=FIRE.bellows?-.25+Math.sin(fireT*10)*.25:0;
-  if(Math.random()<dt*(6+30*FIRE.f))emit(SPK,FORGE.x+rnd(-.25,.25),1.28,-4.78,rnd(-.1,.1),rnd(.3,1.2),rnd(.05,.3),rnd(.6,1.4),pick(SPC),-.3);
+  const up=SAVE.up.bellows;fireT+=dtw;FIRE.Tf+=(forgeTarget()-FIRE.Tf)*Math.min(1,dtw*.012);FIRE.f=clamp((FIRE.Tf-1900)/500,.1,1);
+  const fl=FIRE.f+Math.sin(fireT*13)*.03+Math.sin(fireT*7.3)*.04;
+  forgeLight.intensity=1.0+2.6*fl;const fc=heatRGB(FIRE.Tf);forgeMouth.material.color.setRGB(fc[0]/255,fc[1]/255,fc[2]/255);PF.port.material.color.setRGB(fc[0]/255,fc[1]/255,fc[2]/255);
+  if(Math.random()<dt*(6+30*FIRE.f))emit(SPK,FORGE.x+rnd(-.08,.08),1.06,FORGE.z+.36,rnd(-.1,.1),rnd(.3,1.2),rnd(.05,.3),rnd(.6,1.4),pick(SPC),-.3);
   if(AU.c)loopVol('fire',mode==='menu'?.03:clamp(.5-.06*Math.hypot(cam.position.x-FORGE.x,cam.position.z-FORGE.z),.02,.4)*(.3+FIRE.f),300+700*FIRE.f);
   if(B&&E&&!E.judging&&E.round<3)worldStep(dtw);
   saveT+=dt;if(saveT>5){saveT=0;if(E&&!E.judging&&(E.clockOn||E.round===3))saveRun();}
@@ -1398,13 +1417,14 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
    $('#tgLbl').textContent=ov?`tempering at ${B.temperT}°F`:(!welded()?'welding window':B.forged?'hardening window':'forging window')+` · tip ${fmtT(B.Ts[N-1])}`+(B.loc==='forge'?` · forge ${fmtT(FIRE.Tf)}`:'');}
   else tgEl.hidden=true;
   rivUpdate(dtw);
+  FLAMES.forEach((F,k)=>{const hot=F===PF?FIRE.f:.8;F.fl.forEach((m,j)=>{const t=fireT*9+k*3+j*1.7;m.scale.set(1+Math.sin(t)*.15,.7+hot*.6+Math.sin(t*1.7)*.25,1);m.material.opacity=.55+.35*Math.abs(Math.sin(t*2.3));m.position.y=1.08+m.scale.y*.08;m.lookAt(cam.position.x,m.position.y,cam.position.z);});});
   judgeFigs.forEach((j,i)=>{j.rotation.y=Math.PI+Math.sin(fireT*.4+i*2)*.15;});
   if(mode&&MO[mode]&&MO[mode].update)MO[mode].update(dt);
   camUpdate(dt);
   if(mode==='anvil'&&MO.anvil.shake>0){cam.position.x+=rnd(-1,1)*MO.anvil.shake;cam.position.y+=rnd(-1,1)*MO.anvil.shake;}
   poolUpdate(SPK,dt);poolUpdate(STM,dt);}
  R.render(SC,cam);requestAnimationFrame(frame);}
-window.__tba={get mode(){return mode;},title,GRIP,RIV,STN,rivSetup,rivStart,navPath,rivUpdate,inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
+window.__tba={get mode(){return mode;},title,GRIP,OIL,FIRE_:FIRE,RIV,STN,rivSetup,rivStart,navPath,rivUpdate,inch,avgTh,fi,sA,tgtX,spineX,get ff(){return E&&E.ff},set ff(v){E.ff=v},get B(){return B;},get E(){return E;},P,MO,IT,SAVE:()=>SAVE,bestIT,FIRE,cam,V3,CT,setTL:v=>{TL=v;},hrcNow,profileMatch,
  screenOf(v){const p=v.clone().project(cam);return[(p.x*.5+.5)*W,(-p.y*.5+.5)*H];},ANV,GRD,PH,TPOS,bladeMesh,HT,N,setMode,steelById,heatStep:dt=>heatStep(dt)};
 $('#loading').remove();splash();requestAnimationFrame(frame);
 /* Offline cache only for the website. Inside the Android app the files are already on the phone,
