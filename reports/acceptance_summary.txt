@@ -1,11 +1,11 @@
 LIVING TOWN V1 SLICE ACCEPTANCE RUN
-Generated 2026-11-29T22:19:58 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 6570 ms.
+Generated 2026-12-16T14:33:24 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 8300 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
-  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 137, "transfers": 23068 }.
+  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 136, "transfers": 22997 }.
 
 [PASS] At least one business was started by a Sim decision, with its start reason readable
-  22 businesses started by Sims. First: Taylor Construction, opened day 22 by Ryan Taylor. Reason in its history: "Opened by Ryan Taylor from home on Lot 7 (Main Street, residential). Reason: the city and landlords hire outside builders for everything, construction skill is 50, expects about $4,546 a month after costs. It cost $49,080 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $780, license $300. Funded with $8,635 of savings, a $40,444 SBA 7(a) loan at 11.5%. Run from home: a used truck, a trailer and tools, run from home."
+  21 businesses started by Sims. First: Taylor Construction, opened day 22 by Ryan Taylor. Reason in its history: "Opened by Ryan Taylor from home on Lot 7 (Main Street, residential). Reason: the city and landlords hire outside builders for everything, construction skill is 50, expects about $4,546 a month after costs. It cost $49,080 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $780, license $300. Funded with $8,635 of savings, a $40,444 SBA 7(a) loan at 11.5%. Run from home: a used truck, a trailer and tools, run from home."
 
 [PASS] At least one debt spiral reached a realistic resolution (repaying the arrears, bankruptcy, charge off, or estate) with its paper trail
   Debt #13: mortgage owed by Donald Brown to Prairie State Bank. Status: paid off.
@@ -18,7 +18,7 @@ Generated 2026-11-29T22:19:58 by tests/acceptance.gd. Seed 20261120, 365 days. M
 
 [PASS] A petition came from real unmet need data, and the mayor's response measurably changed what happened next
   Petition: "We need a grocery store in town". Why: 30 of 30 households drive to the next town for groceries, about 109 minutes round trip, and the gas money leaves town. Started by Linda Martinez, 16 signatures, suggested site Lot 26 (Main Street, commercial).
-    With the response (run A): groceries: Thompson Foods opened day 316 on the incentive lot; Perez Fresh Market opened day 317 on the incentive lot; Anderson Market opened day 273; Harris Fresh Market opened day 316. Petition status: resolved. Signers' trust in the city: 69.7.
+    With the response (run A): groceries: Thompson Foods opened day 317 on the incentive lot; Perez Fresh Market opened day 318 on the incentive lot; Anderson Market opened day 273; Brown Market opened day 306. Petition status: resolved. Signers' trust in the city: 69.7.
     Without a response (run B, same seed): groceries: none. Petition status: submitted. Signers' trust in the city: 59.1.
 
 [PASS] A contract was bid, awarded, and built in stages, and its quality persists and sets the next repair need
@@ -28,7 +28,6 @@ Generated 2026-11-29T22:19:58 by tests/acceptance.gd. Seed 20261120, 365 days. M
       Day 3: The mayor sent it out to bid for 14 days on these terms: Standard. Budget ceiling $130,500.
       Day 17: Bidding closed with 3 bids.
       Day 17: Awarded to Riverbend Contractors for $89,289, 55 days promised. It was the cheapest bid.
-      Day 18: Stage: tearing out old pavement.
       Day 32: Stage: laying the road base.
       Day 40: Riverbend Contractors offered city clerk Timothy Ramirez a $2,869 "thank you". The clerk refused and wrote it down.
       Day 54: Stage: paving.
@@ -40,10 +39,10 @@ Generated 2026-11-29T22:19:58 by tests/acceptance.gd. Seed 20261120, 365 days. M
   
 
 [PASS] Replaying the seed plus the logged mayor actions gives the same town
-  Run A hash 3297472188, replay hash 3297472188, 3 actions replayed.
+  Run A hash 354854103, replay hash 354854103, 3 actions replayed.
 
 [PASS] Saving on day 180 and loading the save reaches the same day 365 town
-  Save OK, load OK, loaded run hash 3297472188, straight run hash 3297472188.
+  Save OK, load OK, loaded run hash 354854103, straight run hash 354854103.
 
 [PASS] No em dashes in generated player facing text
   0 lines checked problems: []
@@ -65,66 +64,64 @@ Town: Prairie Hollow. Seed 20261120. Day 365 (Monday, December 31, Year 1).
 PEOPLE
   Population: 73 at start, 89 now.
   Births 0, deaths 0, moved in 17, moved out 1, marriages 0.
-  Working age adults 53, employed 51, unemployment 3%, local jobs 29 (was 0).
-  Hires 221, layoffs 13, quits 231. Homeless now: 0. Evictions: 0.
-  Average happiness 83.2, approval of the city 71.1.
+  Working age adults 53, employed 51, unemployment 3%, local jobs 31 (was 0).
+  Hires 225, layoffs 14, quits 234. Homeless now: 0. Evictions: 0.
+  Average happiness 82.5, approval of the city 70.8.
 
 BUSINESSES
-  Opened 20, closed 4, open now 18. Founding attempts that could not raise money: 7. Times a Sim looked and said no: 90.
+  Opened 19, closed 4, open now 17. Founding attempts that could not raise money: 7. Times a Sim looked and said no: 92.
   - Taylor Construction (construction, sole), opened day 22 by Ryan Taylor. Closed day 171: the owner's bankruptcy. The trustee sold what it had.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 50, expects about $4,546 a month after costs. It cost $49,080 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $780, license $300. Funded with $8,635 of savings, a $40,444 SBA 7(a) loan at 11.5%. Run from home: a used truck, a trailer and tools, run from home.
   - Perez Little Ones (childcare, sole), opened day 28 by Diane Perez. Closed day 171: the owner's bankruptcy. The trustee sold what it had.
       Start reason: people here need child care and nobody local offers it, teaching skill is 40, expects about $1,875 a month after costs. It cost $6,980 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $780, license $200. Funded with $1,344 of savings, a $5,635 SBA 7(a) loan at 11.7%. Run from home: a licensed home daycare.
-  - Brown Lodge (hotel, sole), opened day 195 by William Brown. Open, 2 staff, cash $27,532, reputation 58.
+  - Brown Lodge (hotel, sole), opened day 195 by William Brown. Open, 2 staff, cash $27,548, reputation 58.
       Start reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 65, expects about $12,400 a month after costs. It cost $479,500 in all: a 2100 square foot building $381,150, equipment $81,000, opening stock $1,750, three months of cash to get started $15,300, license $300. Funded with $6,668 of savings, $472,831 from outside investors for a 98% share.
-  - Thompson Repair (repair_shop, sole), opened day 57 by Gary Thompson. Open, 1 staff, cash $1,389, reputation 58.
+  - Thompson Repair (repair_shop, sole), opened day 57 by Gary Thompson. Open, 1 staff, cash $5,478, reputation 58.
       Start reason: the town spent $3,694 last month on car and home repairs out of town, repair skill is 73, expects about $2,036 a month after costs. It cost $24,980 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $780, license $200. Funded with $9,567 of savings, a $15,412 bank loan at 9.9%. Run from home: tools and a lift in the home garage.
   - Harris Motel (hotel, llc), opened day 213 by William Harris. Open, 2 staff, cash $22,972, reputation 57.
       Start reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 76, expects about $16,560 a month after costs. It cost $479,500 in all: a 2100 square foot building $381,150, equipment $81,000, opening stock $1,750, three months of cash to get started $15,300, license $300. Funded with $12,112 of savings, $467,387 from outside investors for a 97% share.
-  - Taylor Diner (cafe, llc), opened day 254 by Lucy Taylor. Open, 0 staff, cash $8,976, reputation 74.
+  - Taylor Diner (cafe, llc), opened day 254 by Lucy Taylor. Open, 0 staff, cash $8,760, reputation 73.
       Start reason: there is nowhere in town to sit down and eat, cooking skill is 45, expects about $4,007 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $14,514 of savings, $133,079 from outside investors for a 90% share.
-  - Martinez Kitchen (cafe, sole), opened day 261 by Linda Martinez. Open, 0 staff, cash $3,140, reputation 68.
+  - Martinez Kitchen (cafe, sole), opened day 261 by Linda Martinez. Open, 0 staff, cash $3,579, reputation 68.
       Start reason: there is nowhere in town to sit down and eat, cooking skill is 33, expects about $5,503 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $15,102 of savings, a $132,491 SBA 7(a) loan at 11.8%.
   - Rodriguez Hauling (trucking, sole), opened day 103 by Walt Rodriguez. Closed day 244: Walt decided to cut losses after 7 losing months.
       Start reason: people here need freight and nobody local offers it, logistics skill is 48, expects about $1,679 a month after costs. It cost $123,080 in all: equipment $120,000, opening stock $2,000, three months of cash to get started $780, license $300. Funded with $12,874 of savings, $110,205 from outside investors for a 89% share. Run from home: one used semi parked in the yard.
-  - Brown Kitchen (cafe, sole), opened day 325 by Lucy Brown. Open, 1 staff, cash $4,286, reputation 59.
+  - Brown Kitchen (cafe, sole), opened day 326 by Lucy Brown. Open, 1 staff, cash $5,191, reputation 59.
       Start reason: there is nowhere in town to sit down and eat, cooking skill is 32, expects about $4,444 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $18,177 of savings, a $129,416 SBA 7(a) loan at 11.4%.
-  - Thompson Foods (grocery, sole), opened day 316 by Linda Thompson. Open, 1 staff, cash $22,133, reputation 59.
+  - Thompson Foods (grocery, sole), opened day 317 by Linda Thompson. Open, 1 staff, cash $22,362, reputation 56.
       Start reason: 31 of 31 households drive about 80 minutes round trip for groceries, retail skill is 34, expects about $176 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $12,625 of savings, a $10,000 city grant, a $341,897 bank loan with a city guarantee at 10.4%.
-  - Fischer Coffee House (cafe, sole), opened day 349 by Sara Fischer. Open, 1 staff, cash $7,587, reputation 56.
+  - Fischer Coffee House (cafe, sole), opened day 350 by Sara Fischer. Open, 1 staff, cash $7,571, reputation 56.
       Start reason: there is nowhere in town to sit down and eat, cooking skill is 48, expects about $3,249 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $30,503 of savings, a $117,090 bank loan at 9.8%.
-  - Nelson Coffee House (cafe, sole), opened day 250 by David Nelson. Open, 0 staff, cash $5,514, reputation 74.
+  - Nelson Coffee House (cafe, sole), opened day 250 by David Nelson. Open, 0 staff, cash $5,580, reputation 73.
       Start reason: there is nowhere in town to sit down and eat, cooking skill is 29, expects about $6,609 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $15,125 of savings, a $132,468 SBA 7(a) loan at 10.7%.
   - Brown Builders (construction, sole), opened day 156 by Donald Brown. Closed day 293: the owner's bankruptcy. The trustee sold what it had.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 46, expects about $6,625 a month after costs. It cost $49,080 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $780, license $300. Funded with $8,253 of savings, a $40,826 SBA 7(a) loan at 10.8%. Run from home: a used truck, a trailer and tools, run from home.
-  - Martin Day Care (childcare, sole), opened day 179 by Sara Martin. Open, 1 staff, cash $0, reputation 59.
+  - Martin Day Care (childcare, sole), opened day 179 by Sara Martin. Open, 2 staff, cash $0, reputation 58.
       Start reason: the town spent $4,539 last month on child care out of town, teaching skill is 75, expects about $3,123 a month after costs. It cost $6,980 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $780, license $200. Funded with $6,980 of savings. Run from home: a licensed home daycare.
-  - Perez Fresh Market (grocery, sole), opened day 317 by Kevin Perez. Open, 1 staff, cash $23,724, reputation 54.
+  - Perez Fresh Market (grocery, sole), opened day 318 by Kevin Perez. Open, 1 staff, cash $24,648, reputation 55.
       Start reason: 32 of 32 households drive about 74 minutes round trip for groceries, retail skill is 35, expects about $845 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $13,821 of savings, a $10,000 city grant, a $340,700 bank loan with a city guarantee at 10.7%.
-  - Ramirez Realty (real_estate, sole), opened day 362 by Timothy Ramirez. Open, 0 staff, cash $780, reputation 55.
+  - Ramirez Realty (real_estate, sole), opened day 360 by Timothy Ramirez. Open, 0 staff, cash $780, reputation 55.
       Start reason: the town spent $16,140 last month on help buying and selling houses out of town, finance skill is 52, expects about $10,059 a month after costs. It cost $78,980 in all: a 400 square foot building $72,600, equipment $5,400, three months of cash to get started $780, license $200. Funded with $15,616 of savings, a $63,363 SBA 7(a) loan at 11.1%.
   - Perez Realty (real_estate, llc), opened day 230 by Leon Perez. Open, 0 staff, cash $0, reputation 55.
       Start reason: the town spent $16,140 last month on help buying and selling houses out of town, finance skill is 67, expects about $8,332 a month after costs. It cost $3,980 in all: equipment $3,000, three months of cash to get started $780, license $200. Funded with $3,980 of savings. Run from home: a home office and a car.
-  - Jones Trucking (trucking, sole), opened day 270 by Kenneth Jones. Open, 2 staff, cash $334, reputation 55.
+  - Jones Trucking (trucking, sole), opened day 270 by Kenneth Jones. Open, 2 staff, cash $206, reputation 55.
       Start reason: people here need freight and nobody local offers it, logistics skill is 41, expects about $4,200 a month after costs. It cost $123,080 in all: equipment $120,000, opening stock $2,000, three months of cash to get started $780, license $300. Funded with $17,553 of savings, a $105,526 SBA 7(a) loan at 11.0%. Run from home: one used semi parked in the yard.
   - Anderson Market (grocery, sole), opened day 273 by Joshua Anderson. Open, 0 staff, cash $29,172, reputation 55.
       Start reason: 33 of 33 households drive about 74 minutes round trip for groceries, retail skill is 37, expects about $72 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $8,184 of savings, a $10,000 city grant, a $346,337 bank loan with a city guarantee at 10.7%.
   - Clark Builders (construction, sole), opened day 291 by Diane Clark. Open, 2 staff, cash $0, reputation 55.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 33, expects about $9,813 a month after costs. It cost $49,080 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $780, license $300. Funded with $6,526 of savings, a $42,553 SBA 7(a) loan at 10.9%. Run from home: a used truck, a trailer and tools, run from home.
-  - Harris Fresh Market (grocery, sole), opened day 316 by June Harris. Open, 0 staff, cash $29,172, reputation 55.
-      Start reason: 34 of 34 households drive about 75 minutes round trip for groceries, retail skill is 24, expects about $154 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $35,735 of savings, a $10,000 city grant, a $318,786 bank loan with a city guarantee at 10.7%.
-  - Anderson Child Care (childcare, sole), opened day 363 by Beth Anderson. Open, 0 staff, cash $0, reputation 55.
-      Start reason: the town spent $1,733 last month on child care out of town, teaching skill is 40, expects about $2,917 a month after costs. It cost $6,980 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $780, license $200. Funded with $2,097 of savings, a $4,882 bank loan at 9.9%. Run from home: a licensed home daycare.
+  - Brown Market (grocery, sole), opened day 306 by Carol Brown. Open, 0 staff, cash $29,172, reputation 55.
+      Start reason: 34 of 34 households drive about 75 minutes round trip for groceries, retail skill is 86, expects about $1,038 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $15,496 of savings, a $10,000 city grant, a $339,025 bank loan with a city guarantee at 10.3%.
 
 DEBT AND CREDIT
-  Debt records: 118 total, 103 active, $6,662,196 owed now.
-  By status: current 99, paid off 4, discharged in bankruptcy 6, followed the debtor out of town 5, 60 days late 2, 30 days late 2.
-  Loans made 17, denied 19. Paid off 2. Charged off 0. Repossessions 4. Foreclosures 0.
+  Debt records: 114 total, 99 active, $6,653,468 owed now.
+  By status: current 95, paid off 4, discharged in bankruptcy 6, in collections 1, followed the debtor out of town 5, 60 days late 2, 30 days late 1.
+  Loans made 16, denied 23. Paid off 2. Charged off 0. Repossessions 4. Foreclosures 0.
   Bankruptcies 3 (liquidation 3, repayment plan 0). Estates settled 0.
-  Prairie State Bank: lending tightness 0.25, losses in the last year about $16,809.
+  Prairie State Bank: lending tightness 0.25, losses in the last year about $16,807.
 
 CITY
-  City cash $213,886 (was $150,000). Income last 12 months $319,430, spending $249,778. Credit standing A.
+  City cash $230,172 (was $150,000). Income last 12 months $296,178, spending $250,158. Credit standing A.
   Petitions 5. Projects finished 19. Protests 0. Thefts 0.
   - Petition "We need a grocery store in town": 16 signers, status resolved.
   - Petition "Build a school here so our kids stop riding the bus for an hour": 11 signers, status submitted.
@@ -140,45 +137,44 @@ CITY
   - Project "The Perez family's house": done, quality 43.
   - Project "Martinez Kitchen: a 500 square foot building": done, quality 30.
   - Project "The Martin family's house": done, quality 37.
-  - Project "Brown Kitchen: a 500 square foot building": done, quality 34.
-  - Project "Thompson Foods: a 1400 square foot building": done, quality 48.
-  - Project "Fischer Coffee House: a 500 square foot building": done, quality 38.
+  - Project "Brown Kitchen: a 500 square foot building": done, quality 30.
+  - Project "Thompson Foods: a 1400 square foot building": done, quality 41.
+  - Project "Fischer Coffee House: a 500 square foot building": done, quality 44.
   - Project "Nelson Coffee House: a 500 square foot building": done, quality 71.
   - Project "The Johnson family's house": done, quality 22.
-  - Project "The White family's house": done, quality 26.
-  - Project "Perez Fresh Market: a 1400 square foot building": done, quality 67.
-  - Project "The Martinez family's house": done, quality 38.
-  - Project "The Harris family: put in central air": done, quality 60.
-  - Project "Ramirez Realty: a 400 square foot building": done, quality 20.
+  - Project "The White family's house": done, quality 21.
+  - Project "Perez Fresh Market: a 1400 square foot building": done, quality 74.
+  - Project "The Martinez family's house": done, quality 42.
+  - Project "The Harris family: put in central air": done, quality 77.
+  - Project "Ramirez Realty: a 400 square foot building": done, quality 22.
   - Project "Anderson Market: a 1400 square foot building": building.
   - Project "The Hanson family's house": building.
   - Project "The Brown family's house": building.
   - Project "The Robinson family: build a back deck": building.
-  - Project "The Nelson family's house": building.
-  - Project "Harris Fresh Market: a 1400 square foot building": building.
+  - Project "Brown Market: a 1400 square foot building": building.
+  - Project "The Schmidt family's house": building.
+  - Project "The Fischer family's house": building.
 
 MONEY CHECK
-  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 23068.
-  Across the town line this run: $3,773,562 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
+  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 22997.
+  Across the town line this run: $3,619,740 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
 
 SAMPLE LIVES (last entries of their history logs)
 Diane Perez, adult ordinary, 50. alive.
-  Day 180: Paycheck from Thompson Repair came up short: $0 of $650.
-  Day 180: Left the job as mechanic. Reason: the paychecks stopped coming in full.
-  Day 182: Hired at Martin Day Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
   Day 208: Paycheck from Martin Day Care came up short: $0 of $550.
   Day 208: Left the job as child care worker. Reason: the paychecks stopped coming in full.
   Day 210: Hired at Martin Day Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 327: Paycheck from Martin Day Care came up short: $516 of $550.
+  Day 327: Paycheck from Martin Day Care came up short: $464 of $550.
   Day 327: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 329: Hired at Thompson Repair as a mechanic. Reason: kept looking and the owner picked them from the applicants.
-  Day 334: Paycheck from Thompson Repair came up short: $0 of $650.
-  Day 334: Left the job as mechanic. Reason: the paychecks stopped coming in full.
-  Day 336: Hired at Thompson Repair as a mechanic. Reason: kept looking and the owner picked them from the applicants.
+  Day 329: Hired at Martin Day Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
+  Day 334: Paycheck from Martin Day Care came up short: $0 of $550.
+  Day 334: Left the job as child care worker. Reason: the paychecks stopped coming in full.
+  Day 336: Hired at Martin Day Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
+  Day 362: Paycheck from Martin Day Care came up short: $0 of $550.
+  Day 362: Left the job as child care worker. Reason: the paychecks stopped coming in full.
+  Day 364: Hired at Thompson Repair as a mechanic. Reason: kept looking and the owner picked them from the applicants.
 
 Kevin Perez, adult gambler, 47. alive.
-  Day 288: Hired at Brown Builders as a construction worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 292: Paycheck from Brown Builders came up short: $0 of $720.
   Day 292: Left the job as construction worker. Reason: the paychecks stopped coming in full.
   Day 295: Hired at Clark Builders as a construction worker. Reason: kept looking and the owner picked them from the applicants.
   Day 299: Paycheck from Clark Builders came up short: $0 of $720.
@@ -188,7 +184,9 @@ Kevin Perez, adult gambler, 47. alive.
   Day 306: Left the job as construction worker. Reason: the paychecks stopped coming in full.
   Day 309: Applied for work again with no luck. Unemployed for 3 days.
   Day 313: Started getting $75 a week in city unemployment support.
-  Day 317: Opened Perez Fresh Market. 32 of 32 households drive about 74 minutes round trip for groceries, retail skill is 35, expects about $845 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $13,821 of savings, a $10,000 city grant, a $340,700 bank loan with a city guarantee at 10.7%.
+  Day 316: Hired at Clark Builders as a construction worker. Reason: kept looking and the owner picked them from the applicants.
+  Day 318: Left the job as construction worker. Reason: started a business.
+  Day 318: Opened Perez Fresh Market. 32 of 32 households drive about 74 minutes round trip for groceries, retail skill is 35, expects about $845 a month after costs, the city published this need with incentives. It cost $364,522 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $8,172, license $250. Funded with $13,821 of savings, a $10,000 city grant, a $340,700 bank loan with a city guarantee at 10.7%.
 
 Sara Fischer, adult ordinary, 62. alive.
   Day 30: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 48, expects about $5,942 a month after costs. Will look at the numbers again for a few weeks before deciding.
@@ -201,8 +199,8 @@ Sara Fischer, adult ordinary, 62. alive.
   Day 114: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 48, expects about $5,289 a month after costs. Will look at the numbers again for a few weeks before deciding.
   Day 135: Decided to start Fischer Coffee House and hired builders for the building. Reason: there is nowhere in town to sit down and eat, cooking skill is 48, expects about $3,249 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $30,503 of savings, a $117,090 bank loan at 9.8%.
   Day 318: Spent the weekends doing it themselves: build a back deck, $7,500 in materials. Reason: summer evenings with friends.
-  Day 349: Left the job as construction laborer. Reason: started a business.
-  Day 349: Opened Fischer Coffee House. there is nowhere in town to sit down and eat, cooking skill is 48, expects about $3,249 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $30,503 of savings, a $117,090 bank loan at 9.8%.
+  Day 350: Left the job as construction laborer. Reason: started a business.
+  Day 350: Opened Fischer Coffee House. there is nowhere in town to sit down and eat, cooking skill is 48, expects about $3,249 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $30,503 of savings, a $117,090 bank loan at 9.8%.
 
 Lucy Brown, adult gambler, 49. alive.
   Day 0: Works outside town as a truck driver and drives 36 minutes each way. Reason: there are no local jobs yet.
@@ -213,7 +211,7 @@ Lucy Brown, adult gambler, 49. alive.
   Day 88: Looked at starting a cafe and decided against it. Reason: 1 like it closed here in the last three years.
   Day 95: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 32, expects about $4,390 a month after costs. Will look at the numbers again for a few weeks before deciding.
   Day 123: Decided to start Brown Kitchen and hired builders for the building. Reason: there is nowhere in town to sit down and eat, cooking skill is 32, expects about $4,444 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $18,177 of savings, a $129,416 SBA 7(a) loan at 11.4%.
-  Day 325: Left the job as truck driver. Reason: started a business.
-  Day 325: Opened Brown Kitchen. there is nowhere in town to sit down and eat, cooking skill is 32, expects about $4,444 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $18,177 of savings, a $129,416 SBA 7(a) loan at 11.4%.
+  Day 326: Left the job as truck driver. Reason: started a business.
+  Day 326: Opened Brown Kitchen. there is nowhere in town to sit down and eat, cooking skill is 32, expects about $4,444 a month after costs. It cost $147,594 in all: a 500 square foot building $90,750, equipment $47,250, opening stock $1,750, three months of cash to get started $7,644, license $200. Funded with $18,177 of savings, a $129,416 SBA 7(a) loan at 11.4%.
 
 RESULT: ALL GATES PASS
