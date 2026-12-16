@@ -281,7 +281,7 @@ func _batch_add(pm: PrimitiveMesh, key: String, xf: Transform3D, c: Color, glow:
 	if batch_linear:
 		c = c.srgb_to_linear()
 	if not _prim_cache.has(key):
-		_prim_cache[key] = pm.get_mesh_arrays()
+		_prim_cache[key] = _faceted(pm.get_mesh_arrays()) if key != "box" else pm.get_mesh_arrays()
 	var arrs: Array = _prim_cache[key]
 	var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL]
@@ -305,6 +305,35 @@ func _batch_add(pm: PrimitiveMesh, key: String, xf: Transform3D, c: Color, glow:
 			_bn.append((nb * nn).normalized())
 		for k in idx:
 			_bi.append(base + k)
+
+
+## The low-poly look: every triangle gets its own corners and one flat normal,
+## so round parts (posts, tanks, bushes, roofs) read as cut facets, not smooth.
+func _faceted(arrs: Array) -> Array:
+	var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrs[Mesh.ARRAY_INDEX]
+	var nv: PackedVector3Array = PackedVector3Array()
+	var nn: PackedVector3Array = PackedVector3Array()
+	var ni: PackedInt32Array = PackedInt32Array()
+	var t: int = 0
+	while t + 2 < idx.size():
+		var a: Vector3 = verts[idx[t]]
+		var b: Vector3 = verts[idx[t + 1]]
+		var c: Vector3 = verts[idx[t + 2]]
+		var n: Vector3 = (c - a).cross(b - a)
+		if n.length_squared() > 0.0:
+			n = n.normalized()
+			for v in [a, b, c]:
+				ni.append(nv.size())
+				nv.append(v)
+				nn.append(n)
+		t += 3
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = nv
+	out[Mesh.ARRAY_NORMAL] = nn
+	out[Mesh.ARRAY_INDEX] = ni
+	return out
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, glow: bool = false, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -337,6 +366,9 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, glow: bool = fa
 func _roof(parent: Node3D, size: Vector3, pos: Vector3, c: Color, yaw: float = 0.0) -> MeshInstance3D:
 	if _snow:
 		c = c.lerp(Color(0.93, 0.95, 0.98), 0.8)
+	# eaves: a house-sized roof hangs a little past its walls, as real ones do
+	if size.x >= 4.0 and size.z >= 4.0:
+		size += Vector3(0.7, 0.0, 0.7)
 	if _batching:
 		_batch_add(PrismMesh.new(), "prism", Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(size), pos), c, false)
 		return null
@@ -379,8 +411,8 @@ func _ball(parent: Node3D, r: float, pos: Vector3, c: Color) -> MeshInstance3D:
 		var su: SphereMesh = SphereMesh.new()
 		su.radius = 0.5
 		su.height = 1.0
-		su.radial_segments = 10
-		su.rings = 6
+		su.radial_segments = 8
+		su.rings = 4
 		_batch_add(su, "ball", Transform3D(Basis().scaled(Vector3.ONE * r * 2.0), pos), c, false)
 		return null
 	var mi: MeshInstance3D = MeshInstance3D.new()
@@ -849,8 +881,11 @@ func _build_land() -> void:
 				var nrm: Vector3 = (b - a).cross(cc - a).normalized()
 				if nrm.y < 0.0:
 					nrm = -nrm
+				var fc: Color = (cols[idx[tri[0]]] + cols[idx[tri[1]]] + cols[idx[tri[2]]]) / 3.0
+				var jit: float = (fposmod(sin(x0 * 0.123 + z0 * 0.311 + float(tri[1])) * 4375.85, 1.0) - 0.5) * 0.045
+				fc = Color(fc.r + jit, fc.g + jit, fc.b + jit * 0.6)
 				for q in tri:
-					st.set_color(cols[idx[q]])
+					st.set_color(fc)
 					st.set_normal(nrm)
 					st.add_vertex(pts[q] + Vector3(0, -0.3, 0))
 	land_mi = MeshInstance3D.new()
@@ -936,31 +971,10 @@ func _animal(kind: String, at: Vector2, rng: RandomNumberGenerator) -> void:
 	_animal_n += 1
 	n.set_meta("phase", rng.randf() * 100.0)
 	wildlife_root.add_child(n)
-	match kind:
-		"deer":
-			_box(n, Vector3(0.5, 0.8, 1.4), Vector3(0, 1.0, 0), Color(0.55, 0.38, 0.22))
-			_box(n, Vector3(0.3, 0.6, 0.3), Vector3(0, 1.6, 0.75), Color(0.55, 0.38, 0.22))
-			for lx in [-0.18, 0.18]:
-				for lz in [-0.5, 0.5]:
-					_box(n, Vector3(0.1, 0.7, 0.1), Vector3(lx, 0.35, lz), Color(0.4, 0.28, 0.16))
-		"elk":
-			_box(n, Vector3(0.7, 1.1, 2.0), Vector3(0, 1.4, 0), Color(0.45, 0.32, 0.2))
-			_box(n, Vector3(0.4, 0.8, 0.4), Vector3(0, 2.2, 1.0), Color(0.35, 0.25, 0.16))
-			for lx in [-0.25, 0.25]:
-				_box(n, Vector3(0.08, 0.6, 0.08), Vector3(lx, 2.8, 1.0), Color(0.8, 0.75, 0.6))
-			for lx in [-0.25, 0.25]:
-				for lz in [-0.7, 0.7]:
-					_box(n, Vector3(0.14, 0.9, 0.14), Vector3(lx, 0.45, lz), Color(0.3, 0.22, 0.14))
-		"goat":
-			_box(n, Vector3(0.45, 0.6, 1.0), Vector3(0, 0.8, 0), Color(0.92, 0.92, 0.9))
-			_box(n, Vector3(0.25, 0.35, 0.3), Vector3(0, 1.2, 0.55), Color(0.92, 0.92, 0.9))
-		"duck":
-			_box(n, Vector3(0.3, 0.2, 0.5), Vector3(0, 0.22, 0), Color(0.45, 0.35, 0.25))
-			_box(n, Vector3(0.15, 0.18, 0.15), Vector3(0, 0.42, 0.22), Color(0.1, 0.45, 0.2))
-		"pheasant":
-			_box(n, Vector3(0.25, 0.25, 0.55), Vector3(0, 0.35, 0), Color(0.65, 0.3, 0.12))
-			_box(n, Vector3(0.12, 0.2, 0.12), Vector3(0, 0.55, 0.25), Color(0.15, 0.4, 0.25))
-			_box(n, Vector3(0.05, 0.05, 0.5), Vector3(0, 0.4, -0.5), Color(0.55, 0.4, 0.2))
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = LowPoly.animal(kind)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
 
 
 func _move_wildlife(delta: float) -> void:
@@ -1042,7 +1056,8 @@ func _build_forest() -> void:
 						blocked = true
 						break
 				if not blocked:
-					var tr: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.8, 1.35)), Vector3(px, h, pz))
+					var turn: float = fposmod(px * 0.731 + pz * 1.37, TAU)
+					var tr: Transform3D = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * rng.randf_range(0.8, 1.35)), Vector3(px, h, pz))
 					if on_hill or rng.randf() < 0.55:
 						pines.append(tr)
 					else:
@@ -1057,38 +1072,19 @@ func _build_forest() -> void:
 func _tree_batch(xfs: Array, pine: bool) -> MultiMeshInstance3D:
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var m: Mesh
+	var leaf: Color
+	var bare: bool = false
 	if pine:
-		var cone: CylinderMesh = CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = 2.2
-		cone.height = 9.0
-		cone.radial_segments = 6
-		m = cone
+		leaf = Color(0.13, 0.31, 0.17) if not _snow else Color(0.66, 0.74, 0.7)
 	else:
-		var ball: SphereMesh = SphereMesh.new()
-		ball.radius = 2.6
-		ball.height = 4.6
-		ball.radial_segments = 6
-		ball.rings = 4
-		m = ball
-	mm.mesh = m
+		leaf = _leaf_color()
+		bare = _season == "Winter"
+	mm.mesh = LowPoly.tree(pine, leaf, bare)
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
-		var tr: Transform3D = xfs[i]
-		tr.origin += Vector3(0, 4.5 if pine else 4.0, 0)
-		mm.set_instance_transform(i, tr)
+		mm.set_instance_transform(i, xfs[i])
 	var mi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	if pine:
-		mat.albedo_color = Color(0.16, 0.32, 0.18) if not _snow else Color(0.6, 0.68, 0.64)
-	else:
-		mat.albedo_color = _leaf_color()
-		if _season == "Winter" and not _snow:
-			mat.albedo_color = Color(0.4, 0.33, 0.25)
-	mat.roughness = 0.9
-	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_root.add_child(mi)
 	return mi
@@ -2037,28 +2033,18 @@ func _refresh_tier() -> void:
 		_update_sim_look(sim_nodes[cid], w.cit(cid))
 
 
+const PeopleLook = preload("res://town/people_look.gd")
+const LowPoly = preload("res://town/low_poly.gd")
+
+
 func _make_sim(c: Dictionary) -> Node3D:
 	var n: Node3D = Node3D.new()
 	n.set_meta("cid", int(c["id"]))
 	people_root.add_child(n)
-	var body: MeshInstance3D = MeshInstance3D.new()
-	var cm: CapsuleMesh = CapsuleMesh.new()
-	cm.radius = 0.28
-	cm.height = 1.2
-	body.mesh = cm
+	# the person: a low-poly rig built from their looks, job and the season
+	var body: Node3D = Node3D.new()
 	body.name = "Body"
 	n.add_child(body)
-	var head: MeshInstance3D = _ball(n, 0.2, Vector3.ZERO, Color.WHITE)
-	head.name = "Head"
-	var hair: MeshInstance3D = _ball(n, 0.21, Vector3.ZERO, Color.BLACK)
-	hair.name = "Hair"
-	# a face, so you can tell which way a Sim is looking
-	var face: Node3D = Node3D.new()
-	face.name = "Face"
-	n.add_child(face)
-	for x in [-0.075, 0.075]:
-		_ball(face, 0.035, Vector3(x, 0.03, 0.175), Color(0.08, 0.08, 0.1))
-	_ball(face, 0.03, Vector3(0, -0.03, 0.2), Color(0.85, 0.6, 0.5))
 	var car: Node3D = Node3D.new()
 	car.name = "Car"
 	n.add_child(car)
@@ -2067,6 +2053,7 @@ func _make_sim(c: Dictionary) -> Node3D:
 	car.visible = false
 	n.set_meta("from", Vector3.ZERO)
 	n.set_meta("to", Vector3.ZERO)
+	n.set_meta("look_key", "")
 	return n
 
 
@@ -2075,54 +2062,19 @@ func _update_sim_look(n: Node3D, c: Dictionary) -> void:
 	var looks: Dictionary = c["looks"]
 	var h: float = 1.75 * float(looks["height"])
 	if age < 2:
-		h = 0.55
+		h = 0.6
 	elif age < 13:
-		h = 0.75 + float(age) * 0.07
+		h = 0.8 + float(age) * 0.065
 	elif age < 18:
 		h = 1.45 + float(age - 13) * 0.05
 	elif age >= 70:
 		h *= 0.95
-	var bw: float = float(looks["build"])
-	var body: MeshInstance3D = n.get_node("Body")
-	body.scale = Vector3(bw * h / 1.75, h / 1.75, bw * h / 1.75)
-	body.position = Vector3(0, h * 0.4, 0)
-	var head: MeshInstance3D = n.get_node("Head")
-	head.scale = Vector3.ONE * clampf(h / 1.75, 0.6, 1.0) * (1.25 if age < 6 else 1.0)
-	head.position = Vector3(0, h * 0.85, 0)
-	head.material_override = _mat(SKIN[int(looks["skin"]) % SKIN.size()])
-	var hair: MeshInstance3D = n.get_node("Hair")
-	hair.scale = head.scale * Vector3(1.0, 0.6, 1.0)
-	hair.position = head.position + Vector3(0, 0.08, -0.04)
-	var face: Node3D = n.get_node_or_null("Face")
-	if face != null:
-		face.position = head.position
-		face.scale = head.scale
-	var hc: Color = HAIR[int(looks["hair"]) % HAIR.size()]
-	if age >= 60:
-		hc = Color(0.85, 0.85, 0.85)
-	hair.material_override = _mat(hc)
-	var cloth: Color = Color(0.5, 0.5, 0.55)
-	match str(c["job"]["kind"]):
-		"outside":
-			cloth = Color(0.3, 0.4, 0.6)
-		"business":
-			cloth = Color(0.25, 0.55, 0.35)
-		"owner":
-			cloth = Color(0.6, 0.2, 0.2)
-		"city":
-			cloth = Color(0.2, 0.25, 0.45)
-		_:
-			if age < 18:
-				cloth = Color(0.85, 0.65, 0.2)
-			elif bool(c["retired"]):
-				cloth = Color(0.55, 0.45, 0.6)
-			else:
-				cloth = Color(0.55, 0.5, 0.42)
-	if w.cash(c) < 10000 and age >= 18:
-		cloth = cloth.lerp(Color(0.45, 0.42, 0.4), 0.5)
-	if w.watch_list.has(int(c["id"])):
-		cloth = cloth.lerp(Color(1.0, 0.85, 0.2), 0.45)
-	body.material_override = _mat(Color(snappedf(cloth.r, 0.02), snappedf(cloth.g, 0.02), snappedf(cloth.b, 0.02)))
+	var look: Dictionary = PeopleLook.look_of(w, c, w.watch_list.has(int(c["id"])))
+	var key: String = "%s|%.2f" % [str(look), h]
+	if str(n.get_meta("look_key", "")) == key:
+		return
+	n.set_meta("look_key", key)
+	PeopleLook.build(n.get_node("Body"), look, h, age < 13)
 
 
 ## Where a Sim is at an hour, from their real job, school, and home. Visual only.
@@ -2505,10 +2457,6 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 			elif not bool(plan["car"]):
 				walkers += 1
 		n.get_node("Body").visible = not bool(plan["car"])
-		n.get_node("Head").visible = not bool(plan["car"])
-		n.get_node("Hair").visible = not bool(plan["car"])
-		if n.has_node("Face"):
-			n.get_node("Face").visible = not bool(plan["car"])
 		var p: Vector3 = plan["pos"]
 		if not watch or not was_visible or n.position.distance_to(p) > 60.0:
 			# still frames, or the Sim was out of sight: just be there
@@ -2526,8 +2474,9 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 		var pose: String = str(plan.get("pose", ""))
 		var sink: float = 0.45 if pose == "sit" else (0.35 if pose == "kneel" else 0.0)
 		n.position.y = lerpf(n.position.y, gy - sink, clampf(delta * 8.0, 0.0, 1.0)) if watch else gy - sink
-		var body: Node3D = n.get_node("Body")
-		body.rotation.z = sin(Time.get_ticks_msec() / 120.0) * 0.08 if watch and time_scale > 0.0 and bool(plan["moving"]) and not bool(plan["car"]) else 0.0
+		# arms and legs swing as they walk; legs fold when they sit
+		var walking: bool = watch and time_scale > 0.0 and bool(plan["moving"]) and not bool(plan["car"])
+		PeopleLook.pose(n.get_node("Body"), walking, pose == "sit", Time.get_ticks_msec() / 1000.0 + float(n.get_meta("cid", 0)) * 0.37)
 	for t in truck_nodes:
 		var tn: Node3D = t["node"]
 		var tt: float = (hour - float(t["start"])) / 1.5 if watch else 0.5
