@@ -1147,7 +1147,7 @@ func _lot_sig(l: Dictionary) -> String:
 		"site", "reserved":
 			var p: Dictionary = w.projects[int(l["ref"])] if int(l["ref"]) >= 0 and int(l["ref"]) < w.projects.size() else {}
 			if not p.is_empty():
-				extra = "%s|%d" % [p["status"], int(float(p["progress"]) * 5.0)]
+				extra = "%s|%d|%s" % [p["status"], int(float(p["progress"]) * 10.0), p.get("stage", "")]
 		"house", "apartment":
 			var occ: int = 0
 			for u in l["units"]:
@@ -1993,7 +1993,11 @@ func _site(root: Node3D, l: Dictionary) -> void:
 		_box(root, Vector3(2.4, 1.2, 3.2), Vector3(-inner * 0.3, 0.9, inner * 0.3), Color(0.95, 0.7, 0.1))
 		_box(root, Vector3(0.4, 0.4, 3.0), Vector3(-inner * 0.3, 2.0, inner * 0.3 - 2.4), Color(0.95, 0.7, 0.1), false, Vector3(0.5, 0, 0))
 	_box(root, Vector3(8.0, 0.3, 0.3), Vector3(inner * 0.4 - 3.5, 12.0, inner * 0.4), Color(0.95, 0.75, 0.1))
-	var s: Label3D = _sign(root, "%s\n%s, %d%%" % [p["winner_name"], p["stage"], int(prog * 100.0)], Vector3(0, 8.0, 0), 28)
+	# the builder's sign out front: what stage, how far along, when it should be done
+	var stg: String = str(p.get("stage", ""))
+	if stg == "":
+		stg = LTProjects._stage_name(str(p["ptype"]), prog)
+	var s: Label3D = _sign(root, "%s\n%s, %d%% done\ndue about %s" % [p["winner_name"], stg.capitalize(), int(prog * 100.0), LTCalendar.short(int(p["start_day"]) + int(p["days_promised"]))], Vector3(0, 8.0, 0), 28)
 	s.pixel_size = 0.042
 
 
@@ -2684,8 +2688,14 @@ func _pan(rel: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# the title screen and the deed own the screen; nothing reaches the map behind them
+	if main.title != null and main.title.is_open:
+		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
+		# scrolling over a panel scrolls the panel, never the map behind it
+		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and main.hud.over_panel(mb.position):
+			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			g_dist *= 0.9
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
@@ -2846,6 +2856,11 @@ func _tool_end(screen: Vector2) -> void:
 	var g0: Vector3 = _ground_point(screen)
 	if tool != "unplot" and _press_pos.distance_to(screen) < 8.0:
 		# a tap with a build tool opens the road or lot under it to edit its details
+		if tool == "plot" and LTGeography.lot_at(w, g0.x, g0.z) < 0 and _road_at(g0) >= 0:
+			# a tap on a street plots lots along both sides of all of it
+			var pr2: Dictionary = main.act({"kind": "plot_street", "street": _road_at(g0), "zone": plot_zone, "width": plot_width, "x": g0.x, "z": g0.z})
+			main.hud.show_toast(str(pr2.get("message", "")))
+			return
 		if tool == "road" and _road_at(g0) >= 0 or tool == "plot" and LTGeography.lot_at(w, g0.x, g0.z) >= 0:
 			_pick(screen)
 		return

@@ -440,8 +440,19 @@ static func _collect_bids(w: LTWorld, p: Dictionary) -> void:
 			continue
 		bids.append(_outside_bid(w, p, co))
 	for b in w.open_businesses("construction"):
-		if b["staff"].size() >= 1:
-			bids.append(_local_bid(w, p, b))
+		# an owner who works alone still bids; a crew that is fully booked passes, and says so
+		var crew: int = 1
+		for sid in b["staff"]:
+			if w.is_present(w.cit(int(sid))):
+				crew += 1
+		var jobs: Array = []
+		for q in w.projects:
+			if str(q["status"]) == "building" and str(q["winner"].get("kind", "")) == "local" and int(q["winner"]["id"]) == int(b["id"]):
+				jobs.append(str(q["title"]))
+		if jobs.size() >= maxi(1, crew / 3):
+			_event(w, p, "%s did not bid: its crew is busy on %s." % [b["name"], jobs[0]])
+			continue
+		bids.append(_local_bid(w, p, b))
 	p["bids"] = bids
 	p["status"] = "review" if not bool(p["private"]) else "review"
 	_event(w, p, "Bidding closed with %d bids." % bids.size())
@@ -578,6 +589,7 @@ static func _start(w: LTWorld, p: Dictionary, bid: Dictionary) -> void:
 	p["warranty_until"] = -1
 	p["status"] = "building"
 	p["start_day"] = w.day
+	p["stage"] = _stage_name(str(p["ptype"]), 0.0)
 	p["progress"] = 0.0
 	p["warranty_years"] = int(bid["warranty_years"])
 	if int(p["lot"]) >= 0 and not ["remodel", "expansion"].has(str(p["ptype"])):
@@ -601,6 +613,17 @@ static func _payee(w: LTWorld, p: Dictionary) -> String:
 
 
 static func _stage_name(ptype: String, prog: float) -> String:
+	if ptype == "road_build":
+		# a new street on open ground
+		if prog < 0.15:
+			return "surveying and clearing"
+		if prog < 0.4:
+			return "grading"
+		if prog < 0.65:
+			return "laying the road base"
+		if prog < 0.9:
+			return "surfacing"
+		return "striping and cleanup"
 	if is_road(ptype):
 		if prog < 0.2:
 			return "tearing out old pavement"

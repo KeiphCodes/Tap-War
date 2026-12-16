@@ -83,10 +83,9 @@ func setup(p_main: Node) -> void:
 	nh.add_child(_btn("OK", func(): notice.visible = false))
 	nv.add_child(nh)
 	notice.visible = false
+	# a first launch starts at the title screen and its deed, never a second form
 	if main.resumed:
 		show_toast("Welcome back to %s. Everything is as you left it on %s." % [w().city["name"], LTCalendar.short(w().day)])
-	else:
-		show_setup(true)
 
 
 func w() -> LTWorld:
@@ -284,9 +283,12 @@ func _ink_tree(node: Node) -> void:
 			_ink_tree(ch)
 
 
-func _letterhead(doc: String, number: int, stamp: String = "") -> String:
+## The top of an official paper. `day` is the game day the paper was made, which
+## is the date it carries from then on (not today's date).
+func _letterhead(doc: String, number: int, stamp: String = "", day: int = -1) -> String:
 	var ww: LTWorld = w()
-	var t: String = "[center][font_size=13][color=%s]THE TOWN OF %s[/color][/font_size]\n[b][font_size=19]%s[/font_size][/b]\n[font_size=13][color=%s]No. %04d     %s[/color][/font_size][/center]" % [INK_SOFT, str(ww.city["name"]).to_upper(), doc, INK_SOFT, number, LTCalendar.short(maxi(1, ww.day))]
+	var dated: String = LTCalendar.short(maxi(1, day)) if day >= 0 else ""
+	var t: String = "[center][font_size=13][color=%s]THE TOWN OF %s[/color][/font_size]\n[b][font_size=19]%s[/font_size][/b]\n[font_size=13][color=%s]No. %04d     %s[/color][/font_size][/center]" % [INK_SOFT, str(ww.city["name"]).to_upper(), doc, INK_SOFT, number, dated]
 	if stamp != "":
 		var col: String = {"APPROVED": "#2f6b2a", "SIGNED": "#2f6b2a", "DRAFT": "#8a5a00", "DENIED": "#a02818", "FILED": "#2c4f7a", "PAID": "#2f6b2a", "CANCELLED": "#a02818"}.get(stamp, "#2c4f7a")
 		t += "\n[right][font_size=18][b][color=%s][ %s ][/color][/b][/font_size][/right]" % [col, stamp]
@@ -300,12 +302,12 @@ func _signature(by_mayor: bool, note: String = "") -> String:
 
 
 ## Wraps a card in paper with a letterhead and a signature line.
-func _paper(inner: Control, doc: String, number: int, stamp: String, signature: String) -> PanelContainer:
+func _paper(inner: Control, doc: String, number: int, stamp: String, signature: String, day: int = -1) -> PanelContainer:
 	var pc: PanelContainer = PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _paper_style())
 	var vb: VBoxContainer = VBoxContainer.new()
 	pc.add_child(vb)
-	vb.add_child(_rtl(_letterhead(doc, number, stamp)))
+	vb.add_child(_rtl(_letterhead(doc, number, stamp, day)))
 	vb.add_child(inner)
 	if signature != "":
 		vb.add_child(_rtl(signature))
@@ -322,9 +324,10 @@ func _proj_doc(p: Dictionary) -> Array:
 
 
 func _pet_doc(p: Dictionary) -> Array:
-	var stamp: String = {"submitted": "FILED", "denied": "DENIED", "published": "APPROVED", "resolved": "APPROVED"}.get(str(p["status"]), "")
-	if p.has("project_id") and str(p["status"]) != "denied":
-		stamp = "APPROVED"
+	# the stamp is the mayor's answer, so there is none until the mayor gives one
+	var stamp: String = {"gathering": "", "submitted": "FILED", "denied": "DENIED", "published": "APPROVED", "approved": "APPROVED", "approve_moved": "APPROVED", "approve_smaller": "APPROVED"}.get(str(p["status"]), "")
+	if str(p["status"]) == "resolved":
+		stamp = "DENIED" if p.has("response_reason") else "APPROVED"
 	return ["PETITION TO THE MAYOR", stamp]
 
 
@@ -682,7 +685,7 @@ func _build_tools() -> void:
 	var tips: Dictionary = {
 		"look": "Tap lots, roads and people to see them. Drag to move the map.",
 		"road": "Drag along the survey grid to draw a straight street or alley. It starts as a draft contract: set its terms, press Go live, and contractors bid to build it.",
-		"plot": "Drag a rectangle beside a road to plot land of any size. Pick a lot width to cut a long strip into several lots.",
+		"plot": "Tap a street to plot lots along both sides of that block. Or drag a rectangle beside a road for land of any size. Pick a lot width to cut a long strip into several lots.",
 		"unplot": "Tap an empty lot the city still owns to return it to prairie.",
 	}
 	for t in [["look", "Look"], ["road", "Draw road"], ["plot", "Plot lots"], ["unplot", "Remove lot"]]:
@@ -758,7 +761,7 @@ func _set_tool(t: String) -> void:
 	width_opt.visible = t == "plot"
 	road_opt.visible = t == "road"
 	if t != "look":
-		show_toast({"road": "Drag to draw a straight street or alley on the survey grid.", "plot": "Drag a rectangle up against a road. Its sides snap to the road's edge.", "unplot": "Tap an empty city lot to take it back."}[t])
+		show_toast({"road": "Drag to draw a straight street or alley on the survey grid.", "plot": "Tap a street to plot lots along both sides of that block, or drag a rectangle up against a road.", "unplot": "Tap an empty city lot to take it back."}[t])
 
 
 func _build_feed() -> void:
@@ -796,6 +799,8 @@ func _build_feed() -> void:
 func _toggle_panels() -> void:
 	_collapsed = not _collapsed
 	left.visible = not _collapsed
+	if not _collapsed:
+		notice.visible = false
 	if _collapsed:
 		right.visible = false
 
@@ -854,10 +859,59 @@ func _process(delta: float) -> void:
 		feed_box.offset_left = (left_w + 24) if left.visible else 24
 		feed_box.offset_right = feed_box.offset_left + 600
 	if steps_card != null:
-		# the welcome and event cards sit in the same spot; the steps wait behind them
-		steps_card.visible = not steps_hidden and not notice.visible
-		steps_card.offset_left = (left_w + 16) if left.visible else 8
+		# the welcome and event cards sit in the same spot; the steps wait behind
+		# them, and step aside when the panels leave no open map for them
+		var sfs: Vector2 = free_span()
+		steps_card.visible = not steps_hidden and not notice.visible and sfs.y - sfs.x >= 396.0
+		steps_card.offset_left = sfs.x
 		steps_card.offset_right = steps_card.offset_left + 380
+	# cards that float over the map stay in the open map between the panels, so
+	# nothing ever stacks on a panel, its tabs or its Close button
+	var fs: Vector2 = free_span()
+	var fw: float = fs.y - fs.x
+	if notice != null:
+		var nw: float = minf(540.0, fw - 16.0)
+		notice.anchor_left = 0.0
+		notice.anchor_right = 0.0
+		notice.offset_left = fs.x + (fw - nw) * 0.5
+		notice.offset_right = notice.offset_left + nw
+	if feed_box != null:
+		feed_box.offset_left = fs.x + 16.0
+		feed_box.offset_right = feed_box.offset_left + minf(600.0, fw - 32.0)
+		feed_box.visible = fw > 320.0
+	if toast != null:
+		# messages appear low in the open map, above the news, never on a tab
+		var tw: float = minf(600.0, fw - 24.0)
+		var tx: float = fs.x + (fw - tw) * 0.5
+		if fw < 380.0:
+			# no open map: the bottom middle of the screen, clear of every tab and button
+			tw = 600.0
+			tx = (root.size.x - tw) * 0.5
+		toast.anchor_left = 0.0
+		toast.anchor_right = 0.0
+		toast.anchor_top = 1.0
+		toast.anchor_bottom = 1.0
+		toast.offset_left = tx
+		toast.offset_right = tx + tw
+		toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		toast.offset_bottom = -190.0 if fw >= 380.0 else -24.0
+		toast.offset_top = toast.offset_bottom
+
+
+## Whether a screen point is over one of the panels, so the map leaves it alone.
+func over_panel(p: Vector2) -> bool:
+	for c in [left, right, top_bar, tool_bar, notice, steps_card]:
+		if c != null and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(p):
+			return true
+	return false
+
+
+## The open stretch of map between the panels: [left edge, right edge].
+func free_span() -> Vector2:
+	var vw: float = root.size.x
+	var l: float = (left_w + 16.0) if left.visible else 8.0
+	var r: float = vw - TOOL_COL_W - 16.0 - ((RIGHT_W + 8.0) if right.visible else 0.0)
+	return Vector2(l, maxf(l + 200.0, r))
 
 
 func show_toast(text: String) -> void:
@@ -1046,6 +1100,9 @@ func _welcome() -> void:
 func on_new_world() -> void:
 	inspect_kind = ""
 	right.visible = false
+	# a town opens on its map with the welcome card; the Dashboard waits to be asked for
+	_collapsed = true
+	left.visible = false
 	refresh_menu()
 	_welcome()
 	_clear(feed_box)
@@ -1157,9 +1214,11 @@ func _cols(parent: Control, n: int) -> GridContainer:
 
 func _hist_col(key: String) -> Array:
 	var out: Array = []
+	# residents count the mayor too, as the top bar does, so the numbers always match
+	var extra: int = 1 if key == "population" and not w().player.is_empty() else 0
 	for h in w().stats_history:
-		out.append(h.get(key, 0))
-	out.append(w().snapshot().get(key, 0))
+		out.append(h.get(key, 0) + extra if extra > 0 else h.get(key, 0))
+	out.append(w().snapshot().get(key, 0) + extra if extra > 0 else w().snapshot().get(key, 0))
 	return out
 
 
@@ -1701,7 +1760,7 @@ func _plat_card(p: Dictionary) -> PanelContainer:
 		show_toast(str(r["message"]))
 		refresh_all(), "The lot stays as it was platted.")))
 	vb.add_child(hb)
-	return _paper(vb, "APPLICATION TO SPLIT A LOT", pid + 1, "FILED", "")
+	return _paper(vb, "APPLICATION TO SPLIT A LOT", pid + 1, "FILED", "", int(p["day"]))
 
 
 func _variance_card(v: Dictionary) -> PanelContainer:
@@ -1726,7 +1785,7 @@ func _variance_card(v: Dictionary) -> PanelContainer:
 		show_toast(str(r["message"]))
 		refresh_all(), "The rule stands. The family keeps the house as it is.")))
 	vb.add_child(hb)
-	return _paper(vb, "REQUEST FOR A ZONING VARIANCE", vid + 1, "FILED", "")
+	return _paper(vb, "REQUEST FOR A ZONING VARIANCE", vid + 1, "FILED", "", int(v["day"]))
 
 
 ## The numbers at the top of a business's page: tiles and its monthly trends.
@@ -1939,7 +1998,7 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 		hb.add_child(deny)
 		vb.add_child(hb)
 	var pd: Array = _pet_doc(p)
-	var paper: PanelContainer = _paper(vb, pd[0], int(p["id"]), pd[1], "\n[color=%s]Signed by %d residents of %s.[/color]" % [INK_SOFT, p["signers"].size(), w().city["name"]])
+	var paper: PanelContainer = _paper(vb, pd[0], int(p["id"]), pd[1], "\n[color=%s]Signed by %d residents of %s.[/color]" % [INK_SOFT, p["signers"].size(), w().city["name"]], int(p.get("created_day", -1)))
 	var gap: VBoxContainer = VBoxContainer.new()
 	gap.add_child(paper)
 	gap.add_theme_constant_override("separation", 10)
@@ -2043,7 +2102,8 @@ func _project_card(p: Dictionary) -> Control:
 		t += "\n[color=#9fb0c0]Terms: %s.[/color]" % LTProjects.spec_text(p)
 	match str(p["status"]):
 		"building":
-			t += "\nBuilt by %s for %s. Stage: %s, %d%% done. Promised %d days, started %s." % [p["winner_name"], _money(int(p["price"]) + int(p["change_orders"])), p["stage"], int(float(p["progress"]) * 100.0), p["days_promised"], LTCalendar.short(int(p["start_day"]))]
+			var stg: String = str(p["stage"]) if str(p["stage"]) != "" else LTProjects._stage_name(str(p["ptype"]), float(p["progress"]))
+			t += "\nBuilt by %s for %s. Stage: %s, %d%% done. Promised %d days, started %s, due about %s." % [p["winner_name"], _money(int(p["price"]) + int(p["change_orders"])), stg, int(float(p["progress"]) * 100.0), p["days_promised"], LTCalendar.short(int(p["start_day"])), LTCalendar.short(int(p["start_day"]) + int(p["days_promised"]))]
 		"done":
 			t += "\nBuilt by %s. Quality %d of 100. Finished %s. %s" % [p["winner_name"], int(float(p["quality"]) * 100.0), LTCalendar.short(int(p["done_day"])), ("Expected to need repair in about %d days." % int(p.get("expected_repair_days", 0))) if LTProjects.is_road(str(p["ptype"])) else ""]
 	vb.add_child(_rtl(t))
@@ -2055,32 +2115,75 @@ func _project_card(p: Dictionary) -> Control:
 			row2.add_child(_go_live_btn(pide))
 		vb.add_child(row2)
 	if str(p["status"]) == "review" and not bool(p["private"]):
-		var grid: GridContainer = GridContainer.new()
-		grid.columns = 1
-		for i in p["bids"].size():
-			var b: Dictionary = p["bids"][i]
-			var row: VBoxContainer = VBoxContainer.new()
-			var over: bool = int(b["price"]) > int(p["ceiling"])
-			row.add_child(_rtl("[b]%s[/b]%s  %s, %d days, crew %d, warranty %d years. Past quality grade [b]%s[/b]. Record: %s.\n[color=#9fb0c0]%s[/color]%s" % [b["name"], " (local)" if bool(b["local"]) else "", _money(int(b["price"])), b["days"], b["crew"], b["warranty_years"], b["grade"], b["record"], b["money_note"], "\n[color=#ef6b5b]Over the ceiling.[/color]" if over else ""]))
-			var pid: int = int(p["id"])
-			var bi: int = i
-			var aw: Button = _btn("Award to %s" % b["name"], func():
-				var r: Dictionary = main.act({"kind": "award_bid", "project_id": pid, "bid_index": bi})
-				show_toast(str(r["message"])))
-			aw.disabled = over
-			row.add_child(aw)
-			grid.add_child(row)
-		vb.add_child(grid)
+		vb.add_child(_bid_compare(p))
 		var pid2: int = int(p["id"])
 		vb.add_child(_btn("Cancel project", func(): show_toast(str(main.act({"kind": "cancel_project", "project_id": pid2})["message"]))))
 	var pd: Array = _proj_doc(p)
 	var sig: String = _signature(true) if not bool(p["private"]) else _signature(false, "Permit issued by the town of %s to %s" % [w().city["name"], str(p["developer"].get("name", "the owner"))])
-	var paper: PanelContainer = _paper(vb, pd[0], int(p["id"]), pd[1], sig)
+	var paper: PanelContainer = _paper(vb, pd[0], int(p["id"]), pd[1], sig, int(p.get("created_day", -1)))
 	var gap: VBoxContainer = VBoxContainer.new()
 	gap.add_theme_constant_override("separation", 10)
 	gap.add_child(paper)
 	gap.add_child(Control.new())
 	return gap
+
+
+## The bids side by side: the same rows in every card so they compare at a glance,
+## with the lowest price, the fastest job and the best record marked.
+func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
+	var bids: Array = p["bids"]
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = clampi(bids.size(), 1, cols if cols > 0 else (3 if left_w >= 900 else 2))
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	var low_price: int = -1
+	var fast: int = -1
+	var best: int = -1
+	var grades: String = "FEDCBA"
+	for i in bids.size():
+		var b: Dictionary = bids[i]
+		if low_price < 0 or int(b["price"]) < int(bids[low_price]["price"]):
+			low_price = i
+		if fast < 0 or int(b["days"]) < int(bids[fast]["days"]):
+			fast = i
+		if best < 0 or grades.find(str(b["grade"]).left(1)) > grades.find(str(bids[best]["grade"]).left(1)):
+			best = i
+	for i in bids.size():
+		var b: Dictionary = bids[i]
+		var over: bool = int(b["price"]) > int(p["ceiling"])
+		var card: PanelContainer = PanelContainer.new()
+		var cs: StyleBoxFlat = StyleBoxFlat.new()
+		cs.bg_color = Color(1, 1, 1, 0.35)
+		cs.border_color = Color("8a7a5a")
+		cs.set_border_width_all(1)
+		cs.set_corner_radius_all(6)
+		cs.set_content_margin_all(10)
+		card.add_theme_stylebox_override("panel", cs)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cv: VBoxContainer = VBoxContainer.new()
+		card.add_child(cv)
+		var tags: Array = []
+		if i == low_price:
+			tags.append("lowest price")
+		if i == fast:
+			tags.append("fastest")
+		if i == best:
+			tags.append("best record")
+		var t: String = "[b]%s[/b]\n[color=#9fb0c0]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
+		if not tags.is_empty():
+			t += "[color=#2f6b2a][b]%s[/b][/color]\n" % ", ".join(tags).capitalize()
+		t += "\n[font_size=20][b]%s[/b][/font_size]%s\n" % [_money(int(b["price"])), "  [color=#a02818]over the ceiling[/color]" if over else ""]
+		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#9fb0c0]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
+		cv.add_child(_rtl(t))
+		var pid: int = int(p["id"])
+		var bi: int = i
+		var aw: Button = _btn("Award", func():
+			var r: Dictionary = main.act({"kind": "award_bid", "project_id": pid, "bid_index": bi})
+			show_toast(str(r["message"])), "%s. %s" % [b["name"], b["money_note"]])
+		aw.disabled = over
+		cv.add_child(aw)
+		grid.add_child(card)
+	return grid
 
 
 # ================================================================ People and businesses
@@ -2531,6 +2634,8 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 	inspect_id = id
 	if show:
 		right.visible = true
+		# looking at something closes the welcome card
+		notice.visible = false
 	_clear(inspect_actions)
 	if not typing:
 		_clear(inspect_form)
@@ -2631,7 +2736,7 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 	else:
 		right.add_theme_stylebox_override("panel", _paper_style())
 		inspect_text.add_theme_color_override("default_color", INK)
-		inspect_text.text = _inkify(_letterhead(str(doc[0]), id, str(doc[1])) + t + str(doc[2]))
+		inspect_text.text = _inkify(_letterhead(str(doc[0]), id, str(doc[1]), int(doc[3]) if doc.size() > 3 else -1) + t + str(doc[2]))
 		_ink_tree(inspect_form)
 	_scroll_friendly(inspect_text.get_parent())
 
@@ -2678,25 +2783,31 @@ func _doc_for(kind: String, id: int) -> Array:
 			var p: Dictionary = ww.projects[id]
 			var pd: Array = _proj_doc(p)
 			var sig: String = _signature(true) if not bool(p["private"]) else _signature(false, "Permit issued by the town of %s to %s" % [ww.city["name"], str(p["developer"].get("name", "the owner"))])
-			return [pd[0], pd[1], sig]
+			return [pd[0], pd[1], sig, int(p.get("created_day", -1))]
 		"pet":
 			if id < 0 or id >= ww.petitions.size():
 				return []
 			var pt: Dictionary = ww.petitions[id]
 			var pdd: Array = _pet_doc(pt)
-			return [pdd[0], pdd[1], "\n[color=%s]Signed by %d residents of %s.[/color]" % [INK_SOFT, pt["signers"].size(), ww.city["name"]] + _signature(true)]
+			return [pdd[0], pdd[1], "\n[color=%s]Signed by %d residents of %s.[/color]" % [INK_SOFT, pt["signers"].size(), ww.city["name"]] + _signature(true), int(pt.get("created_day", -1))]
 		"lot":
 			var l: Dictionary = ww.lot(id)
 			if l.is_empty():
 				return []
 			var owned: bool = str(l["owner_kind"]) == "city"
-			return ["LAND RECORD AND DEED", "FILED", _signature(true) if owned else _signature(false, "Recorded by the town of %s" % ww.city["name"])]
+			var rec: Array = l.get("record", [])
+			return ["LAND RECORD AND DEED", "FILED", _signature(true) if owned else _signature(false, "Recorded by the town of %s" % ww.city["name"]), int(rec[0]["day"]) if not rec.is_empty() else int(l.get("built_day", -1))]
 		"road":
-			return ["ROAD RECORD", "FILED", _signature(true)]
+			var rday: int = -1
+			for rp in ww.projects:
+				if int(rp.get("street", -1)) == id and str(rp["ptype"]) == "road_build":
+					rday = int(rp["created_day"])
+					break
+			return ["ROAD RECORD", "FILED", _signature(true), rday]
 		"debt":
 			var dd: Dictionary = ww.debt(id)
 			var paidoff: bool = not dd.is_empty() and str(dd["status"]) == "paid"
-			return ["PROMISSORY NOTE" if dd.has("terms") else "LOAN RECORD", "PAID" if paidoff else "", _signature(false, "Signed by %s for %s" % [LTFinance.debtor_name(ww, dd), LTFinance.creditor_name(ww, dd)] if not dd.is_empty() else "Recorded by the lender")]
+			return ["PROMISSORY NOTE" if dd.has("terms") else "LOAN RECORD", "PAID" if paidoff else "", _signature(false, "Signed by %s for %s" % [LTFinance.debtor_name(ww, dd), LTFinance.creditor_name(ww, dd)] if not dd.is_empty() else "Recorded by the lender"), int(dd.get("opened_day", -1))]
 	return []
 
 
@@ -3322,9 +3433,10 @@ func _contract_form(p: Dictionary) -> void:
 		gl.custom_minimum_size = Vector2(0, 44)
 		inspect_form.add_child(gl)
 	var hb: HBoxContainer = HBoxContainer.new()
-	if str(p["status"]) == "review":
-		hb.add_child(_btn("See the bids", func():
-			_show_tab("Projects")))
+	if str(p["status"]) == "review" and not bool(p["private"]):
+		# the bids right here, side by side, to compare and award
+		inspect_form.add_child(_lbl("The bids", 16))
+		inspect_form.add_child(_bid_compare(p, 2))
 	hb.add_child(_btn("Delete draft" if str(p["status"]) == "draft" else "Cancel project", func():
 		show_toast(str(main.act({"kind": "cancel_project", "project_id": pid})["message"]))
 		inspect(inspect_kind, inspect_id)))
@@ -3425,6 +3537,8 @@ func _edit_lots(ids: Array, changes: Dictionary) -> void:
 
 func _show_tab(name: String) -> void:
 	left.visible = true
+	_collapsed = false
+	notice.visible = false
 	tabs.current_tab = maxi(0, TABS.find(name))
 	refresh_tab()
 

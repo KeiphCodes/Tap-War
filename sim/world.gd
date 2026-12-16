@@ -340,6 +340,8 @@ func apply_action(a: Dictionary) -> Dictionary:
 			result = LTGeography.plan_road(self, int(act["a"]), int(act["b"]), not bool(act.get("live", false)), str(act.get("road_kind", "street")))
 		"plot_lots":
 			result = LTGeography.plot_lots(self, float(act["x0"]), float(act["z0"]), float(act["x1"]), float(act["z1"]), str(act.get("zone", "residential")), float(act.get("width", 0.0)))
+		"plot_street":
+			result = LTGeography.plot_street(self, int(act["street"]), str(act.get("zone", "residential")), float(act.get("width", 0.0)), Vector2(float(act.get("x", INF)), float(act.get("z", INF))))
 		"unplot":
 			result = LTGeography.unplot(self, int(act["lot"]))
 		"rail_request":

@@ -53,8 +53,8 @@ static func daily(w: LTWorld) -> void:
 		_settlers(w)
 	if not bool(w.city.get("incorporated", true)) and w.residents() >= INCORPORATE_AT:
 		_incorporate(w)
-	if w.day % 7 == 2:
-		_milestones(w)
+	# checked every day, so a milestone is announced the day it happens
+	_milestones(w)
 
 
 # ---------------------------------------------------------------- settlers

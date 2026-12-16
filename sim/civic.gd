@@ -973,6 +973,9 @@ static func publish_need(w: LTWorld, btype: String, lot_id: int, incentives: Dic
 			return {"ok": false, "message": "That lot is zoned %s. A %s needs %s." % [l["zone"], btype, " or ".join(zones)]}
 	else:
 		lot_id = LTGeography.best_site(w, zones, [])
+		if lot_id < 0:
+			# a business needs somewhere to build: the city cannot promise a lot it does not have
+			return {"ok": false, "message": "There is no empty lot zoned %s for a %s. Plot or rezone one first, then approve it." % [" or ".join(zones), LTEconomy.tcfg(btype)["display"].to_lower()]}
 	var grant: int = int(incentives.get("grant", 0))
 	if grant > w.ledger.bal("city"):
 		return {"ok": false, "message": "The city does not have %s for the grant." % LTMoney.fmt(grant)}

@@ -809,6 +809,74 @@ static func unify_street_names(w: LTWorld) -> void:
 						st["name"] = str(other["name"])
 
 
+## Lots along both sides of a whole street in one go, as a surveyor plats a
+## block face: the usual depth for the zone, cut to the chosen width.
+static func plot_street(w: LTWorld, street_id: int, zone: String, width: float, at: Vector2 = Vector2(INF, INF)) -> Dictionary:
+	if street_id < 0 or street_id >= w.streets.size():
+		return {"ok": false, "message": "Pick a street."}
+	var st: Dictionary = w.streets[street_id]
+	if str(st.get("kind", "")) == "alley":
+		return {"ok": false, "message": "Lots face a street, not an alley."}
+	var depth: float = {"agricultural": 120.0, "industrial": 60.0, "commercial": 40.0}.get(zone, 40.0)
+	var half: float = float(ROW_HALF.get(str(st["kind"]), 7.5))
+	var made: int = 0
+	var lo: Vector2 = Vector2(INF, INF)
+	var hi: Vector2 = Vector2(-INF, -INF)
+	for sid in st["segments"]:
+		var sg: Dictionary = w.roads[int(sid)]
+		if bool(sg.get("removed", false)):
+			continue
+		for nid in [int(sg["a"]), int(sg["b"])]:
+			var p: Vector2 = node_pos(w, nid)
+			lo = lo.min(p)
+			hi = hi.max(p)
+	if lo.x == INF:
+		return {"ok": false, "message": "That street has no road yet."}
+	var horiz: bool = hi.y - lo.y < 1.0
+	if at.x != INF:
+		# just the block that was tapped: out to the cross streets on each side, at most 150 m
+		var t: float = at.x if horiz else at.y
+		var a0: float = maxf(lo.x if horiz else lo.y, t - 150.0)
+		var a1: float = minf(hi.x if horiz else hi.y, t + 150.0)
+		for sid in st["segments"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			for nid in [int(sg["a"]), int(sg["b"])]:
+				var nd: Dictionary = w.road_nodes[nid]
+				var crossing: bool = false
+				for oid in nd["edges"] + nd["planned"]:
+					if int(w.roads[int(oid)]["street"]) != street_id:
+						crossing = true
+				if not crossing:
+					continue
+				var c: float = node_pos(w, nid).x if horiz else node_pos(w, nid).y
+				if c <= t and c > a0:
+					a0 = c
+				elif c > t and c < a1:
+					a1 = c
+		if horiz:
+			lo.x = a0
+			hi.x = a1
+		else:
+			lo.y = a0
+			hi.y = a1
+	var rects: Array = []
+	if horiz:
+		rects = [Rect2(lo.x, lo.y - half - depth, hi.x - lo.x, depth), Rect2(lo.x, lo.y + half, hi.x - lo.x, depth)]
+	else:
+		rects = [Rect2(lo.x - half - depth, lo.y, depth, hi.y - lo.y), Rect2(lo.x + half, lo.y, depth, hi.y - lo.y)]
+	var msgs: Array = []
+	for rc in rects:
+		var before: int = w.lots.size()
+		var r: Dictionary = plot_lots(w, rc.position.x, rc.position.y, rc.end.x, rc.end.y, zone, width)
+		if bool(r.get("ok", false)):
+			made += w.lots.size() - before
+		else:
+			msgs.append(str(r.get("message", "")))
+	if made == 0:
+		return {"ok": false, "message": msgs[0] if not msgs.is_empty() else "No lots fit along %s." % st["name"]}
+	return {"ok": true, "message": "Plotted %d %s lots along both sides of this block of %s. Tap one to set its price and details." % [made, zone, st["name"]]}
+
+
 static func _next_road_name(w: LTWorld) -> String:
 	# the next name on the list that no street in town already has
 	var used: Dictionary = {}
