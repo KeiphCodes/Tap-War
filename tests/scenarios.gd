@@ -37,6 +37,7 @@ func _init() -> void:
 	_lot_leases()
 	_lore()
 	_street_names()
+	_loans_always_funded()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1033,3 +1034,19 @@ func _real_loans() -> void:
 	var ins1: int = LTLoans.insurance_due(w, pd)
 	var ok: bool = offers.size() >= 3 and not pick.is_empty() and str(pick["why"]) != "" and reset_ok and refi and ins0 > 0 and ins1 == 0 and float(arm.get("apr", 0.0)) > float(arm.get("rate", 1.0))
 	_check("Real loans: the bank offers products, the borrower picks with a reason, adjustable rates reset within caps, balloons refinance, mortgage insurance drops at 78%", ok, "Offers: %s. Picked %s: %s. ARM %.2f%% to %.2f%%. Balloon refinanced: %s. Insurance %s then %s." % [", ".join(names), pick.get("offer", {}).get("name", "?"), pick.get("why", ""), r0 * 100.0, float(d["rate"]) * 100.0, refi, LTMoney.fmt(ins0), LTMoney.fmt(ins1)], w)
+
+
+## A loan the bank signs for always arrives in full, even after the bank has lent
+## out its town account: it is a regional bank and draws on its other branches.
+## (A diner once owed $133,000 it never received, and opened with no money for food.)
+func _loans_always_funded() -> void:
+	var w: LTWorld = _town(5)
+	w.ledger.pay("bank", "outside", w.ledger.bal("bank"), "test_drain")
+	var c: Dictionary = _adult(w, func(x): return true)
+	var acct: String = w.acct_p(c)
+	var before: int = w.cash(c)
+	var d: Dictionary = LTFinance.new_debt(w, "p", int(c["id"]), "bank", -1, "business_loan", LTMoney.dollars(120000.0), 0.08, 120, "", -1, [])
+	LTFinance.fund_loan(w, d, acct, int(d["balance"]))
+	var got: int = w.cash(c) - before
+	_check("Loans arrive in full even when the bank's town account is empty", got == LTMoney.dollars(120000.0),
+		"owed %s, received %s, bank town account now %s" % [LTMoney.fmt(int(d["balance"])), LTMoney.fmt(got), LTMoney.fmt(w.ledger.bal("bank"))], w)

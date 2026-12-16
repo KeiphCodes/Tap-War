@@ -8,6 +8,12 @@ extends RefCounted
 var balances: Dictionary = {}
 var flows: Dictionary = {}
 var allow_negative: Dictionary = {"outside": true}
+## Accounts backed by money beyond town: when short, they draw on the outside
+## first instead of paying less. The bank is a regional bank whose deposits come
+## from the whole state, so a small town never empties it; it tops up its town
+## lending account from its other branches. Without this a loan could be signed
+## for in full while only part of the money arrived.
+var backed_by: Dictionary = {"bank": "outside"}
 var transfer_count: int = 0
 var errors: Array = []
 ## Per category in and out totals for accounts we report on, reset by the reader.
@@ -31,6 +37,14 @@ func pay(from_acct: String, to_acct: String, cents: int, category: String) -> in
 	open(from_acct)
 	open(to_acct)
 	var amount: int = cents
+	if backed_by.has(from_acct) and int(balances[from_acct]) < cents:
+		var src: String = str(backed_by[from_acct])
+		open(src)
+		var top: int = cents - int(balances[from_acct])
+		balances[src] = int(balances[src]) - top
+		balances[from_acct] = int(balances[from_acct]) + top
+		flows["bank_funding"] = int(flows.get("bank_funding", 0)) + top
+		transfer_count += 1
 	if not allow_negative.has(from_acct):
 		amount = mini(amount, int(balances[from_acct]))
 	if amount <= 0:
@@ -52,6 +66,8 @@ func pay(from_acct: String, to_acct: String, cents: int, category: String) -> in
 func pay_full(from_acct: String, to_acct: String, cents: int, category: String) -> bool:
 	if cents <= 0:
 		return true
+	if backed_by.has(from_acct):
+		return pay(from_acct, to_acct, cents, category) == cents
 	if not allow_negative.has(from_acct) and bal(from_acct) < cents:
 		return false
 	pay(from_acct, to_acct, cents, category)

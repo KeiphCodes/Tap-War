@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-16T22:23:40 by tests/scenarios.gd.
+Generated 2026-12-16T23:24:19 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: acquitted. Sentence: . Job before: nursing aide, job now: nursing aide. Trail: Charged with burglary: broke into a neighbor's home (test). / Found not guilty.
@@ -44,7 +44,7 @@ Generated 2026-12-16T22:23:40 by tests/scenarios.gd.
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 28.
 
 [PASS] Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes
-  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 354. Residents after two years: 52. Election: Sam Carter won the town's first election with 88% of the vote against Anthony Hernandez. Milestones: ["first_settler", "home", "incorporated", "balanced", "first_business", "pop_50"]
+  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 354. Residents after two years: 53. Election: Sam Carter won the town's first election with 88% of the vote against Anthony Hernandez. Milestones: ["first_settler", "home", "incorporated", "balanced", "first_business", "pop_50"]
 
 [PASS] Real calendar: day one is today's date, and the date to match is found exactly
   Day one reads 12-16. The game day for today is 1. Forty days later it reads month 1 of 2027.
@@ -84,6 +84,9 @@ Generated 2026-12-16T22:23:40 by tests/scenarios.gd.
 
 [PASS] Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed
   Streets: ["Main Street", "Main Street", "Main Street", "Elm Street", "Elm Street"]. A stray block renamed back: true.
+
+[PASS] Loans arrive in full even when the bank's town account is empty
+  owed $120,000, received $120,000, bank town account now $0
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 20% of income. FHA: FHA loan: $8,750 down, credit 590, payments 26% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
