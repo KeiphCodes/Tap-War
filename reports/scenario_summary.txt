@@ -1,32 +1,32 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-17T02:25:07 by tests/scenarios.gd.
+Generated 2026-12-17T03:28:56 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
-  Kevin Perez was charged with burglary. Case status: acquitted. Sentence: . Job before: nursing aide, job now: nursing aide. Trail: Charged with burglary: broke into a neighbor's home (test). / Found not guilty.
+  Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 113 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 113 days in the county jail.
 
 [PASS] Divorce: the household splits, child support is set by income, and bankruptcy cannot erase it
   Sara Martin and George Martin divorced. Child support: $802 a month, owed by Sara Martin, status after the payer's bankruptcy: 60 days late.
 
 [PASS] Addiction: a heavy habit costs money and health until the Sim chooses treatment, which lowers it
-  Diane Perez started with a drinking level of 75. After 120 days: level 3, went to treatment: true, cash $8,673 to $12,223.
+  Diane Perez started with a drinking level of 75. After 120 days: level 27, went to treatment: true, cash $8,998 to $5,949.
 
 [PASS] Pregnancy: about nine months, prenatal visits, a birth, and maternity leave
   Sara Martin was due Oct 15, Y1. Children 2 to 3. On leave until Nov 26, Y1.
 
 [PASS] A Sim run clinic captures doctor visits that used to leave town
-  Perez Family Clinic opened. Revenue so far $1,278. Medical spending kept in town recently: $557.
+  Perez Family Clinic opened. Revenue so far $477. Medical spending kept in town recently: $183.
 
 [PASS] Supply chain: farm grain to the mill, flour to the bakery, bread to the grocery, all paid through the ledger
-  Farm Perez Gardens revenue $4,189. Mill Brown Mill revenue $980. Bakery Brown Bread Co revenue $4,424. Grocery Perez Market supplier: Perez Gardens and Valley Wholesale.
+  Farm Perez Gardens revenue $3,990. Mill Brown Grain and Feed revenue $938. Bakery Brown Bakery revenue $4,768. Grocery Perez Fresh Market supplier: Perez Gardens and Valley Wholesale.
 
 [PASS] A chartered local bank lends to townspeople and the interest stays in town
   Perez Savings Bank lent $1,299 to Kevin Perez. Creditor on the record: Perez Savings Bank. Paid back so far: $95.
 
 [PASS] Plotting land: the mayor lays a new street and an alley at the edge of town, contractors build them, and new lots on them reach the rest of town
-  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 10.2 minutes. The new street is done, condition 48.
+  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 7.9 minutes. The new street is done, condition 53.
 
 [PASS] City bonds, bus service and the new laws all work, and a small town cannot charter a bank
-  Bonds: Sold $200,000 in bonds at 3.8%. $1,191 a month for 20 years. Bus: riders paid $1,167 in fares. Health code: Passed. Food shops, bars, clinics, child care and the motel. Inspectors visit mo Bank charter for 73 people: The state will not charter a bank for a town under 120 people. The town has 73.
+  Bonds: Sold $200,000 in bonds at 3.8%. $1,191 a month for 20 years. Bus: riders paid $1,152 in fares. Health code: Passed. Food shops, bars, clinics, child care and the motel. Inspectors visit mo Bank charter for 73 people: The state will not charter a bank for a town under 120 people. The town has 73.
 
 [PASS] Elections mode: a challenger runs on real grievances, Sims vote, the result stands
   Challenger: Linda Martinez. Platform: lower taxes and less waste. Mayor still in office: true.
@@ -35,10 +35,10 @@ Generated 2026-12-17T02:25:07 by tests/scenarios.gd.
   County Medical Center failed. 9 town Sims worked there and all are now looking for work.
 
 [PASS] Storms: ordinary thunderstorms only damage run down or cheap buildings, severe storms hit those far harder, owners and insurers pay real repair bills
-  Twenty ordinary thunderstorms: average loss 3.1 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 18.2 on weak, 1.6 on sound. Repairs paid: $113,267. Insurance claims: 22.
+  Twenty ordinary thunderstorms: average loss 3.2 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 22.5 on weak, 0.7 on sound. Repairs paid: $128,345. Insurance claims: 24.
 
 [PASS] Saves carry every new system (cases, region, spend book, pregnancies, addictions) and continue identically
-  Hashes after 100 more days: 2014783826 and 2014783826.
+  Hashes after 100 more days: 835521957 and 835521957.
 
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 28.
@@ -65,7 +65,7 @@ Generated 2026-12-17T02:25:07 by tests/scenarios.gd.
   Without their own rooms or equipment: []. Balanced cafe serves 165 a day; one with seats crammed in serves 125 (60 seats, but the kitchen only keeps up with about 125 customers a day).
 
 [PASS] Town government: an elected board votes on laws and appointments, two terms and out, and ruling by decree costs the town's trust
-  Board of 3. School funding vote: Passed. 10 students. Their education grows faster each school day. The effect shows up years from now when they are adul Appointment: Mayor Sam Carter appointed William Harris as finance officer. The finance officer keeps the city's b After two terms: Linda Martinez took over from Sam Carter. Decree: approval 62 to 47.
+  Board of 3. School funding vote: Passed. 10 students. Their education grows faster each school day. The effect shows up years from now when they are adul Appointment: Mayor Sam Carter appointed William Harris as finance officer. The finance officer keeps the city's b After two terms: Gary Thompson took over from Sam Carter. Decree: approval 62 to 47.
 
 [PASS] Map landmarks: each map seed has farms and a country church, an elevator if it has a railroad, a lookout if it has a mountain, the same every time
   13 landmarks: ["farmstead", "church", "schoolhouse", "windmill", "ruin", "lookout"]. On water: 0.
@@ -89,16 +89,16 @@ Generated 2026-12-17T02:25:07 by tests/scenarios.gd.
   owed $120,000, received $120,000, bank town account now $0
 
 [PASS] Old saves: open businesses get the hardship gift once
-  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Harris Lumber never_opened: $0, Taylor Contracting open: $10,000, Miller Child Care open: $10,000, Harris Cafe building: $0
+  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Harris Timber Co never_opened: $0, Taylor and Sons Building open: $10,000, Clark Day Care open: $10,000, Harris Kitchen building: $0
 
 [PASS] Roads cross the railroad only at proper crossings; stations back onto the track
   along: Can't build that road: a road can't run along the railroad. The track's right of way is 15 meters each side; draw the road at least 23 meters from the track, or cross it straight across. | stop on: Can't build that road: a road can't stop on the railroad's right of way. Carry it all the way across the tracks, or end it at least 23 meters short. | cross: "Build Prairie Avenue (120 m)" is drawn as a draft. Tap it to write the contract, then press Go live to send it out to bid. (crossing cost true) | too close: Can't build that road: the railroad will not allow a new crossing within 200 meters of another one (the nearest is 100 meters away). Cross farther along, or use the existing crossing. | 250 m on: true | far station: A station has to stand right beside the track, with its platform on the railroad's land: this lot is 83 meters from the track. Pick a lot that backs onto the railroad (within 25 meters), or plot one there. | station site by the crossing works: true
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
-  Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 20% of income. FHA: FHA loan: $8,750 down, credit 590, payments 26% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
+  Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 22% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
 
 [PASS] Apartments: a Sim builds homes designed for who is waiting, each unit with its own rent, and renters move in
-  Perez's apartments: 4 homes. Walk up, 1 story: 2 one-bedrooms, 2 two-bedrooms. With laundry room and playground. Rents $791 to $964. 4 of 4 rented. Why: as many homes as the zoning allows, 4; a playground for the kids who will live there; accessible ground floor units, as fair housing rules require; rents kept affordable under a USDA rural rental housing loan.
+  Perez's apartments: 4 homes. Walk up, 1 story: 2 one-bedrooms, 2 two-bedrooms. With laundry room and playground. Rents $787 to $959. 4 of 4 rented. Why: as many homes as the zoning allows, 4; a playground for the kids who will live there; accessible ground floor units, as fair housing rules require; rents kept affordable under a USDA rural rental housing loan.
 
 [PASS] Real loans: the bank offers products, the borrower picks with a reason, adjustable rates reset within caps, balloons refinance, mortgage insurance drops at 78%
   Offers: 30-year fixed, 15-year fixed, 5/1 adjustable (ARM), 30-year fixed, 1 point paid. Picked 5/1 adjustable (ARM): took the adjustable rate for the lower start, betting on moving or rates staying put. ARM 5.75% to 7.75%. Balloon refinanced: true. Insurance $79 then $0.

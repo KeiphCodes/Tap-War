@@ -236,7 +236,7 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 			return {"gross": gross / float(count + 1), "margin": 0.5, "why": why, "doubt": "the grocery buys too little bread"}
 		"sawmill":
 			gross = 22.0 * 4.0 * float(SAW_UNIT) * LTRegion.index(w)
-			return {"gross": gross / float(count + 1), "margin": 0.42, "why": "the %s is full of timber that leaves the county uncut" % LTTerrain.t(w).get("forest_name", "forest"), "doubt": "a sawmill costs more than anyone here can raise"}
+			return {"gross": gross / float(count + 1), "margin": 0.22, "why": "the %s is full of timber that leaves the county uncut" % LTTerrain.t(w).get("forest_name", "forest"), "doubt": "a sawmill costs more than anyone here can raise"}
 		"quarry":
 			if int(w.city["laws"].get("mining", 1)) < 1:
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city has banned mining"}

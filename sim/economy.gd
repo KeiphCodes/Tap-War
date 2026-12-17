@@ -287,7 +287,12 @@ static func _home_free(w: LTWorld, lot_id: int) -> bool:
 ## Founders watch each other: right after one opens, others wait to see how it does.
 static func _recently_opened(w: LTWorld, btype: String) -> bool:
 	for b in w.businesses:
-		if str(b["type"]) == btype and str(b["status"]) == "open" and w.day - int(b["opened_day"]) < 120:
+		if str(b["type"]) != btype:
+			continue
+		if str(b["status"]) == "open" and w.day - int(b["opened_day"]) < 120:
+			return true
+		# the sign is already up on one being built: people wait and see how it does
+		if str(b["status"]) == "building":
 			return true
 	return false
 
@@ -386,6 +391,8 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 			gross_margin = float(est_s["margin"])
 			doubt = str(est_s["doubt"])
 			service_why = str(est_s["why"])
+	# supplies, card fees and repairs come out of every sale
+	gross_margin = maxf(0.0, gross_margin - float(OVERHEAD.get(btype, OVERHEAD_DEFAULT)))
 	# what the ones already open really take in: a newcomer splits that market.
 	# The sharper the founder, the more they trust what they can see over hope.
 	var rivals: Array = w.open_businesses(btype)
@@ -410,7 +417,7 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 		lot_rent = 0
 	elif existing:
 		lot_rent *= 3   # leasing a building, not just the ground
-	costs += float(lot_rent) + 30000.0
+	costs += float(lot_rent) + float(business_utilities({"type": btype, "home_based": home_based}))
 	var cs: Dictionary = startup_costs(w, btype, home_based, existing)
 	var startup: int = int(cs["total"])
 	var loan_need: int = maxi(0, startup - maxi(0, w.cash(c) - LTMoney.dollars(2000.0)))
@@ -440,6 +447,11 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 		var down_ok: bool = w.cash(c) + grant >= int(float(startup) * (0.05 if guarantee else 0.1))
 		var bar: int = LTFinance.bank_min_score(w, "business_loan") - (60 if guarantee else 0)
 		can_fund = down_ok and bool(c["credit"]["has_file"]) and score >= bar - int(float(t["risk"]) * 0.3)
+		# the bank reads the business plan too: it lends only if the numbers it
+		# sees (no optimism) cover the payments
+		var bank_says_no: bool = can_fund and profit <= 0.0
+		if bank_says_no:
+			can_fund = false
 		funding_note = "savings and a bank loan" + (" backed by the city guarantee" if guarantee else "")
 		if not can_fund:
 			var family: int = _family_money(w, c)
@@ -451,6 +463,8 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 			funding_note = "savings and outside investors who take a share"
 		if not can_fund:
 			doubt = "the start up cost of %s is more than savings, family money, and what the bank would lend" % LTMoney.fmt(startup)
+			if bank_says_no:
+				doubt = "the bank read the business plan and did not see enough sales to cover the loan"
 	if grant > 0:
 		funding_note += " and a city start up grant"
 	var score_v: float = float(t["ambition"]) * 0.3 + float(t["risk"]) * 0.2 + skill * 0.25
