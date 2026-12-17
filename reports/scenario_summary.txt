@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-17T03:28:56 by tests/scenarios.gd.
+Generated 2026-12-17T04:04:12 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 113 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 113 days in the county jail.
@@ -38,7 +38,7 @@ Generated 2026-12-17T03:28:56 by tests/scenarios.gd.
   Twenty ordinary thunderstorms: average loss 3.2 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 22.5 on weak, 0.7 on sound. Repairs paid: $128,345. Insurance claims: 24.
 
 [PASS] Saves carry every new system (cases, region, spend book, pregnancies, addictions) and continue identically
-  Hashes after 100 more days: 835521957 and 835521957.
+  Hashes after 100 more days: 311857123 and 311857123.
 
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 28.
@@ -89,7 +89,7 @@ Generated 2026-12-17T03:28:56 by tests/scenarios.gd.
   owed $120,000, received $120,000, bank town account now $0
 
 [PASS] Old saves: open businesses get the hardship gift once
-  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Harris Timber Co never_opened: $0, Taylor and Sons Building open: $10,000, Clark Day Care open: $10,000, Harris Kitchen building: $0
+  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Taylor Construction open: $10,000, Clark Child Care open: $10,000, Thompson Repair open: $10,000
 
 [PASS] Roads cross the railroad only at proper crossings; stations back onto the track
   along: Can't build that road: a road can't run along the railroad. The track's right of way is 15 meters each side; draw the road at least 23 meters from the track, or cross it straight across. | stop on: Can't build that road: a road can't stop on the railroad's right of way. Carry it all the way across the tracks, or end it at least 23 meters short. | cross: "Build Prairie Avenue (120 m)" is drawn as a draft. Tap it to write the contract, then press Go live to send it out to bid. (crossing cost true) | too close: Can't build that road: the railroad will not allow a new crossing within 200 meters of another one (the nearest is 100 meters away). Cross farther along, or use the existing crossing. | 250 m on: true | far station: A station has to stand right beside the track, with its platform on the railroad's land: this lot is 83 meters from the track. Pick a lot that backs onto the railroad (within 25 meters), or plot one there. | station site by the crossing works: true
