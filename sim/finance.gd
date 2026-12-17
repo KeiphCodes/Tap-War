@@ -296,7 +296,7 @@ static func bank_rate(w: LTWorld, dtype: String, score: int) -> float:
 	var base: float = 0.08
 	match dtype:
 		"mortgage":
-			base = 0.06
+			base = 0.07
 		"business_loan":
 			base = 0.085
 		"personal_loan":
@@ -671,6 +671,11 @@ static func _cycle(w: LTWorld, d: Dictionary) -> void:
 			paid += w.ledger.pay("city", to_acct, due, "city_debt_service")
 	d["balance"] = int(d["balance"]) - paid
 	d["paid_total"] = int(d["paid_total"]) + paid
+	if str(d["debtor_kind"]) == "b":
+		# the interest part of the payment is a cost of doing business; the rest pays down the loan
+		var db2: Dictionary = w.biz(int(d["debtor_id"]))
+		if not db2.is_empty():
+			db2["month_costs"] = int(db2["month_costs"]) + mini(paid, interest)
 	if str(d["creditor"]) == "business":
 		var cb: Dictionary = w.biz(int(d["creditor_id"]))
 		if not cb.is_empty() and str(cb["type"]) == "bank":

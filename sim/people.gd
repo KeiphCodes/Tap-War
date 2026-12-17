@@ -23,7 +23,7 @@ const OUTSIDE_JOBS: Array = [
 const COMMUTE_COST_DAILY: int = 700
 const FOOD_DAILY_ADULT: int = 900
 const FOOD_DAILY_CHILD: int = 550
-const PENSION_MONTHLY: int = 190000   # about the average Social Security check in 2026
+const PENSION_MONTHLY: int = 207000   # the average retired worker Social Security check, January 2026
 
 
 # ================================================================ generation
@@ -1331,7 +1331,7 @@ static func town_pull(w: LTWorld) -> float:
 	pull += LTCivic.safety_level(w) * 0.15
 	pull += (8.0 if LTCivic.has_service(w, "school") else 0.0) + (6.0 if LTCivic.has_service(w, "clinic") else 0.0)
 	pull += (6.0 if not w.open_businesses("grocery").is_empty() else -4.0)
-	pull -= float(w.city["laws"]["property_tax"]) * 400.0
+	pull -= LTCivic.total_property_tax(w) * 400.0
 	return pull
 
 

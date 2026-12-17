@@ -208,6 +208,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 	city["elections"] = bool(mode["elections"])
 	# a new town never had the loan mishap, so it gets no settlement
 	city["loan_settlement_done"] = true
+	city["levy_split"] = true
 	if bool(mode.get("autonomous", false)):
 		var ms: int = int(mode.get("mayor_seed", 0))
 		if ms <= 0:
@@ -772,6 +773,7 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	# streets built a block at a time in older saves get one name end to end
 	LTGeography.unify_street_names(self)
 	LTFinance.loan_settlement(self)
+	LTCivic.split_levy(self)
 	LTCivic.fix_service_names(self)
 	return OK
 

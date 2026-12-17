@@ -23,7 +23,7 @@ For now the player is a permanent resident with no needs of their own: the only 
 
 Every map comes from a **map seed**: a forest, a Black Hills style mountain and lakes in different places each time, or type a seed you liked on the setup screen to play the same land again. The deep forest and the mountaintop are protected state land; lakefront and view lots are worth more; Sims fish, hike and hunt in season, visitors come for the outdoors, and outfitters, marinas, campgrounds, guides, sawmills, quarries and gold mines open where the land allows.
 
-Odds are realistic: weather follows the eastern South Dakota climate month by month, damaging storms reach town once or twice a year and mostly hurt run down or cheaply built buildings, house fires and accidents happen at real US rates, and owners carry insurance. The Sims themselves are not people, so their choices come from their own traits and needs rather than human statistics. `tests/realism.gd` checks the world's rates against real figures.
+Odds are realistic: weather follows the northern plains climate of the State of Northland month by month, damaging storms reach town once or twice a year and mostly hurt run down or cheaply built buildings, house fires and accidents happen at real US rates, and owners carry insurance. The Sims themselves are not people, so their choices come from their own traits and needs rather than human statistics. `tests/realism.gd` checks the world's rates against real figures.
 
 ## Play it
 
@@ -44,7 +44,7 @@ godot --headless --script tests/acceptance.gd  # section 18 gates, writes report
 godot --headless --script tests/scenarios.gd   # every system beyond the slice, writes reports/scenario_summary.txt
 godot --headless --script tests/ui_smoke.gd    # plays the real scene, opens every tab and inspector
 godot --headless --script tests/stress.gd      # about 1,000 Sims, writes reports/stress_summary.txt
-godot --headless --script tests/realism.gd     # every random rate against real US and South Dakota figures
+godot --headless --script tests/realism.gd     # every random rate against real US and northern plains figures
 godot --headless --script tests/seed_scan.gd   # one line per seed, for calibration
 ```
 

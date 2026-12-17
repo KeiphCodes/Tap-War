@@ -5,10 +5,10 @@ extends RefCounted
 
 const TYPES: Dictionary = {
 	"grocery": {"display": "Grocery", "skill": "retail", "zones": ["commercial", "mixed"], "startup": 3200000, "staff": 1, "wage": 11200, "title": "grocery clerk", "license": 25000},
-	"cafe": {"display": "Cafe", "skill": "cooking", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 10400, "title": "cafe worker", "license": 20000},
+	"cafe": {"display": "Cafe", "skill": "cooking", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 12900, "title": "cafe cook", "license": 20000},
 	"general_store": {"display": "General Store", "skill": "management", "zones": ["commercial", "mixed"], "startup": 1800000, "staff": 1, "wage": 10400, "title": "store clerk", "license": 20000},
 	"farm": {"display": "Farm", "skill": "farming", "zones": ["agricultural"], "startup": 2400000, "staff": 1, "wage": 10400, "title": "farm hand", "license": 15000},
-	"construction": {"display": "Construction", "skill": "construction", "zones": ["commercial", "industrial", "mixed"], "startup": 1600000, "staff": 2, "wage": 14400, "title": "construction worker", "license": 30000},
+	"construction": {"display": "Construction", "skill": "construction", "zones": ["commercial", "industrial", "mixed"], "startup": 1600000, "staff": 2, "wage": 15500, "title": "construction worker", "license": 30000},
 	"landlord": {"display": "Rentals", "skill": "management", "zones": ["residential"], "startup": 0, "staff": 0, "wage": 0, "title": "", "license": 10000},
 }
 const FOOD_UNIT_PRICE: int = 800        # one person-day of groceries at the outside supermarket
@@ -184,7 +184,7 @@ static func startup_costs(w: LTWorld, btype: String, home_based: bool, existing:
 	# three months of wages and utilities to get through the slow start
 	var staff: int = 0 if home_based else int(cfg["staff"])
 	var wage: int = maxi(int(cfg["wage"]), LTCivic.min_daily_wage(w))
-	var reserve: int = (staff * wage * 22 + LTMoney.dollars(260.0)) * 3
+	var reserve: int = (staff * wage * 22 + business_utilities({"type": btype, "home_based": home_based})) * 3
 	var license: int = int(float(cfg["license"]) * LTCivic.law(w, "license_fee"))
 	return {"building": building, "equipment": equipment, "stock": stock, "reserve": reserve, "license": license,
 		"total": building + equipment + stock + reserve + license, "sqft": sqft, "home": home_based and HOME_OK.has(btype), "existing": existing}
@@ -1093,9 +1093,8 @@ static func _household_shopping(w: LTWorld) -> void:
 			units = floorf(minf(units, afford))
 			if units >= 1.0:
 				var net: int = int(units) * unit_price
-				var tx: int = int(float(net) * tax)
-				w.household_pay(h, w.acct_b(g2), net, "retail_sales")
-				w.household_pay(h, "city", tx, "sales_tax")
+				net = w.household_pay(h, w.acct_b(g2), net, "retail_sales")
+				var tx: int = w.household_pay(h, "city", int(float(net) * tax), "sales_tax")
 				w.city["sales_tax_month"] = int(w.city.get("sales_tax_month", 0)) + tx
 				g2["stock"] = float(g2["stock"]) - units
 				g2["customers_today"] = int(g2["customers_today"]) + 1
@@ -1478,6 +1477,36 @@ static func leases_lot(w: LTWorld, b: Dictionary) -> bool:
 	return not (str(l.get("owner_kind", "city")) == "business" and int(l.get("owner_id", -1)) == int(b["id"]))
 
 
+## Running costs beyond stock, wages and rent, as a share of sales: supplies,
+## card fees, cleaning, small repairs, linens, software. Restaurants run about 18%
+## (National Restaurant Association), motels and guides about 25%.
+const OVERHEAD: Dictionary = {
+	"cafe": 0.18, "bakery": 0.15, "bar": 0.16, "grocery": 0.04, "general_store": 0.05, "pharmacy": 0.04,
+	"hotel": 0.25, "guide_service": 0.25, "campground": 0.2, "marina": 0.2, "outfitter": 0.06,
+	"childcare": 0.12, "clinic": 0.15, "private_school": 0.1, "repair_shop": 0.08, "funeral_home": 0.12,
+	"law_office": 0.1, "real_estate": 0.1, "trucking": 0.2, "warehouse": 0.08, "factory": 0.06,
+	"construction": 0.05, "mill": 0.06,
+	# these already buy their own inputs day by day
+	"farm": 0.0, "sawmill": 0.0, "quarry": 0.0, "gold_mine": 0.0, "bank": 0.03, "landlord": 0.0,
+}
+const OVERHEAD_DEFAULT: float = 0.06
+
+
+## Power, heat, water and trash by the size of the building: about $0.25 a square
+## foot a month, double where there are ovens, fryers and coolers.
+static func business_utilities(b: Dictionary) -> int:
+	var btype: String = str(b["type"])
+	if bool(b.get("home_based", false)):
+		return LTMoney.dollars(90.0)
+	var sqft: float = float(COSTS.get(btype, {}).get("sqft", 1500))
+	var rate: float = 0.25
+	if ["cafe", "grocery", "bakery", "bar"].has(btype):
+		rate = 0.5
+	elif btype == "farm":
+		rate = 0.08
+	return maxi(LTMoney.dollars(180.0), int(sqft * rate * 100.0))
+
+
 static func _month_close(w: LTWorld, b: Dictionary) -> void:
 	var acct: String = w.acct_b(b)
 	var btype: String = str(b["type"])
@@ -1489,8 +1518,11 @@ static func _month_close(w: LTWorld, b: Dictionary) -> void:
 			var landlord: String = LTCivic.owner_acct(w, w.lot(int(b["lot"])))
 			var pr: int = w.ledger.pay(acct, landlord, rent, "lot_leases" if landlord == "city" else "commercial_rent")
 			b["month_costs"] = int(b["month_costs"]) + pr
-		var util: int = LTMoney.dollars(260.0 if btype != "farm" else 180.0)
-		b["month_costs"] = int(b["month_costs"]) + w.ledger.pay(acct, "outside", util, "business_utilities")
+		b["month_costs"] = int(b["month_costs"]) + w.ledger.pay(acct, "outside", business_utilities(b), "business_utilities")
+		# supplies, card fees, cleaning and repairs: a share of what came in
+		var over: int = int(float(b["month_revenue"]) * float(OVERHEAD.get(btype, OVERHEAD_DEFAULT)))
+		if over > 0:
+			b["month_costs"] = int(b["month_costs"]) + w.ledger.pay(acct, "outside", over, "supplies_and_fees")
 	else:
 		var l: Dictionary = w.lot(int(b["lot"]))
 		var t: Dictionary = owner["traits"] if not owner.is_empty() else {"greed": 50, "kindness": 50}

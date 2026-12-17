@@ -5,8 +5,8 @@ extends RefCounted
 ## run construction companies bid once they exist. Quality is a lasting property.
 
 const BASE_COST: Dictionary = {
-	"road_repair": 9000000, "road_patch": 3500000, "school": 52000000, "school_small": 26000000,
-	"clinic": 34000000, "clinic_small": 15000000, "park": 6000000, "apartments": 42000000,
+	"road_repair": 9000000, "road_patch": 3500000, "school": 450000000, "school_small": 220000000,
+	"clinic": 120000000, "clinic_small": 50000000, "park": 6000000, "apartments": 42000000,
 	"house": 22000000, "mayor_house": 30000000, "shop": 15000000, "remodel": 4000000, "expansion": 8000000, "depot": 65000000, "station": 150000000,
 }
 const BASE_DAYS: Dictionary = {
@@ -20,6 +20,15 @@ const TITLES: Dictionary = {
 	"clinic_small": "Open a small health office", "park": "Build a park", "apartments": "Build a 4 unit apartment house",
 	"house": "A settler's house", "mayor_house": "Build the mayor's house", "shop": "A new business building", "remodel": "A remodel", "expansion": "An addition", "depot": "Build a public rail loading track", "station": "Build a passenger rail station",
 }
+## The state pays most of a new school or clinic: school building aid and rural
+## health facility grants. The town pays the rest.
+const STATE_AID: Dictionary = {"school": 0.8, "school_small": 0.8, "clinic": 0.7, "clinic_small": 0.7}
+
+
+static func city_share(ptype: String, amount: int) -> int:
+	return int(float(amount) * (1.0 - float(STATE_AID.get(ptype, 0.0))))
+
+
 const BID_DAYS: int = 14
 const OUTSIDE: Array = [
 	{"name": "Prairie Road Builders", "honesty": 72, "greed": 45, "skill": 0.72, "crew": 8, "roads": true},
@@ -571,8 +580,9 @@ static func award(w: LTWorld, pid: int, bid_index: int) -> Dictionary:
 	var bid: Dictionary = p["bids"][bid_index]
 	if int(bid["price"]) > int(p["ceiling"]):
 		return {"ok": false, "message": "That bid is over the budget ceiling of %s." % LTMoney.fmt(int(p["ceiling"]))}
-	if int(bid["price"]) > w.ledger.bal("city") + LTMoney.dollars(5000.0) and not bool(p["private"]):
-		return {"ok": false, "message": "The city has %s and the bid is %s. Borrow first or pick a cheaper bid." % [LTMoney.fmt(w.ledger.bal("city")), LTMoney.fmt(int(bid["price"]))]}
+	var town_part: int = city_share(str(p["ptype"]), int(bid["price"]))
+	if town_part > w.ledger.bal("city") + LTMoney.dollars(5000.0) and not bool(p["private"]):
+		return {"ok": false, "message": "The city has %s and its share of the bid is %s. Borrow first or pick a cheaper bid." % [LTMoney.fmt(w.ledger.bal("city")), LTMoney.fmt(town_part)]}
 	_start(w, p, bid)
 	var cheapest: bool = true
 	for other in p["bids"]:
@@ -709,7 +719,13 @@ static func _progress_payment(w: LTWorld, p: Dictionary) -> void:
 		due = total - int(p["paid"])
 	if due <= 0:
 		return
-	var paid: int = w.ledger.pay(_payer(w, p), _payee(w, p), due, "contract_payments" if not bool(p["private"]) else "private_construction")
+	var paid: int = 0
+	if not bool(p["private"]) and STATE_AID.has(str(p["ptype"])):
+		var aid: int = due - city_share(str(p["ptype"]), due)
+		paid += w.ledger.pay("outside", _payee(w, p), aid, "state building aid")
+		paid += w.ledger.pay(_payer(w, p), _payee(w, p), due - aid, "contract_payments")
+	else:
+		paid = w.ledger.pay(_payer(w, p), _payee(w, p), due, "contract_payments" if not bool(p["private"]) else "private_construction")
 	p["paid"] = int(p["paid"]) + paid
 	if str(p["winner"]["kind"]) == "local":
 		var b: Dictionary = w.biz(int(p["winner"]["id"]))

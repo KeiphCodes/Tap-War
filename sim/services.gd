@@ -6,10 +6,10 @@ extends RefCounted
 ## and founders read it to see what the town is missing.
 
 const TYPES: Dictionary = {
-	"clinic": {"display": "Clinic", "skill": "medicine", "zones": ["commercial", "mixed", "civic"], "startup": 6000000, "staff": 2, "wage": 21000, "title": "nurse", "license": 40000, "category": "medical", "supply": 0.25, "min_skill": 50},
+	"clinic": {"display": "Clinic", "skill": "medicine", "zones": ["commercial", "mixed", "civic"], "startup": 6000000, "staff": 2, "wage": 28500, "title": "nurse", "license": 40000, "category": "medical", "supply": 0.25, "min_skill": 50},
 	"pharmacy": {"display": "Pharmacy", "skill": "medicine", "zones": ["commercial", "mixed"], "startup": 2000000, "staff": 0, "wage": 13000, "title": "pharmacy tech", "license": 30000, "category": "pharmacy", "supply": 0.55, "min_skill": 40},
-	"private_school": {"display": "Academy", "skill": "teaching", "zones": ["commercial", "mixed", "civic"], "startup": 4000000, "staff": 2, "wage": 15000, "title": "teacher", "license": 30000, "category": "tuition", "supply": 0.12, "min_skill": 50},
-	"repair_shop": {"display": "Repair Shop", "skill": "repair", "zones": ["commercial", "industrial", "mixed"], "startup": 1400000, "staff": 1, "wage": 13000, "title": "mechanic", "license": 20000, "category": "repairs", "supply": 0.35, "min_skill": 35},
+	"private_school": {"display": "Academy", "skill": "teaching", "zones": ["commercial", "mixed", "civic"], "startup": 4000000, "staff": 2, "wage": 19200, "title": "teacher", "license": 30000, "category": "tuition", "supply": 0.12, "min_skill": 50},
+	"repair_shop": {"display": "Repair Shop", "skill": "repair", "zones": ["commercial", "industrial", "mixed"], "startup": 1400000, "staff": 1, "wage": 18300, "title": "mechanic", "license": 20000, "category": "repairs", "supply": 0.35, "min_skill": 35},
 	"factory": {"display": "Works", "skill": "management", "zones": ["industrial"], "startup": 9000000, "staff": 6, "wage": 14000, "title": "factory worker", "license": 60000, "category": "", "supply": 0.0, "min_skill": 45},
 	"warehouse": {"display": "Warehouse", "skill": "logistics", "zones": ["industrial", "commercial"], "startup": 3500000, "staff": 2, "wage": 12500, "title": "warehouse worker", "license": 25000, "category": "storage", "supply": 0.15, "min_skill": 35},
 	"trucking": {"display": "Trucking", "skill": "logistics", "zones": ["industrial", "commercial"], "startup": 4500000, "staff": 2, "wage": 15000, "title": "truck driver", "license": 30000, "category": "freight", "supply": 0.3, "min_skill": 35},
@@ -20,7 +20,7 @@ const TYPES: Dictionary = {
 	"law_office": {"display": "Law Office", "skill": "finance", "zones": ["commercial", "mixed"], "startup": 800000, "staff": 0, "wage": 14000, "title": "paralegal", "license": 25000, "category": "legal", "supply": 0.05, "min_skill": 60},
 	"real_estate": {"display": "Realty", "skill": "finance", "zones": ["commercial", "mixed"], "startup": 600000, "staff": 0, "wage": 0, "title": "", "license": 20000, "category": "real_estate", "supply": 0.05, "min_skill": 40},
 	"mill": {"display": "Mill", "skill": "repair", "zones": ["industrial", "agricultural"], "startup": 2400000, "staff": 1, "wage": 13000, "title": "mill hand", "license": 25000, "category": "", "supply": 0.0, "min_skill": 35},
-	"bakery": {"display": "Bakery", "skill": "cooking", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 11000, "title": "baker", "license": 20000, "category": "bakery", "supply": 0.0, "min_skill": 35},
+	"bakery": {"display": "Bakery", "skill": "cooking", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 13700, "title": "baker", "license": 20000, "category": "bakery", "supply": 0.0, "min_skill": 35},
 	"bank": {"display": "State Bank", "skill": "finance", "zones": ["commercial", "mixed"], "startup": 6000000, "staff": 2, "wage": 16000, "title": "teller", "license": 100000, "category": "", "supply": 0.0, "min_skill": 60},
 	# the outdoors: they live off the lakes, the forest and the mountain
 	"outfitter": {"display": "Outfitters", "skill": "retail", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 10400, "title": "outfitter clerk", "license": 20000, "category": "outdoor_gear", "supply": 0.55, "min_skill": 25},
@@ -353,7 +353,7 @@ static func daily(w: LTWorld) -> void:
 			"bakery":
 				_bakery_day(w, b)
 			"sawmill":
-				_land_industry_day(w, b, SAW_UNIT, 0.38, "timber from the state forest", 0.0)
+				_land_industry_day(w, b, SAW_UNIT, 0.74, "logs from the state forest, fuel, power and saw blades", 0.0)
 			"quarry":
 				_land_industry_day(w, b, QUARRY_UNIT, 0.3, "fuel and blasting", 0.4)
 			"gold_mine":
@@ -401,7 +401,7 @@ static func monthly_household(w: LTWorld, h: Dictionary) -> void:
 	if _needs_childcare(w, h):
 		for m in w.household_members(h):
 			if w.age_years(m) < 5:
-				var paid: int = spend(w, w.acct_p(payer), "childcare", LTMoney.dollars(620.0), home, payer)
+				var paid: int = spend(w, w.acct_p(payer), "childcare", LTMoney.dollars(800.0), home, payer)
 				if paid > 0 and not w.open_businesses("childcare").is_empty():
 					m["needs"]["social"] = float(m["needs"]["social"]) + 10.0
 	# private school, if a family can pay and thinks the public school is weak

@@ -399,6 +399,7 @@ static func monthly_insurance(w: LTWorld) -> void:
 			if b.is_empty():
 				continue
 			got = w.ledger.pay(w.acct_b(b), "outside", premium, "insurance")
+			b["month_costs"] = int(b["month_costs"]) + got
 		l["insured"] = got >= premium
 
 

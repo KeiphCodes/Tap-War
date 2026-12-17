@@ -76,7 +76,7 @@ static func settler_pull(w: LTWorld) -> float:
 	if paved < 30.0:
 		pull -= 10.0
 	if bool(w.city.get("incorporated", false)):
-		pull -= float(w.city["laws"]["property_tax"]) * 300.0
+		pull -= LTCivic.total_property_tax(w) * 300.0
 	return pull
 
 

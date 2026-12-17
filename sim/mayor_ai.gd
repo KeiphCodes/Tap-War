@@ -424,15 +424,15 @@ static func _budget(w: LTWorld, t: Dictionary) -> void:
 		if float(t["kindness"]) < 45.0 and float(laws["welfare"]) > 0.2:
 			_act(w, {"kind": "set_law", "law": "welfare", "value": float(laws["welfare"]) - 0.1})
 			_say(w, "cut unemployment and food support. Reason: the budget is short and %s thinks people should stand on their own." % w.player_pronoun("subject"))
-		elif float(laws["property_tax"]) < 0.025:
-			_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) + 0.0025})
+		elif float(laws["property_tax"]) < 0.009:
+			_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) + 0.0005})
 			_say(w, "raised the property tax. Reason: the town spends more than it takes in.")
 	elif gap > LTMoney.dollars(40000.0):
 		if float(t["kindness"]) > 55.0 and float(laws["school_funding"]) < 1.5:
 			_act(w, {"kind": "set_law", "law": "school_funding", "value": float(laws["school_funding"]) + 0.1})
 			_say(w, "put more money into the schools. Reason: the budget has room and the kids come first.")
-		elif float(t["greed"]) < 50.0 and float(laws["property_tax"]) > 0.01:
-			_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) - 0.0025})
+		elif float(t["greed"]) < 50.0 and float(laws["property_tax"]) > 0.003:
+			_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) - 0.0005})
 			_say(w, "cut the property tax. Reason: the town takes in more than it needs.")
 	# mining: the greedy and bold want the gold, the kind keep the hills quiet
 	var want_mining: float = 2.0 if float(t["greed"]) + float(t["risk"]) > 120.0 else (0.0 if float(t["kindness"]) > 70.0 and float(t["greed"]) < 40.0 else 1.0)

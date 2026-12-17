@@ -6,7 +6,7 @@ extends RefCounted
 
 const LAWS: Dictionary = {
 	"min_wage": {"label": "Minimum wage (per hour)", "min": 725, "max": 2000, "step": 25, "money": true},
-	"property_tax": {"label": "Property tax (yearly, share of value)", "min": 0.004, "max": 0.03, "step": 0.001, "pct": true},
+	"property_tax": {"label": "City property tax (yearly, share of value; county and school levy is on top)", "min": 0.001, "max": 0.012, "step": 0.0005, "pct": true},
 	"sales_tax": {"label": "Sales tax", "min": 0.0, "max": 0.06, "step": 0.005, "pct": true},
 	"income_tax": {"label": "City income tax", "min": 0.0, "max": 0.04, "step": 0.005, "pct": true},
 	"business_tax": {"label": "Business profit tax", "min": 0.0, "max": 0.2, "step": 0.01, "pct": true},
@@ -30,7 +30,7 @@ const LAWS: Dictionary = {
 	"mining": {"label": "Mining (0 banned, 1 quarries only, 2 gold mines too)", "min": 0.0, "max": 2.0, "step": 1.0},
 	"height_limit": {"label": "Height limit for buildings, in stories", "min": 1.0, "max": 30.0, "step": 1.0},
 }
-const DEFAULT_LAWS: Dictionary = {"min_wage": 1000, "property_tax": 0.015, "sales_tax": 0.02, "income_tax": 0.0, "business_tax": 0.06, "school_funding": 1.0, "police_funding": 1.0, "health_funding": 0.5, "welfare": 0.5, "fire_funding": 1.0, "license_fee": 1.0, "building_code": 1.0, "health_code": 1.0, "pollution_rule": 0.5, "zoning_density": 4, "rent_cap": 0.1, "late_fee_cap": 3500, "bus_service": 0.0, "bank_charter": 0.0, "transfer_tax": 0.005, "lot_coverage": 0.4, "hunting_season": 1.0, "mining": 1.0, "height_limit": 3.0}
+const DEFAULT_LAWS: Dictionary = {"min_wage": 1000, "property_tax": 0.0045, "sales_tax": 0.02, "income_tax": 0.0, "business_tax": 0.06, "school_funding": 1.0, "police_funding": 1.0, "health_funding": 0.5, "welfare": 0.5, "fire_funding": 1.0, "license_fee": 1.0, "building_code": 1.0, "health_code": 1.0, "pollution_rule": 0.5, "zoning_density": 4, "rent_cap": 0.1, "late_fee_cap": 3500, "bus_service": 0.0, "bank_charter": 0.0, "transfer_tax": 0.005, "lot_coverage": 0.4, "hunting_season": 1.0, "mining": 1.0, "height_limit": 3.0}
 const DENY_REASONS: Array = ["no money in the budget this year", "this is not the city's job", "the need is not as big as the petition says", "maybe next year"]
 const PETITION_KINDS: Dictionary = {
 	"grocery": {"title": "We need a grocery store in town", "civic": false},
@@ -95,6 +95,40 @@ static func income_tax_rate(w: LTWorld) -> float:
 
 static func business_tax_rate(w: LTWorld) -> float:
 	return law(w, "business_tax")
+
+
+## Property tax is split as it is in real life: the city sets its own levy (the
+## law), and the county and the school district levy about 1.05% of value on top.
+## The county treasurer bills it all on one statement.
+const COUNTY_SCHOOL_LEVY: float = 0.0105
+
+
+static func total_property_tax(w: LTWorld) -> float:
+	return law(w, "property_tax") + COUNTY_SCHOOL_LEVY
+
+
+## Saves from before the levy split kept the whole 1.5% in the city. Move the
+## county and school share out, keeping whatever the mayor added or cut.
+static func split_levy(w: LTWorld) -> void:
+	if bool(w.city.get("levy_split", false)):
+		return
+	w.city["levy_split"] = true
+	var laws: Dictionary = w.city["laws"]
+	if laws.has("property_tax"):
+		laws["property_tax"] = clampf(snappedf(float(laws["property_tax"]) - COUNTY_SCHOOL_LEVY, 0.0005), 0.001, 0.012)
+
+
+## Paved town streets the city keeps up (the county keeps up the highway).
+static func street_meters(w: LTWorld) -> float:
+	var m: float = 0.0
+	for s in w.roads:
+		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
+			continue
+		var st: Dictionary = w.streets[int(s["street"])] if int(s["street"]) >= 0 and int(s["street"]) < w.streets.size() else {}
+		if str(st.get("kind", "")) == "highway":
+			continue
+		m += LTGeography.node_pos(w, int(s["a"])).distance_to(LTGeography.node_pos(w, int(s["b"])))
+	return m
 
 
 ## A ground lease, as real ones run: about 6% of the land's value a year.
@@ -211,19 +245,25 @@ static func _month_budget(w: LTWorld) -> void:
 		if str(l["use"]) == "empty":
 			continue
 		var bill: int = int(float(l["value"]) * float(laws["property_tax"]) / 12.0)
+		var county: int = int(float(l["value"]) * COUNTY_SCHOOL_LEVY / 12.0)
 		var paid: int = 0
+		var cpaid: int = 0
 		match str(l["owner_kind"]):
 			"sim":
 				var o: Dictionary = w.cit(int(l["owner_id"]))
 				if w.is_present(o):
-					paid = w.household_pay(w.hh(int(o["household"])), "city", bill, "property_tax")
-					if paid < bill:
-						LTFinance.new_debt(w, "p", int(o["id"]), "city", -1, "tax", bill - paid, 0.08, 12, "", -1, [])
-						w.log_sim(o, "Could not pay %s of property tax. The city added a tax debt that bankruptcy cannot erase." % LTMoney.fmt(bill - paid), true)
+					var hh0: Dictionary = w.hh(int(o["household"]))
+					paid = w.household_pay(hh0, "city", bill, "property_tax")
+					cpaid = w.household_pay(hh0, "outside", county, "county_school_tax")
+					if paid + cpaid < bill + county:
+						# the county collects the whole statement and passes the city its share
+						LTFinance.new_debt(w, "p", int(o["id"]), "city", -1, "tax", bill + county - paid - cpaid, 0.08, 12, "", -1, [])
+						w.log_sim(o, "Could not pay %s of property tax. The county added a tax debt that bankruptcy cannot erase." % LTMoney.fmt(bill + county - paid - cpaid), true)
 			"business":
 				var b: Dictionary = w.biz(int(l["owner_id"]))
 				paid = w.ledger.pay(w.acct_b(b), "city", bill, "property_tax")
-				b["month_costs"] = int(b["month_costs"]) + paid
+				cpaid = w.ledger.pay(w.acct_b(b), "outside", county, "county_school_tax")
+				b["month_costs"] = int(b["month_costs"]) + paid + cpaid
 			"outside":
 				paid = w.ledger.pay("outside", "city", bill, "property_tax")
 			"city":
@@ -236,16 +276,17 @@ static func _month_budget(w: LTWorld) -> void:
 	for c in w.citizens:
 		if w.is_present(c) and w.age_years(c) >= 5 and w.age_years(c) < 18 and str(c["student"]) != "dropout":
 			students += 1
-	# schools: tuition to the county district until the town has its own school
-	# the state pays most of school costs, the city pays a local share
-	var school_cost: int = int(float(students) * float(LTMoney.dollars(95.0)) * float(laws["school_funding"]))
-	if has_service(w, "school"):
-		school_cost = int(float(students) * float(LTMoney.dollars(40.0)) * float(laws["school_funding"]))
+	# schools are run by the school district: its levy (part of every property tax
+	# bill) and state aid pay for them. The city only adds what the mayor chooses
+	# above the normal level, as a local top up for the school.
+	var school_cost: int = int(float(students) * float(LTMoney.dollars(60.0)) * maxf(0.0, float(laws["school_funding"]) - 1.0))
 	# state aid per resident comes in from outside
 	w.ledger.pay("outside", "city", w.alive_count() * LTMoney.dollars(22.0), "state aid")
 	_spend(w, "outside", school_cost, "schools")
-	_spend(w, "outside", int(float(LTMoney.dollars(1800.0)) * float(laws["police_funding"])), "police (county sheriff contract)")
-	_spend(w, "outside", int(float(LTMoney.dollars(800.0)) * float(laws.get("fire_funding", 1.0))), "fire protection")
+	# a sheriff contract is priced per resident, a volunteer fire department too
+	var pop: int = w.alive_count()
+	_spend(w, "outside", int(float(maxi(LTMoney.dollars(600.0), pop * LTMoney.dollars(12.0))) * float(laws["police_funding"])), "police (county sheriff contract)")
+	_spend(w, "outside", int(float(maxi(LTMoney.dollars(800.0), pop * LTMoney.dollars(4.0))) * float(laws.get("fire_funding", 1.0))), "fire protection")
 	if float(laws.get("bus_service", 0.0)) > 0.0:
 		_spend(w, "outside", LTMoney.dollars(2400.0), "bus service contract")
 	var sheltered: int = int(w.city.get("shelter_nights", 0))
@@ -256,7 +297,8 @@ static func _month_budget(w: LTWorld) -> void:
 		_spend(w, "outside", int(float(LTMoney.dollars(1500.0)) * maxf(0.5, float(laws["health_funding"]))), "clinic supplies")
 	if has_service(w, "park"):
 		_spend(w, "outside", LTMoney.dollars(300.0), "park upkeep")
-	_spend(w, "outside", LTMoney.dollars(700.0), "road patching")
+	# about 2% of what the streets cost to build, each year
+	_spend(w, "outside", maxi(LTMoney.dollars(700.0), int(street_meters(w) * float(LTMoney.dollars(1.0)))), "road patching")
 	for s in w.roads:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue
@@ -330,14 +372,14 @@ static func add_service(w: LTWorld, kind: String, lot_id: int, quality: float, s
 		"school":
 			var n: int = 3 if size == "full" else 2
 			for i in n:
-				w.city["jobs"].append({"id": jid + i, "title": "teacher", "skill": "teaching", "service": "school", "wage": LTMoney.dollars(150.0), "holder": -1})
+				w.city["jobs"].append({"id": jid + i, "title": "teacher", "skill": "teaching", "service": "school", "wage": LTMoney.dollars(192.0), "holder": -1})
 			for c in w.citizens:
 				if w.is_present(c) and str(c["student"]) == "outside school":
 					c["student"] = "town school"
 		"clinic":
-			w.city["jobs"].append({"id": jid, "title": "nurse", "skill": "medicine", "service": "clinic", "wage": LTMoney.dollars(170.0), "holder": -1})
+			w.city["jobs"].append({"id": jid, "title": "nurse", "skill": "medicine", "service": "clinic", "wage": LTMoney.dollars(285.0), "holder": -1})
 			if size == "full":
-				w.city["jobs"].append({"id": jid + 1, "title": "clinic doctor", "skill": "medicine", "service": "clinic", "wage": LTMoney.dollars(320.0), "holder": -1})
+				w.city["jobs"].append({"id": jid + 1, "title": "clinic doctor", "skill": "medicine", "service": "clinic", "wage": LTMoney.dollars(820.0), "holder": -1})
 		"station":
 			l["name"] = "%s Station" % w.city["name"]
 			l["value"] = LTMoney.dollars(1200000.0)
@@ -414,20 +456,27 @@ static func city_payday(w: LTWorld) -> void:
 			j["holder"] = -1
 			continue
 		var due: int = int(c["job"]["daily_wage"]) * 5
-		var paid: int = _spend(w, w.acct_p(c), due, "city staff wages")
+		var paid: int = 0
+		if str(j.get("service", "")) == "school":
+			# teachers work for the school district, which its levy and state aid pay for
+			paid = w.ledger.pay("outside", w.acct_p(c), due, "school district wages")
+		else:
+			paid = _spend(w, w.acct_p(c), due, "city staff wages")
 		w.ledger.pay(w.acct_p(c), "city", int(float(paid) * income_tax_rate(w)), "income_tax")
 	# unemployment support for adults looking for work
 	var welfare: float = law(w, "welfare")
-	if welfare <= 0.0:
-		return
 	for c in w.citizens:
 		if not w.is_present(c) or w.age_years(c) < 18 or bool(c["retired"]):
 			continue
-		if str(c["job"]["kind"]) == "none" and int(c["days_unemployed"]) >= 7 and int(c["days_unemployed"]) < 200:
-			var amt: int = int(float(LTMoney.dollars(150.0)) * welfare)
-			var paid2: int = _spend(w, w.acct_p(c), amt, "unemployment support")
+		if str(c["job"]["kind"]) == "none" and int(c["days_unemployed"]) >= 7 and int(c["days_unemployed"]) < 182:
+			# state unemployment insurance: about half a small town paycheck, up to
+			# 26 weeks, paid from the state fund.
+			# The city's welfare law adds a small local top up on top of it.
+			var paid2: int = w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(380.0), "unemployment insurance")
+			if welfare > 0.0:
+				paid2 += _spend(w, w.acct_p(c), int(float(LTMoney.dollars(40.0)) * welfare), "unemployment support")
 			if paid2 > 0 and int(c["days_unemployed"]) < 14:
-				w.log_sim(c, "Started getting %s a week in city unemployment support." % LTMoney.fmt(paid2), false)
+				w.log_sim(c, "Started getting %s a week in state unemployment insurance." % LTMoney.fmt(paid2), false)
 
 
 static func food_help(w: LTWorld, h: Dictionary) -> void:
@@ -461,6 +510,8 @@ static func seek_care(w: LTWorld, c: Dictionary, serious: bool) -> void:
 	var paid: int = 0
 	if local and not serious:
 		paid = w.ledger.pay(w.acct_p(payer), "city", own, "clinic_fees")
+		# the clinic bills the patient's insurance or Medicare for the rest of the visit
+		w.ledger.pay("outside", "city", LTMoney.dollars(110.0), "clinic_insurance_billing")
 		w.city["clinic_visits_month"] = int(w.city.get("clinic_visits_month", 0)) + 1
 	else:
 		var private: bool = not w.open_businesses("clinic").is_empty()
@@ -791,9 +842,9 @@ static func _grow_signatures(w: LTWorld) -> void:
 static func petition_cost_estimate(w: LTWorld, p: Dictionary) -> int:
 	match str(p["kind"]):
 		"school":
-			return LTProjects.BASE_COST["school"]
+			return LTProjects.city_share("school_small", LTProjects.BASE_COST["school_small"])
 		"clinic":
-			return LTProjects.BASE_COST["clinic"]
+			return LTProjects.city_share("clinic_small", LTProjects.BASE_COST["clinic_small"])
 		"park":
 			return LTProjects.BASE_COST["park"]
 		"road":
@@ -1082,10 +1133,10 @@ static func law_estimate(w: LTWorld, key: String, value: float) -> Dictionary:
 			for c in w.citizens:
 				if w.is_present(c) and w.age_years(c) >= 5 and w.age_years(c) < 18:
 					students += 1
-			yearly = -int(float(students) * float(LTMoney.dollars(95.0 if not has_service(w, "school") else 40.0)) * 12.0 * (value - old))
+			yearly = -int(float(students) * float(LTMoney.dollars(60.0)) * 12.0 * (maxf(0.0, value - 1.0) - maxf(0.0, old - 1.0)))
 			hits = "%d students. Their education grows %s each school day. The effect shows up years from now when they are adults. Cost changes by about %s a year." % [students, "faster" if value > old else "slower", LTMoney.fmt(-yearly)]
 		"police_funding":
-			yearly = -int(float(LTMoney.dollars(1800.0)) * 12.0 * (value - old))
+			yearly = -int(float(maxi(LTMoney.dollars(600.0), w.alive_count() * LTMoney.dollars(12.0))) * 12.0 * (value - old))
 			hits = "Everyone's sense of safety, and anyone tempted to steal. Cost changes by about %s a year." % LTMoney.fmt(-yearly)
 		"health_funding":
 			yearly = -int(float(w.city["care_outside_90d"].size()) * 4.0 * float(LTMoney.dollars(160.0)) * 0.25 * (value - old))
@@ -1570,7 +1621,7 @@ static func public_report(w: LTWorld, lot_id: int) -> Dictionary:
 	var fees: Array = []
 	for bm2 in w.city["budget_months"]:
 		var cat2: String = {"clinic": "clinic_fees", "depot": "transload_fees"}.get(kind, "")
-		fees.append(int(bm2["income"].get(cat2, 0)) if cat2 != "" else 0)
+		fees.append((int(bm2["income"].get(cat2, 0)) + (int(bm2["income"].get("clinic_insurance_billing", 0)) if kind == "clinic" else 0)) if cat2 != "" else 0)
 	out["fees_hist"] = fees.slice(maxi(0, fees.size() - 12))
 	out["use_hist"] = s.get("use_hist", []).duplicate()
 	var rr: Dictionary = w.city.get("rail", {})
@@ -1581,11 +1632,11 @@ static func public_report(w: LTWorld, lot_id: int) -> Dictionary:
 	match kind:
 		"school":
 			out["use_label"] = "Students"
-			out["funding"] = "Paid by the city's school fund, about %s a student a month, with the state paying most of the cost of schooling. Teachers are city staff." % LTMoney.fmt(int(float(LTMoney.dollars(40.0)) * float(law(w, "school_funding"))))
+			out["funding"] = "Run by the school district. Its levy on every property tax bill and state aid pay the teachers and running costs; the state paid 80%% of the building. %s" % ("The city adds about %s a student a month on top." % LTMoney.fmt(int(float(LTMoney.dollars(60.0)) * (law(w, "school_funding") - 1.0))) if law(w, "school_funding") > 1.0 else "The city adds nothing extra.")
 			out["notes"] = ["%d students enrolled. School quality %d of 100." % [students, int(school_quality(w) * 100.0)]]
 		"clinic":
 			out["use_label"] = "Visits a month"
-			out["funding"] = "Run by the city. Patients pay a $60 visit fee; the city pays %d%% of care for everyone, from the health budget." % int(clampf(law(w, "health_funding") * 0.25, 0.0, 0.6) * 100.0)
+			out["funding"] = "Run by the city. Patients pay a $60 visit fee and the clinic bills their insurance or Medicare about $110 more; the city pays %d%% of care for everyone, from the health budget. A state rural health grant paid 70%% of the building." % int(clampf(law(w, "health_funding") * 0.25, 0.0, 0.6) * 100.0)
 			out["notes"] = []
 		"park":
 			out["use_label"] = "Children it serves"
