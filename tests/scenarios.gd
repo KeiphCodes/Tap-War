@@ -456,17 +456,17 @@ func _contracts_and_lot_details() -> void:
 	var b0: int = int(base.projects[0]["base_cost"])
 	var b1: int = int(fancy_w.projects[0]["base_cost"])
 	var b2: int = int(cheap_w.projects[0]["base_cost"])
-	var priced: bool = b1 > b0 and b2 < b0 and int(fancy_w.projects[0]["ceiling"]) > int(base.projects[0]["ceiling"]) and str(fancy_w.streets[1]["name"]) == "Founders Way"
+	var priced: bool = b1 > b0 and b2 < b0 and int(fancy_w.projects[0]["ceiling"]) > int(base.projects[0]["ceiling"]) and str(fancy_w.streets[int(fancy_w.projects[0]["street"])]["name"]) == "Founders Way"
 	# build both and compare what was built
 	var built_fancy: LTWorld = run.call({"surface": "concrete", "width": "avenue", "sidewalks": true, "lights": true}, 160)
 	var built_cheap: LTWorld = run.call({"surface": "gravel", "width": "lane"}, 160)
 	var pf: Dictionary = built_fancy.projects[0]
 	var pc: Dictionary = built_cheap.projects[0]
 	var both_done: bool = str(pf["status"]) == "done" and str(pc["status"]) == "done"
-	var st: Dictionary = built_fancy.streets[1]
+	var st: Dictionary = built_fancy.streets[int(pf["street"])]
 	var features: bool = bool(st.get("sidewalks", false)) and bool(st.get("lights", false)) and str(st.get("width", "")) == "avenue"
 	var seg_f: float = LTGeography.segment_minutes(built_fancy, built_fancy.roads[int(st["segments"][0])])
-	var seg_c: float = LTGeography.segment_minutes(built_cheap, built_cheap.roads[int(built_cheap.streets[1]["segments"][0])])
+	var seg_c: float = LTGeography.segment_minutes(built_cheap, built_cheap.roads[int(built_cheap.streets[int(pc["street"])]["segments"][0])])
 	var better: bool = float(pf["quality"]) > float(pc["quality"]) and seg_f < seg_c
 	# a deadline: bids squeeze their schedules and charge for it
 	var dl_w: LTWorld = run.call({"deadline": 30, "penalty": true}, LTProjects.BID_DAYS + 1, false)
@@ -483,7 +483,7 @@ func _contracts_and_lot_details() -> void:
 	# lot details: price, hold and zone, applied to a plotted group
 	var lw: LTWorld = LTWorld.new()
 	lw.new_town(SEED, {}, {"start": "founder"})
-	var r: Dictionary = lw.apply_action({"kind": "plot_lots", "x0": 100.0, "z0": 552.0, "x1": 300.0, "z1": 592.0, "zone": "residential", "width": 33.3})
+	var r: Dictionary = lw.apply_action({"kind": "plot_lots", "x0": 600.0, "z0": 552.0, "x1": 800.0, "z1": 592.0, "zone": "residential", "width": 33.3})
 	var group: Array = LTGeography.plot_group_lots(lw, int(r["plot_group"]))
 	lw.apply_action({"kind": "edit_lots", "lots": group, "changes": {"price_pct": 150}})
 	lw.apply_action({"kind": "edit_lots", "lots": [group[0]], "changes": {"hold": true, "name": "Town Green"}})

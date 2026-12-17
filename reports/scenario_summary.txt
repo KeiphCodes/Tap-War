@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-17T14:56:53 by tests/scenarios.gd.
+Generated 2026-12-17T15:16:44 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 77 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 77 days in the county jail.
@@ -43,17 +43,17 @@ Generated 2026-12-17T14:56:53 by tests/scenarios.gd.
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, newspaper, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 29.
 
-[FAIL] Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes
-  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Taylor Road and Weber Road. Plotted 20 lots. Mayor's house on lot 19. Incorporated on day 473. Residents after two years: 45. Election: Sam Carter won the town's first election with 100% of the vote against Paula Rodriguez. Milestones: ["first_settler", "home", "incorporated", "balanced"]
+[PASS] Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes
+  Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 440. Residents after two years: 51. Election: Sam Carter won the town's first election with 84% of the vote against Clara Taylor. Milestones: ["first_settler", "home", "incorporated", "balanced", "pop_50", "first_business"]
 
 [PASS] Real calendar: day one is today's date, and the date to match is found exactly
   Day one reads 12-17. The game day for today is 1. Forty days later it reads month 1 of 2027.
 
-[FAIL] Contracts and lot details: drawn roads are drafts until the mayor presses Go live; the mayor sets surface, width, sidewalks, lights, deadline and budget, and lot price and hold, and each one changes the outcome
-  Draft stayed private for 19 days: true. After Go live: "Build Main Street (60 m)" is live. Contractors have until Feb 2, Y1 to bid., 3 bids. Fair price for 6 blocks: standard $74,000, concrete avenue with sidewalks and lights $172,419, gravel lane $29,600. Built: concrete avenue quality 27, 0.2 minutes a block; gravel lane quality 22, 0.2 minutes a block. Deadline 30 days: bids promised [21, 20, 23] days. Changing terms after bids: Contract updated: Two lane street, asphalt. Budget ceiling $107,300. The bids were for the old terms, so they were set aside and the contract is a draft again. Press Go live to send it back out to bid. Signed contract: The contract is signed. Its terms can no longer change. Lots: held lot kept by the city: true, half price lot sold: true.
+[PASS] Contracts and lot details: drawn roads are drafts until the mayor presses Go live; the mayor sets surface, width, sidewalks, lights, deadline and budget, and lot price and hold, and each one changes the outcome
+  Draft stayed private for 19 days: true. After Go live: "Build Main Street (60 m)" is live. Contractors have until Feb 2, Y1 to bid., 3 bids. Fair price for 6 blocks: standard $74,000, concrete avenue with sidewalks and lights $172,419, gravel lane $29,600. Built: concrete avenue quality 29, 0.1 minutes a block; gravel lane quality 22, 0.2 minutes a block. Deadline 30 days: bids promised [21, 22, 22] days. Changing terms after bids: Contract updated: Two lane street, asphalt. Budget ceiling $107,300. The bids were for the old terms, so they were set aside and the contract is a draft again. Press Go live to send it back out to bid. Signed contract: The contract is signed. Its terms can no longer change. Lots: held lot kept by the city: true, half price lot sold: true.
 
 [PASS] Sim mayor: a seeded Sim founds the town, lays roads, awards contracts and logs each reason, and the player can take over
-  Tina Martin (content, cautious, kind, greedy, outgoing) made 11 decisions in 300 days. Streets 6, projects under way or done 14, residents 24. Take over: You are the mayor now. Every decision is yours until you hand it back.
+  Tina Martin (content, cautious, kind, greedy, outgoing) made 8 decisions in 300 days. Streets 6, projects under way or done 7, residents 8. Take over: You are the mayor now. Every decision is yours until you hand it back.
 
 [PASS] Custom homes: families design houses room by room that fit their lots, remodel as life changes, and ask the mayor for variances
   22 of 22 houses fit their lots. Perez family: Farmhouse, 3 bedrooms, 2.5 baths, 1,615 sq ft, 2 car detached garage, basement, front porch became Farmhouse, 4 bedrooms, 2.5 baths, 1,776 sq ft, 2 car detached garage, basement, front porch. Variance: Variance granted. The Perez family can build a back deck.
@@ -82,8 +82,8 @@ Generated 2026-12-17T14:56:53 by tests/scenarios.gd.
 [PASS] Stories: every old farm, church, school and cabin has a history, the same each time in one game and different in a new game; animals have their own records
   14 places, 14 told differently in another game, 0 without a story. A deer: [["Sex", "female"], ["Age", "4 years"], ["Weight", "about 137 lb"], ["Health", "77%, healthy"], ["Doing now", "feeding at the field edge"], ["Markings", "an old scar on the flank"]].
 
-[FAIL] Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed
-  Streets: ["Ramirez Road", "Williams Road", "Clark Road", "Main Street", "Main Street", "Main Street", "Elm Street", "Elm Street"]. A stray block renamed back: false.
+[PASS] Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed
+  Streets: ["Main Street", "Main Street", "Main Street", "Elm Street", "Elm Street"]. A stray block renamed back: true.
 
 [PASS] Loans arrive in full even when the bank's town account is empty
   owed $120,000, received $120,000, bank town account now $0
@@ -109,4 +109,4 @@ Generated 2026-12-17T14:56:53 by tests/scenarios.gd.
 [PASS] Real loans: the bank offers products, the borrower picks with a reason, adjustable rates reset within caps, balloons refinance, mortgage insurance drops at 78%
   Offers: 30-year fixed, 15-year fixed, 5/1 adjustable (ARM), 30-year fixed, 1 point paid. Picked 5/1 adjustable (ARM): took the adjustable rate for the lower start, betting on moving or rates staying put. ARM 5.75% to 7.75%. Balloon refinanced: true. Insurance $79 then $0.
 
-RESULT: SOME SCENARIOS FAILED
+RESULT: ALL SCENARIOS PASS
