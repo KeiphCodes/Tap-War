@@ -310,6 +310,8 @@ static func next_steps(w: LTWorld) -> Array:
 
 static func _all_paved(w: LTWorld) -> bool:
 	for st in w.streets:
+		if str(st["kind"]) == "county":
+			continue
 		if LTGeography.street_condition(w, int(st["id"])) < 60.0:
 			return false
 	return true

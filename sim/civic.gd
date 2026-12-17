@@ -144,7 +144,7 @@ static func street_meters(w: LTWorld) -> float:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue
 		var st: Dictionary = w.streets[int(s["street"])] if int(s["street"]) >= 0 and int(s["street"]) < w.streets.size() else {}
-		if str(st.get("kind", "")) == "highway":
+		if str(st.get("kind", "")) == "highway" or str(st.get("kind", "")) == "county":
 			continue
 		m += LTGeography.node_pos(w, int(s["a"])).distance_to(LTGeography.node_pos(w, int(s["b"])))
 	return m

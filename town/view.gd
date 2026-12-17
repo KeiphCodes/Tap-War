@@ -595,9 +595,12 @@ func _rebuild_road_mesh() -> void:
 		for nd in [a, b]:
 			var nk: int = int(nd["x"]) * 100000 + int(nd["y"])
 			if not node_pads.has(nk):
-				node_pads[nk] = [Vector3(float(nd["x"]) * CELL, ry - 0.006, float(nd["y"]) * CELL), rw, bool(s.get("planned", false))]
-			elif rw > float(node_pads[nk][1]):
-				node_pads[nk][1] = rw
+				node_pads[nk] = [Vector3(float(nd["x"]) * CELL, ry - 0.006, float(nd["y"]) * CELL), rw, bool(s.get("planned", false)), str(st.get("surface", "")) == "gravel"]
+			else:
+				if rw > float(node_pads[nk][1]):
+					node_pads[nk][1] = rw
+				if str(st.get("surface", "")) != "gravel":
+					node_pads[nk][3] = false
 		var cnd: float = float(s["condition"]) / 100.0
 		var planned: bool = bool(s.get("planned", false))
 		if not planned and str(st.get("surface", "")) == "gravel":
@@ -634,6 +637,8 @@ func _rebuild_road_mesh() -> void:
 	for nk in node_pads:
 		var np: Array = node_pads[nk]
 		var ncol: Color = Color(0.47, 0.33, 0.2) if bool(np[2]) else (Color(0.24, 0.25, 0.27) if not _snow else Color(0.62, 0.64, 0.68))
+		if bool(np[3]) and not bool(np[2]):
+			ncol = Color(0.55, 0.5, 0.42) if not _snow else Color(0.7, 0.7, 0.72)
 		_box(road_root, Vector3(float(np[1]), 0.08, float(np[1])), np[0], ncol)
 	road_mi = _batch_end(road_root, true)
 	road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3119,7 +3124,7 @@ var _animal_n: int = 0
 ## A town street (not the county road itself) passes within r meters.
 func _street_near(p: Vector2, r: float) -> bool:
 	for sg in w.roads:
-		if bool(sg.get("removed", false)) or str(w.streets[int(sg["street"])]["kind"]) == "highway":
+		if bool(sg.get("removed", false)) or ["highway", "county"].has(str(w.streets[int(sg["street"])]["kind"])):
 			continue
 		var a: Vector2 = Vector2(float(w.road_nodes[int(sg["a"])]["x"]), float(w.road_nodes[int(sg["a"])]["y"])) * CELL
 		var b: Vector2 = Vector2(float(w.road_nodes[int(sg["b"])]["x"]), float(w.road_nodes[int(sg["b"])]["y"])) * CELL
@@ -3136,7 +3141,7 @@ func _taken(buckets: Dictionary, p: Vector2, r: float) -> bool:
 				if (rr as Rect2).grow(r).has_point(p):
 					return true
 	for sg in w.roads:
-		if bool(sg.get("removed", false)) or str(w.streets[int(sg["street"])]["kind"]) == "highway":
+		if bool(sg.get("removed", false)) or ["highway", "county"].has(str(w.streets[int(sg["street"])]["kind"])):
 			continue
 		var a: Vector2 = Vector2(float(w.road_nodes[int(sg["a"])]["x"]), float(w.road_nodes[int(sg["a"])]["y"])) * CELL
 		var b: Vector2 = Vector2(float(w.road_nodes[int(sg["b"])]["x"]), float(w.road_nodes[int(sg["b"])]["y"])) * CELL
@@ -3416,10 +3421,9 @@ func _farmstead(m: Dictionary, rng: RandomNumberGenerator, leaf: Color, rz: floa
 	if _season == "Summer" or _season == "Fall":
 		for i in 6:
 			_cyl(landmark_root, 0.85, 1.5, Vector3(rng.randf_range(-40.0, -20.0), 0.75, rng.randf_range(6.0, 26.0)), Color(0.78, 0.68, 0.4))
-	# the drive out to the county road
-	var dist: float = absf(rz - float(m["z"])) - 9.0
-	if dist > 4.0 and dist < 320.0:
-		_box(landmark_root, Vector3(3.6, 0.06, dist), Vector3(-2.0, 0.07, 4.0 + dist * 0.5), Color(0.62, 0.58, 0.5))
+	# the gravel drive meets the farm's township road out front, at the yard
+	if int(m.get("road", -1)) >= 0:
+		_box(landmark_root, Vector3(3.6, 0.06, 6.0), Vector3(-2.0, 0.07, 6.0), Color(0.62, 0.58, 0.5))
 
 
 

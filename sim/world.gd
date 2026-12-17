@@ -200,6 +200,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 		LTGeography.build(self)
 	LTRegion.setup(self)
 	LTCivic.setup_city(self)
+	LTTerrain.farm_roads(self)
 	LTFinance.setup_bank(self)
 	LTProjects.setup_companies(self)
 	player = {"name": str(mode["player_name"]), "home_lot": -1, "since": 0, "title": "founder",
@@ -774,6 +775,7 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	LTGeography.unify_street_names(self)
 	LTFinance.loan_settlement(self)
 	LTCivic.split_levy(self)
+	LTTerrain.farm_roads(self)
 	LTCivic.fix_service_names(self)
 	return OK
 

@@ -95,6 +95,12 @@ static func landmark(w: LTWorld, idx: int) -> Dictionary:
 				story.append("Today %s farms it, the %s generation on this land, with %s." % [owner, ["", "", "", "fourth", "fifth", "sixth", "seventh"][gen], _pick(r, ["corn and soybeans", "wheat and a cow herd", "beef cattle and hay", "dairy cows", "sunflowers and wheat"])])
 				status = "Working farm"
 				facts = [["Homesteaded", str(built)], ["Family", fam], ["Generations", str(gen)], ["Acres", str(160 * r.randi_range(2, 12))]]
+				if m.has("family"):
+					facts.append(["Living here", "%d" % int(m["family"])])
+				if int(m.get("road", -1)) >= 0:
+					var rd: String = str(w.streets[int(m["road"])]["name"])
+					story.append("The family lives outside town on %s. They drive in to %s for groceries, hardware and a meal out, and haul the big loads home from the county seat." % [rd, w.city["name"]])
+					facts.append(["Road", rd])
 		"church":
 			var est: int = built + r.randi_range(2, 15)
 			var pastor: String = "Pastor %s" % _person(r, r.randf() < 0.35)

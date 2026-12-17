@@ -71,6 +71,13 @@ static func analyze_market(w: LTWorld) -> void:
 	# townspeople eat out about once a week at a local diner, and a few travelers
 	# off the county road stop for a meal
 	m["cafe_visits_day"] = float(adults) * 0.14 + 18.0 * LTRegion.index(w)
+	# the farm families out on the township roads come in to town too
+	var farm_people: int = 0
+	for f in farm_families(w):
+		farm_people += int(f["family"])
+	m["farm_people"] = farm_people
+	m["cafe_visits_day"] = float(m["cafe_visits_day"]) + float(farm_people) * 0.05
+	m["food_units_day"] = float(m["food_units_day"]) + float(farm_people) * 0.4
 	m["goods_week"] = float(hh_n)
 	var groceries: Array = w.open_businesses("grocery")
 	var farms: Array = w.open_businesses("farm")
@@ -884,6 +891,7 @@ static func daily(w: LTWorld) -> void:
 	_household_shopping(w)
 	_cafe_visits(w)
 	_traveler_meals(w)
+	_farm_families(w)
 	LTServices.daily(w)
 	for b in w.businesses:
 		if str(b["status"]) != "open":
@@ -1229,6 +1237,70 @@ static func _cafe_visits(w: LTWorld) -> void:
 				var s: Dictionary = w.cit(int(sid))
 				if w.is_present(s) and w.rng.randf() < 0.2:
 					LTPeople.relate_event(w, c, s, "acquaintance", 1.0, 2.0)
+
+
+## The working farms around town, each with a road to it and no town lot over it.
+static func farm_families(w: LTWorld) -> Array:
+	var out: Array = []
+	for f in LTTerrain.landmarks(w):
+		if str(f["kind"]) != "farmstead" or int(f.get("road", -1)) < 0:
+			continue
+		if LTGeography.lot_at(w, float(f["x"]), float(f["z"])) >= 0:
+			continue
+		out.append(f)
+	return out
+
+
+## The farm families live out on the township roads, outside town, and earn their
+## living from the land. They drive in for what the town sells: a weekly grocery
+## run for the things they don't haul home from the county seat in bulk (about
+## 40% of their food), household goods, and a meal at the diner after church or
+## a parts run. Their money comes from outside the town, like a traveler's.
+static func _farm_families(w: LTWorld) -> void:
+	var fams: Array = farm_families(w)
+	if fams.is_empty():
+		return
+	var tax: float = LTCivic.sales_tax_rate(w)
+	var groceries: Array = w.open_businesses("grocery")
+	var stores: Array = w.open_businesses("general_store")
+	var cafes: Array = w.open_businesses("cafe")
+	var fi: int = -1
+	for f in fams:
+		fi += 1
+		var n: int = int(f["family"])
+		var adults: int = mini(2, n)
+		var sale: Callable = func(b: Dictionary, price: int, units: float) -> void:
+			w.ledger.pay("outside", w.acct_b(b), price, "retail_sales")
+			var tx: int = w.ledger.pay("outside", "city", int(float(price) * tax), "sales_tax")
+			w.city["sales_tax_month"] = int(w.city.get("sales_tax_month", 0)) + tx
+			b["stock"] = float(b["stock"]) - units
+			b["customers_today"] = int(b["customers_today"]) + 1
+			b["sales_today"] = int(b["sales_today"]) + price
+			b["month_revenue"] = int(b["month_revenue"]) + price
+			b["lifetime_revenue"] = int(b["lifetime_revenue"]) + price
+		if (w.day + fi) % 7 == 0:
+			var best: Dictionary = {}
+			for g in groceries:
+				if float(g["stock"]) >= 1.0 and float(g["price_level"]) <= 1.2 and (best.is_empty() or float(g["price_level"]) < float(best["price_level"])):
+					best = g
+			if not best.is_empty():
+				var units: float = floorf(minf(float(n) * 7.0 * 0.4, float(best["stock"])))
+				if units >= 1.0:
+					sale.call(best, int(units) * int(float(FOOD_UNIT_PRICE) * float(best["price_level"])), units)
+			var shop: Dictionary = {}
+			for st in stores:
+				if float(st["stock"]) >= 1.0 and (shop.is_empty() or float(st["price_level"]) < float(shop["price_level"])):
+					shop = st
+			if not shop.is_empty():
+				sale.call(shop, int(float(GOODS_PRICE) * float(shop["price_level"])), 1.0)
+		if not cafes.is_empty():
+			for a in adults:
+				if w.rng.randf() > 0.1:
+					continue
+				var cafe: Dictionary = cafes[w.rng.randi_range(0, cafes.size() - 1)]
+				if float(cafe["stock"]) < 1.0 or not LTServices.has_room(w, cafe):
+					continue
+				sale.call(cafe, int(float(MEAL_PRICE) * float(cafe["price_level"])), 1.0)
 
 
 ## Travelers on the county road stop to eat where there is a diner.

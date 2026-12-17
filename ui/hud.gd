@@ -2101,6 +2101,8 @@ func _tab_projects() -> void:
 		var pt: String = tlist[types.selected]
 		if LTProjects.is_road(pt):
 			for st in ww.streets:
+				if str(st["kind"]) == "county" or str(st["kind"]) == "highway":
+					continue
 				tgt.add_item("%s (condition %d)" % [st["name"], int(LTGeography.street_condition(ww, int(st["id"])))])
 				tgt.set_item_metadata(tgt.item_count - 1, int(st["id"]))
 		else:
@@ -2766,6 +2768,8 @@ func _tab_city() -> void:
 	box.add_child(_h("Roads"))
 	var rd: Array = []
 	for st in ww.streets:
+		if str(st["kind"]) == "county":
+			continue
 		rd.append("%s: %s" % [st["name"], _bar(LTGeography.street_condition(ww, int(st["id"])))])
 	box.add_child(_rtl("\n".join(rd)))
 
@@ -3508,6 +3512,11 @@ func _road_text(id: int) -> String:
 	var t: String = "[font_size=19][b]%s[/b][/font_size]\n" % st["name"]
 	if str(st["kind"]) == "highway":
 		return t + "The county road. It runs edge to edge and the county keeps it up. Every trip out of town uses it.\n"
+	if str(st["kind"]) == "county":
+		var fm: Array = LTTerrain.landmarks(ww)
+		var fi: int = int(st.get("farm", -1))
+		var who: String = str(fm[fi]["name"]).capitalize() if fi >= 0 and fi < fm.size() else "a farm"
+		return t + "A gravel township road out to the %s, older than the town. The township grades it, not the city. Farm families drive it to town to shop. A town street can meet it, and lots can be plotted facing it.\n" % who
 	if built > 0:
 		t += "%d %s built. Condition %d of 100, quality %d of 100.\n" % [built, "block" if built == 1 else "blocks", int(LTGeography.street_condition(ww, id)), int(LTGeography.street_quality(ww, id) * 100.0)]
 		var feat: Array = []
@@ -3548,7 +3557,7 @@ func _status_words(p: Dictionary) -> String:
 
 func _road_form(street_id: int) -> void:
 	var ww: LTWorld = w()
-	if street_id < 0 or street_id >= ww.streets.size() or str(ww.streets[street_id]["kind"]) == "highway":
+	if street_id < 0 or street_id >= ww.streets.size() or str(ww.streets[street_id]["kind"]) == "highway" or str(ww.streets[street_id]["kind"]) == "county":
 		return
 	var pid: int = _road_project(street_id)
 	if pid >= 0 and str(ww.projects[pid]["ptype"]) == "road_build":

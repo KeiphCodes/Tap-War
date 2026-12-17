@@ -501,6 +501,8 @@ static func wear_roads(w: LTWorld) -> void:
 	for s in w.roads:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue
+		if str(w.streets[int(s["street"])]["kind"]) == "county":
+			continue   # the township grades its gravel roads
 		var q: float = float(s["quality"])
 		var rate: float = (0.02 + (1.0 - q) * (1.0 - q) * 0.22) * street_crew
 		var sf: String = str(w.streets[int(s["street"])].get("surface", "asphalt"))
@@ -531,7 +533,7 @@ static func amenity_share(w: LTWorld, key: String) -> float:
 	var have: int = 0
 	var n: int = 0
 	for st in w.streets:
-		if str(st["kind"]) == "highway" or _all_planned(w, st):
+		if str(st["kind"]) == "highway" or str(st["kind"]) == "county" or _all_planned(w, st):
 			continue
 		n += 1
 		if bool(st.get(key, false)):

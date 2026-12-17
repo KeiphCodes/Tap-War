@@ -41,6 +41,7 @@ func _init() -> void:
 	_loan_settlement()
 	_roads_and_tracks()
 	_paper_and_city_hall()
+	_farm_roads()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1158,3 +1159,99 @@ func _paper_and_city_hall() -> void:
 	var again: String = LTCivic.city_hall_blocker(w)
 	_check("Newspaper and city hall", paper_ok and ed_ok and (w.residents() >= LTCivic.CITY_HALL_AT or (block != "" and not bool(early.get("ok", false)))) and hall_ok and again != "",
 		"paper %s open %s revenue %s; latest edition \"%s\" edited by %d; early city hall: %s; hall built: %s, record: %s; second hall: %s" % [b["name"], b["status"], LTMoney.fmt(int(b["lifetime_revenue"])), eds[-1].get("paper", "") if not eds.is_empty() else "none", int(eds[-1]["editor"]) if not eds.is_empty() else -1, early.get("message", ""), str(hall_ok), str(rep.get("funding", "")).substr(0, 80), again], w)
+
+
+## Each county road segment is open, joins the road network, and runs through no lot.
+func _farm_roads_ok(w: LTWorld) -> Array:
+	var made: int = 0
+	var bad: Array = []
+	for f in LTTerrain.landmarks(w):
+		if str(f["kind"]) != "farmstead" or int(f.get("road", -1)) < 0:
+			continue
+		made += 1
+		var st: Dictionary = w.streets[int(f["road"])]
+		var joined: bool = false
+		for sid in st["segments"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			var hit: Rect2 = LTGeography.seg_rect(w, sg).grow(-3.0)
+			if LTGeography._rect_hits_lots(w, hit):
+				bad.append("%s runs through a lot" % st["name"])
+			for nid in [int(sg["a"]), int(sg["b"])]:
+				for oid in w.road_nodes[nid]["edges"]:
+					if int(w.roads[int(oid)]["street"]) != int(st["id"]):
+						joined = true
+		if not joined:
+			bad.append("%s joins no road" % st["name"])
+	return [made, bad]
+
+
+func _farm_roads() -> void:
+	# the farms' township roads are real roads: they join the county road or a town
+	# street, go around land the town plotted first, can't be plotted over, and the
+	# farm families drive in to shop
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "founder"})
+	var r1: Array = _farm_roads_ok(w)
+	# an older save: the town plotted lots across the old line before the road was real
+	var farm: Dictionary = {}
+	for f in LTTerrain.landmarks(w):
+		if str(f["kind"]) == "farmstead" and int(f.get("road", -1)) >= 0:
+			farm = f
+			break
+	var rerouted: bool = false
+	var plotted_over: bool = true
+	if not farm.is_empty():
+		var st: Dictionary = w.streets[int(farm["road"])]
+		# plotting over the township road is refused
+		var sg0: Dictionary = w.roads[int(st["segments"][st["segments"].size() / 2])]
+		var mid: Vector2 = (LTGeography.node_pos(w, int(sg0["a"])) + LTGeography.node_pos(w, int(sg0["b"]))) * 0.5
+		var before: int = w.lots.size()
+		LTGeography.plot_lots(w, mid.x - 20.0, mid.y - 20.0, mid.x + 20.0, mid.y + 20.0, "residential")
+		for l in w.lots.slice(before):
+			if Rect2(float(l["x0"]), float(l["z0"]), float(l["x1"]) - float(l["x0"]), float(l["z1"]) - float(l["z0"])).has_point(mid):
+				plotted_over = true
+				break
+			plotted_over = false
+		if w.lots.size() == before:
+			plotted_over = false
+		# take the road away as an old save would have it, plot lots across the
+		# old straight line beside the county road, then load
+		for sid in st["segments"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			sg["removed"] = true
+			w.road_nodes[int(sg["a"])]["edges"].erase(int(sid))
+			w.road_nodes[int(sg["b"])]["edges"].erase(int(sid))
+		farm.erase("road")
+		LTTerrain.t(w)["farm_roads"] = false
+		var rz: float = LTTerrain.road_z()
+		var fx: float = float(farm["x"])
+		var side: float = signf(float(farm["z"]) - rz)
+		var near: float = rz + side * 8.0
+		LTGeography.plot_lots(w, fx - 60.0, near, fx + 60.0, near + side * 40.0, "residential", 20.0)
+		LTTerrain.farm_roads(w)
+		rerouted = int(farm.get("road", -1)) >= 0 and int(farm["road"]) != int(st["id"])
+	var r2: Array = _farm_roads_ok(w)
+	# the farm families shop in a town that has a grocery
+	var t: LTWorld = _town(20)
+	if t.open_businesses("cafe").is_empty():
+		var cook: Dictionary = _adult(t, func(c): return str(c["job"]["kind"]) == "none")
+		var cb: Dictionary = LTEconomy._new_business(t, "cafe", cook if not cook.is_empty() else t.citizens[0], -1, "sole")
+		cb["home_based"] = true
+		cb["status"] = "open"
+		cb["stock"] = 300.0
+	var shops: Array = t.open_businesses("grocery") + t.open_businesses("general_store") + t.open_businesses("cafe")
+	var rev0: int = 0
+	for b in shops:
+		rev0 += int(b["lifetime_revenue"])
+	var day0: int = t.day
+	for i in 7:
+		t.day = day0 + i
+		LTEconomy._farm_families(t)
+	t.day = day0
+	var rev1: int = 0
+	for b in shops:
+		rev1 += int(b["lifetime_revenue"])
+	var fams: int = LTEconomy.farm_families(t).size()
+	var r3: Array = _farm_roads_ok(t)
+	_check("Farm roads join the town", int(r1[0]) > 0 and (r1[1] as Array).is_empty() and (r2[1] as Array).is_empty() and (r3[1] as Array).is_empty() and rerouted and not plotted_over and int(r3[0]) > 0 and fams > 0 and rev1 > rev0,
+		"new map %d farm roads %s; old save rerouted %s, problems %s; plotting over a farm road refused %s; preset town %d farm roads %s, %d farm families spent %s in a week at %d shops" % [int(r1[0]), str(r1[1]), str(rerouted), str(r2[1]), str(not plotted_over), int(r3[0]), str(r3[1]), fams, LTMoney.fmt(rev1 - rev0), shops.size()], w)

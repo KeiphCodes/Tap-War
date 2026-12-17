@@ -623,3 +623,149 @@ static func _make_landmarks(w: LTWorld, map_seed: int, avoid: Rect2) -> Array:
 	var lp: Vector2 = mc + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * float(m["r"]) * 0.12
 	out.append({"kind": "lookout", "x": lp.x, "z": lp.y, "rot": 0.0, "name": "fire lookout tower"})
 	return out
+
+
+# ---------------------------------------------------------------- the farm roads
+
+## Every farm was here before the town, on a gravel township road out to the
+## county road. They are real roads: the township grades them, families drive
+## them to town, a town street may meet one, and lots may face one. Where the
+## town has already plotted land across the old line, the road goes around it.
+static func farm_roads(w: LTWorld) -> void:
+	var tt: Dictionary = t(w)
+	if tt.is_empty() or bool(tt.get("farm_roads", false)) or w.road_nodes.is_empty():
+		return
+	tt["farm_roads"] = true
+	var marks: Array = landmarks(w)
+	var blocked: Dictionary = _lot_cells(w)
+	var idx: int = -1
+	for m in marks:
+		idx += 1
+		if str(m["kind"]) != "farmstead":
+			continue
+		if not m.has("family"):
+			m["family"] = 2 + absi(("%d|%d" % [int(tt["seed"]), idx]).hash()) % 4
+		if m.has("road"):
+			continue
+		m["road"] = _farm_road(w, m, idx, blocked)
+
+
+## Ground the town has plotted, in 5 meter cells, with a little room around it.
+static func _lot_cells(w: LTWorld) -> Dictionary:
+	var out: Dictionary = {}
+	for l in w.lots:
+		if bool(l.get("removed", false)):
+			continue
+		for cx in range(int(ceilf((float(l["x0"]) - 4.0) / 5.0)), int(floorf((float(l["x1"]) + 4.0) / 5.0)) + 1):
+			for cz in range(int(ceilf((float(l["z0"]) - 4.0) / 5.0)), int(floorf((float(l["z1"]) + 4.0) / 5.0)) + 1):
+				out[cz * 100000 + cx] = true
+	return out
+
+
+## Lays the farm's road along survey lines from its yard to the nearest road,
+## turning as little as it can. Returns the new street's id, or -1.
+static func _farm_road(w: LTWorld, m: Dictionary, idx: int, blocked: Dictionary) -> int:
+	var G: float = LTGeography.GRID
+	var c: float = cos(float(m["rot"]))
+	var yard: Vector2 = Vector2(float(m["x"]) - 2.0 * c, float(m["z"]) + 9.0 * c)
+	var i0: int = int(roundf(yard.x / G))
+	var j0: int = int(roundf(yard.y / G))
+	var cols: int = int(w.config.get("map_cols", LTGeography.MAP_COLS))
+	var rows: int = int(w.config.get("map_rows", LTGeography.MAP_ROWS))
+	var span: int = 70
+	var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var cell_free: Callable = func(i: int, j: int, d: Vector2i) -> bool:
+		for k in 3:
+			var cx: int = i * 2 + d.x * k
+			var cz: int = j * 2 + d.y * k
+			if blocked.has(cz * 100000 + cx):
+				return false
+		return true
+	# a road the farm can join: any built road at that corner
+	var joins: Callable = func(i: int, j: int) -> bool:
+		var n: int = LTGeography.find_node(w, i, j)
+		if n < 0:
+			return false
+		for sid in w.road_nodes[n]["edges"]:
+			if not bool(w.roads[int(sid)].get("removed", false)):
+				return true
+		return false
+	if i0 < 1 or j0 < 1 or i0 >= cols or j0 >= rows or not cell_free.call(i0, j0, Vector2i.ZERO):
+		return -1
+	# Dijkstra over (corner, heading): each step is 10 m, a turn costs 40 m more
+	var start: int = (j0 * (cols + 1) + i0) * 5 + 4
+	var dist: Dictionary = {start: 0.0}
+	var prev: Dictionary = {}
+	var heap: Array = [[0.0, start]]
+	var goal: int = -1
+	var guard: int = 0
+	while not heap.is_empty() and guard < 60000:
+		guard += 1
+		var top: Array = LTGeography._heap_pop(heap)
+		var st: int = int(top[1])
+		if float(top[0]) > float(dist.get(st, INF)):
+			continue
+		var node: int = st / 5
+		var hd: int = st % 5
+		var i: int = node % (cols + 1)
+		var j: int = node / (cols + 1)
+		if st != start and joins.call(i, j):
+			goal = st
+			break
+		for di in 4:
+			var d: Vector2i = dirs[di]
+			var ni: int = i + d.x
+			var nj: int = j + d.y
+			if ni < 0 or nj < 0 or ni > cols or nj > rows or absi(ni - i0) > span:
+				continue
+			if not cell_free.call(i, j, d):
+				continue
+			var pa: Vector2 = Vector2(float(i), float(j)) * G
+			var pb: Vector2 = Vector2(float(ni), float(nj)) * G
+			var rc: Dictionary = road_cost(w, pa, pb)
+			if not bool(rc["ok"]) or str(rc["kind"]) == "bridge":
+				continue
+			if not bool(LTRail.road_check(w, pa, pb, 4.0)["ok"]):
+				continue
+			# don't run down a planned street or along the middle of the town's roads
+			var nn: int = LTGeography.find_node(w, ni, nj)
+			if nn >= 0 and not w.road_nodes[nn].get("planned", []).is_empty() and not joins.call(ni, nj):
+				continue
+			var cost: float = float(top[0]) + G * float(rc["factor"]) + (40.0 if hd != 4 and hd != di else 0.0)
+			var ns: int = (nj * (cols + 1) + ni) * 5 + di
+			if cost < float(dist.get(ns, INF)):
+				dist[ns] = cost
+				prev[ns] = st
+				LTGeography._heap_push(heap, [cost, ns])
+	if goal < 0:
+		return -1
+	var path: Array = []
+	var cur: int = goal
+	while true:
+		var nd: int = cur / 5
+		path.push_front(Vector2i(nd % (cols + 1), nd / (cols + 1)))
+		if cur == start:
+			break
+		cur = int(prev[cur])
+	var fam: String = str(m.get("name", "Farm")).trim_suffix(" farm")
+	var nm: String = "%s Road" % fam
+	for s in w.streets:
+		if str(s["name"]) == nm:
+			nm = "%s Farm Road" % fam
+	var street: Dictionary = {"id": w.streets.size(), "name": nm, "segments": [], "kind": "county", "width": "lane", "surface": "gravel", "farm": idx}
+	w.streets.append(street)
+	for k in path.size() - 1:
+		var a: int = LTGeography.node_id(w, path[k].x, path[k].y)
+		var b: int = LTGeography.node_id(w, path[k + 1].x, path[k + 1].y)
+		if LTGeography.seg_between(w, a, b) >= 0:
+			continue
+		var sid: int = LTGeography._add_segment(w, a, b, int(street["id"]))
+		w.roads[sid]["condition"] = 60.0
+		w.roads[sid]["quality"] = 0.6
+		street["segments"].append(sid)
+	return int(street["id"])
+
+
+## True when a street is a township road out to a farm, kept up by the township.
+static func is_county(st: Dictionary) -> bool:
+	return str(st.get("kind", "")) == "county"
