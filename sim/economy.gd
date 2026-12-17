@@ -125,6 +125,7 @@ const COSTS: Dictionary = {
 	"childcare": {"sqft": 2500, "equipment": 25000, "stock": 3000, "shed": false},
 	"funeral_home": {"sqft": 3000, "equipment": 60000, "stock": 15000, "shed": false},
 	"law_office": {"sqft": 800, "equipment": 15000, "stock": 0, "shed": false},
+	"newspaper": {"sqft": 1600, "equipment": 30000, "stock": 0, "shed": false},
 	"real_estate": {"sqft": 600, "equipment": 8000, "stock": 0, "shed": false},
 	"mill": {"sqft": 3000, "equipment": 200000, "stock": 20000, "shed": true},
 	"bakery": {"sqft": 1500, "equipment": 60000, "stock": 3000, "shed": false},
@@ -154,6 +155,7 @@ const HOME_OK: Dictionary = {
 	"bakery": {"equipment": 8000, "stock": 1000, "what": "a cottage bakery from the home kitchen"},
 	"law_office": {"equipment": 6000, "stock": 0, "what": "a home office"},
 	"real_estate": {"equipment": 3000, "stock": 0, "what": "a home office and a car"},
+	"newspaper": {"equipment": 8000, "stock": 0, "what": "a newsroom at the kitchen table, printed by a press in the next county"},
 	"trucking": {"equipment": 120000, "stock": 2000, "what": "one used semi parked in the yard"},
 	"guide_service": {"equipment": 15000, "stock": 1000, "what": "a truck, a boat and gear, run from home"},
 }
@@ -805,6 +807,9 @@ static func _new_business(w: LTWorld, btype: String, c: Dictionary, lot_id: int,
 	var cfg: Dictionary = tcfg(btype)
 	var sfx: Array = SUFFIXES.get(btype, LTServices.SUFFIXES.get(btype, ["Company"]))
 	var name: String = "%s %s" % [c["last_name"], sfx[w.rng.randi_range(0, sfx.size() - 1)]]
+	if btype == "newspaper":
+		# a town paper carries the town's name
+		name = "The %s %s" % [w.city["name"], sfx[w.rng.randi_range(0, sfx.size() - 1)]]
 	if str(sfx[0]) == "and Sons Building":
 		name = "%s and Sons Building" % c["last_name"]
 	for other in w.businesses:
@@ -1499,7 +1504,7 @@ const OVERHEAD: Dictionary = {
 	"cafe": 0.18, "bakery": 0.15, "bar": 0.16, "grocery": 0.04, "general_store": 0.05, "pharmacy": 0.04,
 	"hotel": 0.25, "guide_service": 0.25, "campground": 0.2, "marina": 0.2, "outfitter": 0.06,
 	"childcare": 0.12, "clinic": 0.15, "private_school": 0.1, "repair_shop": 0.08, "funeral_home": 0.12,
-	"law_office": 0.1, "real_estate": 0.1, "trucking": 0.2, "warehouse": 0.08, "factory": 0.06,
+	"law_office": 0.1, "real_estate": 0.1, "newspaper": 0.08, "trucking": 0.2, "warehouse": 0.08, "factory": 0.06,
 	"construction": 0.05, "mill": 0.06,
 	# these already buy their own inputs day by day
 	"farm": 0.0, "sawmill": 0.0, "quarry": 0.0, "gold_mine": 0.0, "bank": 0.03, "landlord": 0.0,
@@ -1509,6 +1514,12 @@ const OVERHEAD_DEFAULT: float = 0.06
 
 ## Power, heat, water and trash by the size of the building: about $0.25 a square
 ## foot a month, double where there are ovens, fryers and coolers.
+## The town's own paper, if one is open (the oldest one).
+static func local_paper(w: LTWorld) -> Dictionary:
+	var ps: Array = w.open_businesses("newspaper")
+	return {} if ps.is_empty() else ps[0]
+
+
 static func business_utilities(b: Dictionary) -> int:
 	var btype: String = str(b["type"])
 	if bool(b.get("home_based", false)):
@@ -1534,6 +1545,14 @@ static func _month_close(w: LTWorld, b: Dictionary) -> void:
 			var pr: int = w.ledger.pay(acct, landlord, rent, "lot_leases" if landlord == "city" else "commercial_rent")
 			b["month_costs"] = int(b["month_costs"]) + pr
 		b["month_costs"] = int(b["month_costs"]) + w.ledger.pay(acct, "outside", business_utilities(b), "business_utilities")
+		# an ad in the local paper, if there is one
+		var paper: Dictionary = local_paper(w)
+		if not paper.is_empty() and paper != b and int(b["month_revenue"]) > 0:
+			var ad: int = clampi(int(float(b["month_revenue"]) * 0.01), LTMoney.dollars(40.0), LTMoney.dollars(250.0))
+			var adp: int = w.ledger.pay(acct, w.acct_b(paper), ad, "advertising")
+			b["month_costs"] = int(b["month_costs"]) + adp
+			paper["month_revenue"] = int(paper["month_revenue"]) + adp
+			paper["lifetime_revenue"] = int(paper["lifetime_revenue"]) + adp
 		# supplies, card fees, cleaning and repairs: a share of what came in
 		var over: int = int(float(b["month_revenue"]) * float(OVERHEAD.get(btype, OVERHEAD_DEFAULT)))
 		if over > 0:

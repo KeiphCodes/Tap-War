@@ -92,6 +92,12 @@ const SPECS: Dictionary = {
 		"equip": [["Desks, chairs and whiteboards", 14000, "class"], ["Computers and projectors", 12000, "class"], ["Library books and shelves", 5000, "library"], ["Gym equipment and lunch tables", 6000, "gym"], ["Warming kitchen and refrigerator", 3000, "kitchen"]],
 		"code": [["State registration as a nonpublic school", "State license", "", 0], ["Fire alarm, drills and a posted evacuation plan", "Fire code", "", 0], ["Lunch program food permit", "Health code", "health_code", 1], ADA, EXITS, SPRINK],
 	},
+	"newspaper": {
+		"rooms": [["counter", "Front counter for ads and subscriptions", 0.12, "f"], ["newsroom", "Newsroom", 0.3, "b"], ["editor", "Editor's office", 0.1, "b"], ["layout", "Layout and photo room", 0.14, "b"], ["mail", "Mailroom and carrier pickup", 0.18, "b"], ["archive", "Archive of bound back issues", 0.1, "b"], ["rest", "Restroom", 0.06, "b"]],
+		"unit": "", "per": 0.0,
+		"equip": [["Computers and page layout software", 9000, "layout"], ["Cameras and lenses", 4000, "newsroom"], ["Mail labeler, inserter and bundle tables", 6000, "mail"], ["Used delivery van", 9000, "mail"], ["Fireproof shelving for bound volumes", 2000, "archive"]],
+		"code": [["Periodicals mailing permit from the Postal Service", "Federal", "", 0], ["Qualified as a legal newspaper for public notices", "State law", "", 0], ADA, EXITS],
+	},
 	"law_office": {
 		"rooms": [["offices", "Attorney offices", 0.5, "b"], ["reception", "Reception", 0.17, "f"], ["conf", "Conference room", 0.18, "f"], ["files", "File room", 0.08, "b"], ["rest", "Restroom", 0.07, "b"]],
 		"unit": "", "per": 0.0,

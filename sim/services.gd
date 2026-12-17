@@ -21,6 +21,7 @@ const TYPES: Dictionary = {
 	"real_estate": {"display": "Realty", "skill": "finance", "zones": ["commercial", "mixed"], "startup": 600000, "staff": 0, "wage": 0, "title": "", "license": 20000, "category": "real_estate", "supply": 0.05, "min_skill": 40},
 	"mill": {"display": "Mill", "skill": "repair", "zones": ["industrial", "agricultural"], "startup": 2400000, "staff": 1, "wage": 13000, "title": "mill hand", "license": 25000, "category": "", "supply": 0.0, "min_skill": 35},
 	"bakery": {"display": "Bakery", "skill": "cooking", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 13700, "title": "baker", "license": 20000, "category": "bakery", "supply": 0.0, "min_skill": 35},
+	"newspaper": {"display": "Newspaper", "skill": "teaching", "zones": ["commercial", "mixed"], "startup": 1200000, "staff": 2, "wage": 14800, "title": "reporter", "license": 10000, "category": "newspaper", "supply": 0.3, "min_skill": 45},
 	"bank": {"display": "State Bank", "skill": "finance", "zones": ["commercial", "mixed"], "startup": 6000000, "staff": 2, "wage": 16000, "title": "teller", "license": 100000, "category": "", "supply": 0.0, "min_skill": 60},
 	# the outdoors: they live off the lakes, the forest and the mountain
 	"outfitter": {"display": "Outfitters", "skill": "retail", "zones": ["commercial", "mixed"], "startup": 1500000, "staff": 1, "wage": 10400, "title": "outfitter clerk", "license": 20000, "category": "outdoor_gear", "supply": 0.55, "min_skill": 25},
@@ -37,6 +38,7 @@ const SUFFIXES: Dictionary = {
 	"factory": ["Works", "Manufacturing", "Industries"], "warehouse": ["Storage", "Warehouse", "Distribution"],
 	"trucking": ["Trucking", "Freight", "Hauling"], "hotel": ["Motel", "Inn", "Lodge"], "bar": ["Tavern", "Bar", "Saloon"],
 	"childcare": ["Child Care", "Little Ones", "Day Care"], "funeral_home": ["Funeral Home", "Memorial Chapel"],
+	"newspaper": ["Gazette", "Herald", "Courier", "Record", "Times"],
 	"law_office": ["Law Office", "Legal Services"], "real_estate": ["Realty", "Real Estate"], "mill": ["Mill", "Grain and Feed"],
 	"bakery": ["Bakery", "Bread Co"], "bank": ["State Bank", "Savings Bank"],
 	"outfitter": ["Outfitters", "Bait and Tackle", "Sporting Goods"], "marina": ["Marina", "Boat Rentals", "Boat and Dock"],
@@ -48,8 +50,12 @@ const SUFFIXES: Dictionary = {
 const OUTSIDE_OPTION: Dictionary = {
 	"medical": true, "pharmacy": true, "tuition": false, "repairs": true, "storage": false, "freight": true,
 	"lodging": false, "bar": true, "childcare": true, "funeral": true, "legal": true, "real_estate": true, "bakery": false,
-	"outdoor_gear": true, "boating": false, "camping": false, "guiding": false,
+	"outdoor_gear": true, "boating": false, "camping": false, "guiding": false, "newspaper": true,
 }
+## A weekly paper: about $60 a year to subscribe, and the city pays to publish its
+## council minutes, budget and public notices in the official paper.
+const SUBSCRIPTION: int = 500
+const LEGAL_NOTICES: int = 25000
 const GOODS_UNIT_FACTORY: int = 1250    # factory sells goods to the general store
 const GOODS_EXPORT: int = 1050
 const FLOUR_UNIT: int = 140              # flour for one person-day of bread
@@ -249,6 +255,13 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city does not allow gold mining"}
 			gross = 22.0 * 9.0 * float(GOLD_UNIT) * float(w.region.get("gold_price", 1.0))
 			return {"gross": gross / float(count + 1), "margin": 0.35, "why": "prospectors found gold in the hills, as prospectors once did all over the West", "doubt": "a mine takes millions and outside investors"}
+		"newspaper":
+			# a small town weekly lives on ads and the city's legal notices more than on subscriptions
+			var subs: float = float(w.households.size()) * 0.5 * float(SUBSCRIPTION)
+			var ads: float = float(w.open_businesses().size()) * 9000.0
+			gross = subs + ads + float(LEGAL_NOTICES)
+			why = "the town has %d households and %d businesses and no paper of its own; the county paper barely covers it" % [w.households.size(), w.open_businesses().size()]
+			return {"gross": gross / float(count + 1), "margin": 0.7, "why": why, "doubt": "too few readers and advertisers to keep a paper going"}
 		"bank":
 			if not bool(w.city["laws"].get("bank_charter", 0)):
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city has not chartered a local bank"}
@@ -283,7 +296,7 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 
 
 static func _cat_words(cat: String) -> String:
-	return {"outdoor_gear": "fishing, hunting and hiking gear", "boating": "boat rentals and docking", "camping": "campsites for visitors", "guiding": "hunting and fishing guides", "medical": "doctor visits", "pharmacy": "prescriptions", "tuition": "private schooling", "repairs": "car and home repairs", "storage": "storage for shop deliveries", "freight": "freight", "lodging": "rooms for visiting crews and travelers", "bar": "a night out", "childcare": "child care", "funeral": "funerals", "legal": "lawyers", "real_estate": "help buying and selling houses"}.get(cat, cat)
+	return {"outdoor_gear": "fishing, hunting and hiking gear", "boating": "boat rentals and docking", "camping": "campsites for visitors", "guiding": "hunting and fishing guides", "medical": "doctor visits", "pharmacy": "prescriptions", "tuition": "private schooling", "repairs": "car and home repairs", "storage": "storage for shop deliveries", "freight": "freight", "lodging": "rooms for visiting crews and travelers", "bar": "a night out", "childcare": "child care", "funeral": "funerals", "legal": "lawyers", "real_estate": "help buying and selling houses", "newspaper": "a newspaper subscription"}.get(cat, cat)
 
 
 static func _potential_tuition(w: LTWorld) -> int:
@@ -391,6 +404,16 @@ static func monthly_household(w: LTWorld, h: Dictionary) -> void:
 		if w.cash(a) > w.cash(payer):
 			payer = a
 	var home: int = int(h["lot"])
+	# the weekly paper: older households and readers subscribe, about half of a small town
+	if not h.has("reads_paper"):
+		var oldest: int = 0
+		for a in adults:
+			oldest = maxi(oldest, w.age_years(a))
+		h["reads_paper"] = w.rng.randf() < 0.2 + float(oldest) / 140.0 + float(payer["traits"]["intelligence"] - 50) / 200.0
+	if bool(h["reads_paper"]) and w.cash(payer) > LTMoney.dollars(200.0):
+		var sp: int = spend(w, w.acct_p(payer), "newspaper", SUBSCRIPTION, home, payer)
+		if sp > 0:
+			w.city["paper_subs_month"] = int(w.city.get("paper_subs_month", 0)) + 1
 	# car and home repairs come up now and then
 	if w.rng.randf() < 0.35:
 		var amt: int = LTMoney.dollars(w.rng.randf_range(60.0, 420.0))

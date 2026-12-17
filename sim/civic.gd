@@ -40,7 +40,26 @@ const PETITION_KINDS: Dictionary = {
 	"housing": {"title": "We need more places to live that people can afford", "civic": false},
 	"jobs": {"title": "Bring jobs to town", "civic": false},
 	"park": {"title": "Give the kids a park", "civic": true},
+	"city_hall": {"title": "Give the town a real city hall", "civic": true},
 }
+
+
+## A town needs a few hundred people and its own government before a city hall
+## makes sense. Until then the council meets wherever it can.
+const CITY_HALL_AT: int = 300
+
+
+static func city_hall_blocker(w: LTWorld) -> String:
+	if has_service(w, "city_hall"):
+		return "The town already has a city hall."
+	for q in w.projects:
+		if str(q["ptype"]).begins_with("city_hall") and not ["cancelled", "done"].has(str(q["status"])):
+			return "A city hall is already out to bid or being built."
+	if not bool(w.city.get("incorporated", true)):
+		return "The town has to incorporate before it can build a city hall."
+	if w.residents() < CITY_HALL_AT:
+		return "A town of %d does not need a city hall yet. The council meets in the community room until the town reaches about %d people." % [w.residents(), CITY_HALL_AT]
+	return ""
 
 
 static func setup_city(w: LTWorld) -> void:
@@ -297,6 +316,19 @@ static func _month_budget(w: LTWorld) -> void:
 		_spend(w, "outside", int(float(LTMoney.dollars(1500.0)) * maxf(0.5, float(laws["health_funding"]))), "clinic supplies")
 	if has_service(w, "park"):
 		_spend(w, "outside", LTMoney.dollars(300.0), "park upkeep")
+	if has_service(w, "city_hall"):
+		_spend(w, "outside", LTMoney.dollars(1800.0), "city hall upkeep")
+	# council minutes, the budget and public notices must run in the official paper
+	var paper: Dictionary = LTEconomy.local_paper(w)
+	if bool(w.city.get("incorporated", true)):
+		if paper.is_empty():
+			_spend(w, "outside", LTServices.LEGAL_NOTICES, "legal notices")
+		else:
+			var lp: int = _spend(w, w.acct_b(paper), LTServices.LEGAL_NOTICES, "legal notices")
+			paper["month_revenue"] = int(paper["month_revenue"]) + lp
+			paper["lifetime_revenue"] = int(paper["lifetime_revenue"]) + lp
+	w.city["paper_subs"] = int(w.city.get("paper_subs_month", 0))
+	w.city["paper_subs_month"] = 0
 	# about 2% of what the streets cost to build, each year
 	_spend(w, "outside", maxi(LTMoney.dollars(700.0), int(street_meters(w) * float(LTMoney.dollars(1.0)))), "road patching")
 	for s in w.roads:
@@ -337,7 +369,7 @@ static func _month_budget(w: LTWorld) -> void:
 	# trust in the city drifts toward how life is going and how services feel
 	for c in w.citizens:
 		if w.is_present(c) and w.age_years(c) >= 16:
-			var target: float = LTPeople.happiness(c) * 0.6 - LTGov.trust_penalty(w) + safety_level(w) * 0.2 + (10.0 if has_service(w, "school") else 0.0) + (6.0 if has_service(w, "clinic") else 0.0)
+			var target: float = LTPeople.happiness(c) * 0.6 - LTGov.trust_penalty(w) + safety_level(w) * 0.2 + (10.0 if has_service(w, "school") else 0.0) + (6.0 if has_service(w, "clinic") else 0.0) + (4.0 if has_service(w, "city_hall") else 0.0)
 			c["trust_city"] = float(c["trust_city"]) + (target - float(c["trust_city"])) * 0.08
 	if w.ledger.bal("city") < LTMoney.dollars(10000.0):
 		w.chronicle_add("City budget crisis: only %s left in the city account." % LTMoney.fmt(w.ledger.bal("city")), "city", true, [])
@@ -386,6 +418,12 @@ static func add_service(w: LTWorld, kind: String, lot_id: int, quality: float, s
 		"depot":
 			l["name"] = "%s Rail Loading Track" % w.city["name"]
 			l["value"] = LTMoney.dollars(500000.0)
+		"city_hall":
+			l["name"] = "%s City Hall" % w.city["name"]
+			l["value"] = LTMoney.dollars(2500000.0 if size == "full" else 600000.0)
+			w.city["jobs"].append({"id": jid, "title": "city clerk", "skill": "finance", "service": "city_hall", "wage": LTMoney.dollars(175.0), "holder": -1})
+			if size == "full":
+				w.city["jobs"].append({"id": jid + 1, "title": "building inspector", "skill": "construction", "service": "city_hall", "wage": LTMoney.dollars(190.0), "holder": -1})
 		"park":
 			w.city["jobs"].append({"id": jid, "title": "park keeper", "skill": "farming", "service": "park", "wage": LTMoney.dollars(112.0), "holder": -1})
 
@@ -575,6 +613,16 @@ static func _affected_for(w: LTWorld, kind: String) -> Dictionary:
 	var strength: float = 0.0
 	var data: Dictionary = {}
 	match kind:
+		"city_hall":
+			if city_hall_blocker(w) != "":
+				return {}
+			# people who deal with the city most: owners, landlords, older residents
+			for c in w.citizens:
+				if w.is_present(c) and w.age_years(c) >= 30 and (float(c["traits"]["discipline"]) > 55.0 or w.age_years(c) >= 55):
+					affected.append(c)
+			data = {"residents": w.residents()}
+			why = "A town of %d runs its business from a borrowed room. The council meets in the church basement, records sit in boxes in the clerk's garage, and there is nowhere to pay a bill or get a permit." % w.residents()
+			strength = float(w.residents()) / 50.0
 		"grocery":
 			if int(m.get("grocery_count", 0)) > 0 and float(m.get("grocery_outside_share", 0.0)) < 0.5:
 				return {}
@@ -753,7 +801,7 @@ static func _start_petition(w: LTWorld, kind: String, starter: Dictionary, a: Di
 	match kind:
 		"grocery", "jobs":
 			site = LTGeography.best_site(w, ["commercial", "mixed"], near)
-		"school", "clinic", "park":
+		"school", "clinic", "park", "city_hall":
 			site = LTGeography.best_site(w, ["civic", "park"] if kind == "park" else ["civic"], near)
 			if site < 0:
 				site = LTGeography.best_site(w, ["commercial", "mixed", "park"], near)
@@ -847,6 +895,8 @@ static func petition_cost_estimate(w: LTWorld, p: Dictionary) -> int:
 			return LTProjects.city_share("clinic_small", LTProjects.BASE_COST["clinic_small"])
 		"park":
 			return LTProjects.BASE_COST["park"]
+		"city_hall":
+			return LTProjects.BASE_COST["city_hall_small"]
 		"road":
 			return LTProjects.BASE_COST["road_repair"]
 		"grocery", "jobs", "housing":
@@ -876,7 +926,7 @@ static func respond_petition(w: LTWorld, pid: int, response: String, act: Dictio
 			if civic:
 				var ptype: String = kind if kind != "road" else "road_repair"
 				if smaller:
-					ptype = {"school": "school_small", "clinic": "clinic_small", "park": "park", "road": "road_patch"}[kind]
+					ptype = {"school": "school_small", "clinic": "clinic_small", "park": "park", "road": "road_patch", "city_hall": "city_hall_small"}[kind]
 				var r: Dictionary = LTProjects.define_project(w, ptype, site, int(act.get("ceiling", 0)), pid, not bool(act.get("live", false)))
 				if not bool(r["ok"]):
 					return r
@@ -1351,21 +1401,23 @@ static func newspaper(w: LTWorld) -> void:
 	if week.is_empty():
 		return
 	week.sort_custom(func(a, b): return _news_weight(a) > _news_weight(b))
+	# the town's own paper, if it has one: its owner edits it and covers everything.
+	# Otherwise the county paper gives the town a short column.
+	var paper: Dictionary = LTEconomy.local_paper(w)
 	var editor: Dictionary = {}
-	var best: float = -1.0
-	for c in w.citizens:
-		if w.is_present(c) and w.age_years(c) >= 25:
-			var sc: float = float(c["skills"]["teaching"]) + float(c["traits"]["sociability"]) * 0.5 + float(c["traits"]["honesty"]) * 0.3
-			if sc > best:
-				best = sc
-				editor = c
+	var masthead: String = "The County Courier, %s column" % w.city["name"]
+	var n_stories: int = 3
+	if not paper.is_empty():
+		editor = w.cit(int(paper["owners"][0]))
+		masthead = str(paper["name"])
+		n_stories = 7
 	var lead: Dictionary = week[0]
 	var stories: Array = []
-	for e in week.slice(0, 7):
+	for e in week.slice(0, n_stories):
 		stories.append({"day": int(e["day"]), "text": str(e["text"]), "kind": str(e["kind"]), "refs": e["refs"]})
 	var s: Dictionary = w.snapshot()
 	var editorial: String = _editorial(w, s)
-	var edition: Dictionary = {"day": w.day, "number": w.city["newspapers"].size() + 1, "headline": _headline(lead), "stories": stories, "editor": int(editor.get("id", -1)), "editorial": editorial, "approval": int(approval(w))}
+	var edition: Dictionary = {"day": w.day, "number": w.city["newspapers"].size() + 1, "headline": _headline(lead), "stories": stories, "editor": int(editor.get("id", -1)), "editorial": editorial if not paper.is_empty() else "", "approval": int(approval(w)), "paper": masthead, "local": not paper.is_empty(), "subscribers": int(w.city.get("paper_subs", 0))}
 	w.city["newspapers"].append(edition)
 	if w.city["newspapers"].size() > 120:
 		w.city["newspapers"].remove_at(0)
@@ -1545,7 +1597,7 @@ static func _hold_election(w: LTWorld) -> void:
 
 ## What each city building spends its own money on, by the city budget's names.
 const SERVICE_SPEND: Dictionary = {
-	"school": ["schools"], "clinic": ["clinic supplies"], "park": ["park upkeep"], "station": ["station_upkeep"], "depot": [],
+	"school": ["schools"], "clinic": ["clinic supplies"], "park": ["park upkeep"], "station": ["station_upkeep"], "depot": [], "city_hall": ["city hall upkeep", "legal notices"],
 }
 
 
@@ -1571,6 +1623,9 @@ static func _service_month(w: LTWorld) -> void:
 			"depot":
 				var bm: Array = w.city["budget_months"]
 				used = int(bm[-1]["income"].get("transload_fees", 0)) if not bm.is_empty() else 0
+			"city_hall":
+				# people paying bills, getting permits and records, plus council meetings
+				used = int(float(w.residents()) * 0.08) + w.rng.randi_range(0, 6) + 2
 		var h: Array = s.get("use_hist", [])
 		h.append(used)
 		if h.size() > 24:
@@ -1651,6 +1706,11 @@ static func public_report(w: LTWorld, lot_id: int) -> Dictionary:
 			var g: int = int(rr.get("grant_amt", 0))
 			out["funding"] = "Built under the city's agreement with the %s.%s Shippers pay the city a loading fee on every car." % [LTRail.operator(w), (" A state rail aid grant paid %s of it." % LTMoney.fmt(g)) if g > 0 else ""]
 			out["notes"] = []
+		"city_hall":
+			out["use_label"] = "Visits a month"
+			var paper: Dictionary = LTEconomy.local_paper(w)
+			out["funding"] = "Built and run from the city's general fund: property, sales and business taxes. The clerk keeps every city record open to the public, and the council's minutes and budget are printed in %s." % (str(paper["name"]) if not paper.is_empty() else "the county paper")
+			out["notes"] = ["Council meets twice a month in the council chamber. Anyone can come and speak."]
 	var grants: Array = []
 	for bm3 in w.city["budget_months"]:
 		for k in ["state_rail_grant"]:

@@ -2047,7 +2047,7 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 					_answer(pid, "approve_moved", {"lot": lid}))
 			hb.add_child(alt)
 		hb.add_child(_btn("Approve smaller", func(): _answer(pid, "approve_smaller", {})))
-		if not ["school", "clinic", "park", "road"].has(str(p["kind"])):
+		if not ["school", "clinic", "park", "road", "city_hall"].has(str(p["kind"])):
 			var need: String = "grocery" if str(p["kind"]) == "grocery" else "general_store"
 			hb.add_child(_btn("Publish need with incentives", func(): _answer(pid, "publish_need", {"need": need, "incentives": _need_inc.duplicate()}), "Uses the incentives set on the Mayor tab"))
 		var deny: OptionButton = OptionButton.new()
@@ -2085,7 +2085,7 @@ func _tab_projects() -> void:
 	box.add_child(_h("Public projects"))
 	box.add_child(_lbl("The city never builds. Define a project and a budget ceiling, put it out to bid, then pick a contractor. Cheapest is a choice, not the default.", 13, Color(0.7, 0.75, 0.8)))
 	var types: OptionButton = OptionButton.new()
-	var tlist: Array = ["road_repair", "road_patch", "school", "school_small", "clinic", "clinic_small", "park"]
+	var tlist: Array = ["road_repair", "road_patch", "school", "school_small", "clinic", "clinic_small", "city_hall", "city_hall_small", "park"]
 	if int(ww.player.get("home_lot", -1)) < 0:
 		tlist.insert(0, "mayor_house")
 	if LTRail.has_line(ww) and not LTRail.has_depot(ww) and str(LTRail.r(ww)["agreement"]) == "signed":
@@ -2808,11 +2808,14 @@ func _tab_chronicle() -> void:
 	var papers: Array = ww.city.get("newspapers", [])
 	if not papers.is_empty():
 		var ed: Dictionary = papers[papers.size() - 1]
-		box.add_child(_h("The Prairie Hollow Ledger, No. %d" % int(ed["number"])))
-		var pt: String = "[color=#9fb0c0]Week ending %s. Edited by %s.[/color]\n[font_size=18][b]%s[/b][/font_size]\n" % [LTCalendar.short(int(ed["day"])), sim_link(int(ed["editor"])), ed["headline"]]
+		box.add_child(_h("%s, No. %d" % [str(ed.get("paper", "%s Ledger" % ww.city["name"])), int(ed["number"])]))
+		var by: String = ("Edited by %s." % sim_link(int(ed["editor"]))) if int(ed["editor"]) >= 0 else "From the county desk, 40 miles away."
+		var subs_t: String = (" %d households subscribe." % int(ed.get("subscribers", 0))) if bool(ed.get("local", false)) else " The town has no paper of its own yet, so it gets only a short column."
+		var pt: String = "[color=#9fb0c0]Week ending %s. %s%s[/color]\n[font_size=18][b]%s[/b][/font_size]\n" % [LTCalendar.short(int(ed["day"])), by, subs_t, ed["headline"]]
 		for st in ed["stories"]:
 			pt += "- %s\n" % _linkify(str(st["text"]), st["refs"])
-		pt += "[i]From the editor:[/i] %s" % ed["editorial"]
+		if str(ed.get("editorial", "")) != "":
+			pt += "[i]From the editor:[/i] %s" % ed["editorial"]
 		box.add_child(_rtl(pt))
 		box.add_child(_sep())
 	box.add_child(_h("Town chronicle"))
@@ -3312,7 +3315,7 @@ func _lot_text(id: int) -> String:
 		"business", "closed":
 			t += "Business: %s.\n" % biz_link(int(l["ref"]))
 		"civic":
-			t += "City %s.\n" % l["building"]
+			t += "City %s.\n" % str(l["building"]).replace("_", " ")
 		"mayor_house":
 			t += "The mayor's house. %s lives here.\n" % w().player.get("name", "The mayor")
 		"site", "reserved":

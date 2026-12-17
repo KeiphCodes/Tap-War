@@ -78,6 +78,7 @@ static func daily(w: LTWorld) -> void:
 		_plats(w, t)
 		_mayors_house(w, t)
 		_depot(w, t)
+		_city_hall(w, t)
 	if w.day % 7 == 5:
 		_award(w, t)
 	if LTCalendar.day_of_month(w.day) == 6:
@@ -325,6 +326,26 @@ static func _depot(w: LTWorld, t: Dictionary) -> void:
 			if bool(r.get("ok", false)):
 				_say(w, "put a public rail loading track out to bid on %s. Reason: shippers without their own spur can load cars there, and the city earns a fee on every car." % LTGeography.lot_label(w, int(l["id"])))
 			return
+
+
+## Once the town is big enough, an orderly or ambitious mayor gives it a real
+## city hall when the budget can carry it; a smaller one first if money is tight.
+static func _city_hall(w: LTWorld, t: Dictionary) -> void:
+	if LTCivic.city_hall_blocker(w) != "":
+		return
+	if w.residents() < LTCivic.CITY_HALL_AT + int(100.0 - float(t["discipline"]) - float(t["ambition"]) * 0.5):
+		return
+	var cash: int = w.ledger.bal("city")
+	var ptype: String = ""
+	if cash > LTProjects.BASE_COST["city_hall"] * 2:
+		ptype = "city_hall"
+	elif cash > LTProjects.BASE_COST["city_hall_small"] * 2:
+		ptype = "city_hall_small"
+	if ptype == "":
+		return
+	var r: Dictionary = _act(w, {"kind": "define_project", "ptype": ptype, "target": -1})
+	if bool(r.get("ok", false)):
+		_say(w, "put %s out to bid. Reason: a town of %d needs a place for the council to meet, the records to be kept, and people to pay bills and get permits." % ["a new city hall" if ptype == "city_hall" else "a storefront fit out as city offices", w.residents()])
 
 
 # ---------------------------------------------------------------- the people

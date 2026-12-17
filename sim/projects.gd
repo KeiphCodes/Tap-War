@@ -7,17 +7,19 @@ extends RefCounted
 const BASE_COST: Dictionary = {
 	"road_repair": 9000000, "road_patch": 3500000, "school": 450000000, "school_small": 220000000,
 	"clinic": 120000000, "clinic_small": 50000000, "park": 6000000, "apartments": 42000000,
+	"city_hall": 280000000, "city_hall_small": 75000000,
 	"house": 22000000, "mayor_house": 30000000, "shop": 15000000, "remodel": 4000000, "expansion": 8000000, "depot": 65000000, "station": 150000000,
 }
 const BASE_DAYS: Dictionary = {
 	"road_repair": 45, "road_patch": 20, "school": 180, "school_small": 120,
 	"clinic": 140, "clinic_small": 90, "park": 40, "apartments": 150,
+	"city_hall": 240, "city_hall_small": 90,
 	"house": 90, "mayor_house": 120, "shop": 75, "remodel": 30, "expansion": 60, "depot": 150, "station": 180,
 }
 const TITLES: Dictionary = {
 	"road_repair": "Rebuild %s", "road_patch": "Patch %s", "school": "Build the town school",
 	"school_small": "Build a two room schoolhouse", "clinic": "Build the town clinic",
-	"clinic_small": "Open a small health office", "park": "Build a park", "apartments": "Build a 4 unit apartment house",
+	"clinic_small": "Open a small health office", "city_hall": "Build the city hall", "city_hall_small": "Fit out a storefront as city offices", "park": "Build a park", "apartments": "Build a 4 unit apartment house",
 	"house": "A settler's house", "mayor_house": "Build the mayor's house", "shop": "A new business building", "remodel": "A remodel", "expansion": "An addition", "depot": "Build a public rail loading track", "station": "Build a passenger rail station",
 }
 ## The state pays most of a new school or clinic: school building aid and rural
@@ -153,6 +155,10 @@ static func define_project(w: LTWorld, ptype: String, target: int, ceiling: int,
 		p["lot"] = target
 		p["title"] = TITLES[ptype]
 	else:
+		if ptype.begins_with("city_hall"):
+			var why_not: String = LTCivic.city_hall_blocker(w)
+			if why_not != "":
+				return {"ok": false, "message": why_not}
 		if target < 0:
 			var zones: Array = ["residential", "mixed"] if ptype == "apartments" else (["park", "civic"] if ptype == "park" else ["civic"])
 			target = LTGeography.best_site(w, zones, [])

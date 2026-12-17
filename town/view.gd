@@ -1538,7 +1538,7 @@ func _business(root: Node3D, l: Dictionary) -> void:
 	var accent: Color = {"grocery": Color(0.2, 0.55, 0.3), "cafe": Color(0.7, 0.35, 0.2), "general_store": Color(0.25, 0.4, 0.65), "farm": Color(0.6, 0.2, 0.15), "construction": Color(0.85, 0.65, 0.1), "bakery": Color(0.85, 0.6, 0.3), "pharmacy": Color(0.2, 0.6, 0.4), "repair_shop": Color(0.3, 0.3, 0.35), "law_office": Color(0.3, 0.25, 0.4), "real_estate": Color(0.2, 0.45, 0.6), "private_school": Color(0.55, 0.15, 0.15)}.get(btype, Color(0.5, 0.5, 0.5))
 	if btype == "farm":
 		_farm(root, b, open)
-	elif ["factory", "mill", "warehouse", "trucking", "hotel", "bank", "clinic", "bar", "childcare", "funeral_home", "outfitter", "marina", "campground", "guide_service", "sawmill", "quarry", "gold_mine"].has(btype):
+	elif ["factory", "mill", "warehouse", "trucking", "hotel", "bank", "clinic", "bar", "childcare", "funeral_home", "newspaper", "outfitter", "marina", "campground", "guide_service", "sawmill", "quarry", "gold_mine"].has(btype):
 		_special(root, b, btype, open, struggling)
 	elif btype == "construction":
 		_box(root, Vector3(8.0, 4.0, 6.0), Vector3(-1.5, 2.0, -2.0), Color(0.6, 0.6, 0.62))
@@ -1854,6 +1854,16 @@ func _special(root: Node3D, b: Dictionary, btype: String, open: bool, struggling
 			_ball(root, 0.5, Vector3(2.0, 0.5, 4.0), Color(0.3, 0.7, 0.3))
 			for i in 3:
 				_box(root, Vector3(1.2, 1.0, 0.1), Vector3(-4.0 + i * 2.5, 1.8, 1.05), win, lit)
+		"newspaper":
+			# a two story brick storefront, the paper's name across the front, a van out back
+			_box(root, Vector3(9.0, 6.4, 7.0), Vector3(0, 3.2, -1.0), Color(0.62, 0.3, 0.24))
+			_box(root, Vector3(9.4, 0.5, 7.4), Vector3(0, 6.6, -1.0), Color(0.45, 0.22, 0.18))
+			for i in 3:
+				_box(root, Vector3(1.6, 2.0, 0.1), Vector3(-3.0 + i * 3.0, 1.4, 2.55), win, lit)
+				_box(root, Vector3(1.2, 1.4, 0.1), Vector3(-3.0 + i * 3.0, 4.6, 2.55), win, lit)
+			_box(root, Vector3(7.0, 0.9, 0.12), Vector3(0, 3.2, 2.6), Color(0.95, 0.93, 0.86))
+			_box(root, Vector3(2.0, 1.8, 4.2), Vector3(-6.0, 0.9, -2.5), Color(0.92, 0.92, 0.9))
+			_box(root, Vector3(0.6, 1.0, 0.5), Vector3(3.8, 0.5, 3.6), Color(0.2, 0.35, 0.7))
 		"funeral_home":
 			_box(root, Vector3(9.0, 4.0, 7.0), Vector3(0, 2.0, -1.0), Color(0.82, 0.8, 0.78))
 			_roof(root, Vector3(9.4, 2.4, 7.4), Vector3(0, 5.2, -1.0), Color(0.2, 0.2, 0.22))
@@ -1947,6 +1957,18 @@ func _civic(root: Node3D, l: Dictionary) -> void:
 			_roof(root, Vector3(4.6, 1.4, 4.6), Vector3(6.0, 3.7, 2.5), Color(0.42, 0.22, 0.16))
 			_box(root, Vector3(3.0, 3.6, 12.0), Vector3(-4.0, 2.4, -6.5), Color(0.55, 0.2, 0.15))
 			_box(root, Vector3(1.6, 1.6, 2.2), Vector3(-2.0, 2.0, -2.5), Color(0.85, 0.65, 0.1))
+		"city_hall":
+			# a brick hall with white columns, a flag and steps up to the door
+			_box(root, Vector3(14.0, 6.0, 9.0), Vector3(0, 3.0, -1.0), Color(0.66, 0.36, 0.28))
+			_roof(root, Vector3(14.6, 1.8, 9.6), Vector3(0, 6.9, -1.0), Color(0.3, 0.32, 0.34))
+			for i in 4:
+				_cyl(root, 0.35, 5.2, Vector3(-3.6 + float(i) * 2.4, 3.0, 4.2), Color(0.94, 0.93, 0.9))
+			_box(root, Vector3(9.0, 0.7, 1.6), Vector3(0, 5.9, 4.2), Color(0.94, 0.93, 0.9))
+			_box(root, Vector3(8.0, 0.4, 2.0), Vector3(0, 0.2, 5.0), Color(0.75, 0.74, 0.72))
+			for i in 4:
+				_box(root, Vector3(1.4, 2.0, 0.1), Vector3(-5.4 + float(i) * 3.6, 3.4, 3.55), Color(1.0, 0.9, 0.6), true)
+			_cyl(root, 0.08, 8.0, Vector3(6.0, 4.0, 5.5), Color(0.8, 0.8, 0.82))
+			_box(root, Vector3(1.6, 1.0, 0.05), Vector3(6.85, 7.3, 5.5), Color(0.2, 0.3, 0.6))
 		"park":
 			for i in 5:
 				var tp2: Vector3 = Vector3(-5.0 + (i % 3) * 5.0, 0, -4.0 + (i / 3) * 6.0)
@@ -3547,7 +3569,7 @@ const COOL: Color = Color(0.92, 0.95, 1.0)
 const BIZ_HOURS: Dictionary = {
 	"cafe": [6, 15], "bar": [11, 26], "bakery": [5, 14], "grocery": [7, 21], "general_store": [8, 20], "pharmacy": [9, 19],
 	"clinic": [8, 17], "hotel": [0, 24], "outfitter": [7, 18], "repair_shop": [8, 18], "bank": [9, 17], "law_office": [8, 18],
-	"real_estate": [9, 18], "childcare": [6, 18], "private_school": [7, 16], "funeral_home": [9, 17], "factory": [6, 23],
+	"real_estate": [9, 18], "childcare": [6, 18], "private_school": [7, 16], "funeral_home": [9, 17], "newspaper": [8, 18], "factory": [6, 23],
 	"mill": [6, 18], "sawmill": [6, 18], "warehouse": [6, 22], "trucking": [4, 20], "construction": [6, 17],
 }
 

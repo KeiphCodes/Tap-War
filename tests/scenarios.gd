@@ -40,6 +40,7 @@ func _init() -> void:
 	_loans_always_funded()
 	_loan_settlement()
 	_roads_and_tracks()
+	_paper_and_city_hall()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1127,3 +1128,33 @@ func _roads_and_tracks() -> void:
 	var ok: bool = not bool(along.get("ok", true)) and not bool(stop_on.get("ok", true)) and bool(cross.get("ok", false)) and cost_ok and not bool(close.get("ok", true)) and bool(far_ok.get("ok", false)) and far_station != "" and site_ok
 	_check("Roads cross the railroad only at proper crossings; stations back onto the track", ok,
 		"along: %s | stop on: %s | cross: %s (crossing cost %s) | too close: %s | 250 m on: %s | far station: %s | station site by the crossing works: %s" % [along.get("message", ""), stop_on.get("message", ""), cross.get("message", ""), cost_ok, close.get("message", ""), far_ok.get("ok", false), far_station, site_ok], w)
+
+
+func _paper_and_city_hall() -> void:
+	# a local paper earns from subscriptions, ads and the city's legal notices, and
+	# its owner edits the weekly; a city hall waits until the town is big enough
+	var w: LTWorld = _town(10)
+	var owner: Dictionary = {}
+	for c in w.citizens:
+		if w.is_present(c) and w.age_years(c) >= 30 and str(c["job"]["kind"]) == "none":
+			owner = c
+			break
+	if owner.is_empty():
+		owner = w.citizens[0]
+	var lot: int = LTGeography.best_site(w, ["commercial", "mixed"], [])
+	var b: Dictionary = LTEconomy._new_business(w, "newspaper", owner, lot, "sole")
+	b["home_based"] = lot < 0
+	w.ledger.pay("outside", w.acct_b(b), LTMoney.dollars(20000.0), "owner_equity")
+	w.run_days(70)
+	var paper_ok: bool = str(b["status"]) == "open" and int(b["lifetime_revenue"]) > 0 and str(b["name"]).contains(str(w.city["name"]))
+	var eds: Array = w.city["newspapers"]
+	var ed_ok: bool = not eds.is_empty() and str(eds[-1].get("paper", "")) == str(b["name"]) and int(eds[-1]["editor"]) == int(owner["id"])
+	var block: String = LTCivic.city_hall_blocker(w)
+	var early: Dictionary = w.apply_action({"kind": "define_project", "ptype": "city_hall", "target": -1})
+	var site: int = LTGeography.best_site(w, ["civic", "mixed", "commercial"], [])
+	LTCivic.add_service(w, "city_hall", site, 0.7, "full")
+	var rep: Dictionary = LTCivic.public_report(w, site)
+	var hall_ok: bool = LTCivic.has_service(w, "city_hall") and str(w.lot(site)["name"]).ends_with("City Hall") and str(rep.get("funding", "")) != ""
+	var again: String = LTCivic.city_hall_blocker(w)
+	_check("Newspaper and city hall", paper_ok and ed_ok and (w.residents() >= LTCivic.CITY_HALL_AT or (block != "" and not bool(early.get("ok", false)))) and hall_ok and again != "",
+		"paper %s open %s revenue %s; latest edition \"%s\" edited by %d; early city hall: %s; hall built: %s, record: %s; second hall: %s" % [b["name"], b["status"], LTMoney.fmt(int(b["lifetime_revenue"])), eds[-1].get("paper", "") if not eds.is_empty() else "none", int(eds[-1]["editor"]) if not eds.is_empty() else -1, early.get("message", ""), str(hall_ok), str(rep.get("funding", "")).substr(0, 80), again], w)
