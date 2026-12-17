@@ -638,6 +638,12 @@ static func farm_roads(w: LTWorld) -> void:
 	tt["farm_roads"] = true
 	var marks: Array = landmarks(w)
 	var blocked: Dictionary = _lot_cells(w)
+	# the founder's own land along the county road: township roads keep to its edges
+	if bool(w.config.get("open_land", false)) and tt.has("avoid"):
+		var av: Array = tt["avoid"]
+		for cx in range(int(ceilf(float(av[0]) / 5.0)) + 1, int(floorf((float(av[0]) + float(av[2])) / 5.0))):
+			for cz in range(int(ceilf(float(av[1]) / 5.0)) + 1, int(floorf((float(av[1]) + float(av[3])) / 5.0))):
+				blocked[cz * 100000 + cx] = true
 	var idx: int = -1
 	for m in marks:
 		idx += 1

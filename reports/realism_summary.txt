@@ -1,42 +1,42 @@
 LIVING TOWN REALISM CHECK
-Generated 2026-12-17T04:48:45 by tests/realism.gd.
+Generated 2026-12-17T15:01:50 by tests/realism.gd.
 
 Weather, 200 simulated years:
-[PASS] Thunderstorm days a year: 39.15  (allowed 30.00 to 50.00; real: about 40 on the northern plains)
-[PASS] Days with snow a year: 30.32  (allowed 25.00 to 45.00; real: about 34)
-[PASS] Days with rain, thunder or snow a year: 101.81  (allowed 85.00 to 120.00; real: about 100)
-[PASS] Thunderstorm days in Dec to Feb a year: 0.08  (allowed 0.00 to 0.50; real: almost none)
-[PASS] Severe thunderstorms hitting town a year: 1.50  (allowed 1.00 to 2.00; real: 1 to 2)
-[PASS] Blizzards a year: 1.45  (allowed 1.00 to 2.00; real: 1 to 2 on the northern plains)
-[PASS] Tornadoes hitting town per century: 1.00  (allowed 0.00 to 1.00; real: well under 1)
+[PASS] Thunderstorm days a year: 39.45  (allowed 30.00 to 50.00; real: about 40 on the northern plains)
+[PASS] Days with snow a year: 29.65  (allowed 25.00 to 45.00; real: about 34)
+[PASS] Days with rain, thunder or snow a year: 101.47  (allowed 85.00 to 120.00; real: about 100)
+[PASS] Thunderstorm days in Dec to Feb a year: 0.11  (allowed 0.00 to 0.50; real: almost none)
+[PASS] Severe thunderstorms hitting town a year: 1.45  (allowed 1.00 to 2.00; real: 1 to 2)
+[PASS] Blizzards a year: 1.48  (allowed 1.00 to 2.00; real: 1 to 2 on the northern plains)
+[FAIL] Tornadoes hitting town per century: 1.50  (allowed 0.00 to 1.00; real: well under 1)
 
 County economy, 100 simulated years:
 [PASS] Major county employers that close, per employer per year (%): 1.50  (allowed 0.50 to 4.00; real: about 1 to 3% of large plants a year)
 
-A town of about 733 people (557 adults, 388 workers, 329 homes, 127 renting, 14 businesses), 3 simulated years:
+A town of about 743 people (561 adults, 401 workers, 336 homes, 132 renting, 16 businesses), 3 simulated years:
 Starting population: 704 people.
 [PASS] Share of people under 10 (%): 15.20  (allowed 9.00 to 16.00; real: about 12 in the US)
 [PASS] Share of people 60 and over (%): 25.99  (allowed 17.00 to 32.00; real: about 24 in the US, more in rural towns)
-[INFO] Births per 1,000 people a year: 20.46  (people: about 11 in the US)
-[INFO] Deaths per 1,000 people a year: 13.64  (people: about 9 in the US)
-[INFO] Marriages per 1,000 people a year: 9.55  (people: 6.1)
-[INFO] Divorces per 1,000 people a year: 1.82  (people: 2.4)
-[INFO] Property crimes per 1,000 people a year: 1.82  (people: about 19 in the US, less in small towns)
+[INFO] Births per 1,000 people a year: 16.59  (people: about 11 in the US)
+[INFO] Deaths per 1,000 people a year: 13.45  (people: about 9 in the US)
+[INFO] Marriages per 1,000 people a year: 4.04  (people: 6.1)
+[INFO] Divorces per 1,000 people a year: 2.69  (people: 2.4)
+[INFO] Property crimes per 1,000 people a year: 1.79  (people: about 19 in the US, less in small towns)
 [INFO] Burglaries per 1,000 people a year: 0.00  (people: about 3)
 [INFO] Assaults with injury per 1,000 people a year: 0.00  (people: about 2 to 4)
-[PASS] Work injuries per 100 workers a year: 3.43  (allowed 1.00 to 5.00; real: 2.7 (BLS))
-[INFO] New depression cases per 100 adults a year: 2.81  (people: about 3)
-[INFO] Bankruptcies per 1,000 adults a year: 1.79  (people: about 1 in the US)
-[INFO] Foreclosures per 1,000 homes a year: 6.07  (people: about 2 to 3)
-[INFO] Evictions per 100 renting households a year: 1.83  (people: about 3 to 4 filings)
-[PASS] Building fires per 1,000 homes a year (expected): 2.88  (allowed 0.50 to 6.00; real: about 2.5 home fires plus some businesses)
-[INFO] Building fires per 1,000 homes a year (these three years): 2.02  (people: about 2.5, plus some businesses)
-[INFO] Layoffs per 100 workers a year: 14.34  (people: about 13 (all layoffs and discharges, JOLTS))
-[INFO] Sims taking extra work when money is tight, per 1,000 adults a year: 4.78  (people: about 50 to 80 take a second job)
-[INFO] Sims starting night classes, per 1,000 adults a year: 12.56  (people: about 20 to 40 adult learners)
-[INFO] Sims joining a volunteer group, per 1,000 adults a year: 60.41  (people: about a quarter of adults volunteer)
+[PASS] Work injuries per 100 workers a year: 2.74  (allowed 1.00 to 5.00; real: 2.7 (BLS))
+[INFO] New depression cases per 100 adults a year: 3.27  (people: about 3)
+[INFO] Bankruptcies per 1,000 adults a year: 0.59  (people: about 1 in the US)
+[INFO] Foreclosures per 1,000 homes a year: 8.92  (people: about 2 to 3)
+[INFO] Evictions per 100 renting households a year: 1.76  (people: about 3 to 4 filings)
+[PASS] Building fires per 1,000 homes a year (expected): 2.99  (allowed 0.50 to 6.00; real: about 2.5 home fires plus some businesses)
+[INFO] Building fires per 1,000 homes a year (these three years): 0.99  (people: about 2.5, plus some businesses)
+[INFO] Layoffs per 100 workers a year: 12.62  (people: about 13 (all layoffs and discharges, JOLTS))
+[INFO] Sims taking extra work when money is tight, per 1,000 adults a year: 6.53  (people: about 50 to 80 take a second job)
+[INFO] Sims starting night classes, per 1,000 adults a year: 14.84  (people: about 20 to 40 adult learners)
+[INFO] Sims joining a volunteer group, per 1,000 adults a year: 56.41  (people: about a quarter of adults volunteer)
 [INFO] Sims helping family or friends with money, per 1,000 adults a year: 0.00  (people: common)
 [INFO] Sims who start caring for an aging parent, per 1,000 adults a year: 0.00  (people: about 10 to 20)
-[INFO] Business closures per 100 businesses a year: 26.96  (people: about 8 to 10)
+[INFO] Business closures per 100 businesses a year: 16.47  (people: about 8 to 10)
 
-RESULT: ALL RATES REALISTIC
+RESULT: SOME RATES OUT OF RANGE

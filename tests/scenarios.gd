@@ -383,7 +383,7 @@ func _founder_mode() -> void:
 	var start_pop: int = w.residents()
 	var start_cash: int = w.ledger.bal("city")
 	var n: Callable = func(i, j): return LTGeography.node_id(w, i, j)
-	var only_highway: bool = w.lots.is_empty() and w.streets.size() == 1
+	var only_highway: bool = w.lots.is_empty() and w.streets.filter(func(s): return str(s["kind"]) != "county").size() == 1
 	# Main Street north from the county road, Elm Street across it, house lots on
 	# both sides of Elm, storefronts on the county road, and a lot for the mayor
 	var r1: Dictionary = w.apply_action({"kind": "plan_road", "a": n.call(70, 60), "b": n.call(70, 40), "live": true})
@@ -414,7 +414,7 @@ func _founder_mode() -> void:
 		if str(e["kind"]) == "election" and (str(e["text"]).contains("won") or str(e["text"]).contains("lost")):
 			election = str(e["text"])
 	var ok: bool = only_highway and bool(r1["ok"]) and bool(r2["ok"]) and start_pop == 1 and start_cash == LTMoney.dollars(1000000.0) and int(w.player["home_lot"]) == mh_lot and inc_day > 0 and w.residents() >= 20 and election != ""
-	_check("Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes", ok, "Started with %d resident, %s, no lots, and %d road. Drew %s and %s. Plotted %d lots. Mayor's house on lot %d. Incorporated on day %d. Residents after two years: %d. Election: %s Milestones: %s" % [start_pop, LTMoney.fmt(start_cash), 1, w.streets[1]["name"], w.streets[2]["name"], w.lots.size(), int(w.player["home_lot"]), inc_day, w.residents(), election, w.city.get("milestones", {}).keys()], w)
+	_check("Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes", ok, "Started with %d resident, %s, no lots, and %d road. Drew %s and %s. Plotted %d lots. Mayor's house on lot %d. Incorporated on day %d. Residents after two years: %d. Election: %s Milestones: %s" % [start_pop, LTMoney.fmt(start_cash), 1, w.streets[int(r1.get("street", 0))]["name"], w.streets[int(r2.get("street", 0))]["name"], w.lots.size(), int(w.player["home_lot"]), inc_day, w.residents(), election, w.city.get("milestones", {}).keys()], w)
 
 
 ## The mayor writes the contract for a planned road and the details of new lots,
@@ -854,11 +854,12 @@ func _street_names() -> void:
 	var n: Callable = func(i, j): return LTGeography.node_id(w, i, j)
 	for pr in [[70, 60, 70, 66], [70, 66, 70, 72], [70, 72, 70, 78], [64, 66, 76, 66], [76, 66, 84, 66]]:
 		w.apply_action({"kind": "plan_road", "a": n.call(pr[0], pr[1]), "b": n.call(pr[2], pr[3]), "live": true})
-	var names: Array = w.streets.slice(1).map(func(s): return str(s["name"]))
+	var drawn: Array = w.streets.slice(1).filter(func(s): return str(s["kind"]) != "county")
+	var names: Array = drawn.map(func(s): return str(s["name"]))
 	var built_ok: bool = names.size() == 5 and names[0] == names[1] and names[1] == names[2] and names[3] == names[4] and names[0] != names[3]
-	w.streets[2]["name"] = "Mill Road"
+	drawn[1]["name"] = "Mill Road"
 	LTGeography.unify_street_names(w)
-	var fixed: bool = str(w.streets[2]["name"]) == names[0]
+	var fixed: bool = str(drawn[1]["name"]) == names[0]
 	_check("Street names: a long street keeps one name from end to end however many pieces it is built in, and older towns are fixed", built_ok and fixed, "Streets: %s. A stray block renamed back: %s." % [str(names), fixed], w)
 
 

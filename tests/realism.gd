@@ -38,10 +38,10 @@ func _init() -> void:
 
 
 func _weather() -> void:
-	# weather alone for 200 years
+	# weather alone for 1000 years: tornadoes are rare enough that 200 years is too few to judge
 	var w: LTWorld = LTWorld.new()
 	w.new_town(11, {}, {"start": "founder"})
-	var years: int = 200
+	var years: int = 1000
 	var thunder: int = 0
 	var snow: int = 0
 	var precip: int = 0
