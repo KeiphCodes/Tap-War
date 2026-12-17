@@ -1,4 +1,4 @@
 STRESS RUN
-Generated 704 Sims in 331 households on 525 lots in 3136 ms.
-90 days: average tick 149 ms, worst tick 332 ms. Population now 703. Ledger balanced.
-Businesses opened 0, bankruptcies 0, petitions 6.
+Generated 704 Sims in 330 households on 525 lots in 3018 ms.
+90 days: average tick 144 ms, worst tick 323 ms. Population now 701. Ledger balanced.
+Businesses opened 0, bankruptcies 0, petitions 7.
