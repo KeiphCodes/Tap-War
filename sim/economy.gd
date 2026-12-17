@@ -382,7 +382,8 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 			for l in w.lots:
 				if str(l["owner_kind"]) == "business":
 					upkeep_market += float(l["units"].size()) * 12000.0
-			monthly_gross = pipeline / 8.0 + upkeep_market / float(int(m["construction_count"]) + 1) + 30.0 * 3000.0
+			# a new local firm wins maybe a third of the bids against established outside builders
+			monthly_gross = pipeline / 8.0 * 0.35 + upkeep_market / float(int(m["construction_count"]) + 1) + 30.0 * 3000.0
 			gross_margin = 0.30
 			doubt = "not enough building work in town to keep a crew busy"
 		_:

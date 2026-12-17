@@ -122,14 +122,16 @@ static func spend(w: LTWorld, from_acct: String, category: String, amount: int, 
 			if not _can_serve(w, b):
 				continue
 			var mins: float = w.travel_minutes(maxi(0, home_lot), int(b["lot"]))
-			var s: float = -float(amount) * float(b["price_level"]) / 100.0 - mins * 0.25 + (float(b["reputation"]) - 50.0) * 0.3
+			# people compare prices in percent (an 8% dearer daycare, not $64), against
+			# the drive and what they hear about the place
+			var s: float = -(float(b["price_level"]) - 1.0) * 60.0 - mins * 0.25 + (float(b["reputation"]) - 50.0) * 0.3
 			if not chooser.is_empty():
 				s += w.memory_weight(chooser, "good_shop", int(b["id"])) * 0.4 + w.memory_weight(chooser, "bad_shop", int(b["id"])) * 0.6
 			if s > best_s:
 				best_s = s
 				best = b
 	var outside_ok: bool = bool(OUTSIDE_OPTION.get(category, true))
-	var out_s: float = -float(amount) / 100.0 - (w.minutes_to_outside(maxi(0, home_lot)) * 0.5 if home_lot >= 0 else 20.0) - 6.0
+	var out_s: float = -(w.minutes_to_outside(maxi(0, home_lot)) * 0.5 if home_lot >= 0 else 20.0) - 6.0
 	if not best.is_empty() and (best_s >= out_s or not outside_ok):
 		var price: int = int(float(amount) * float(best["price_level"]))
 		var paid: int = w.ledger.pay(from_acct, w.acct_b(best), price, "local_services")
