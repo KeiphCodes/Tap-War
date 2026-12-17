@@ -206,6 +206,8 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 		"pronouns": str(mode.get("player_pronouns", "they")), "age": int(mode.get("player_age", 38)),
 		"hometown": str(mode.get("player_hometown", "Riverton")), "color": str(mode.get("player_color", "blue"))}
 	city["elections"] = bool(mode["elections"])
+	# a new town never had the loan mishap, so it gets no settlement
+	city["loan_settlement_done"] = true
 	if bool(mode.get("autonomous", false)):
 		var ms: int = int(mode.get("mayor_seed", 0))
 		if ms <= 0:
@@ -769,6 +771,7 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	LTEconomy.analyze_market(self)
 	# streets built a block at a time in older saves get one name end to end
 	LTGeography.unify_street_names(self)
+	LTFinance.loan_settlement(self)
 	return OK
 
 

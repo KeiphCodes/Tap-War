@@ -38,6 +38,7 @@ func _init() -> void:
 	_lore()
 	_street_names()
 	_loans_always_funded()
+	_loan_settlement()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1050,3 +1051,37 @@ func _loans_always_funded() -> void:
 	var got: int = w.cash(c) - before
 	_check("Loans arrive in full even when the bank's town account is empty", got == LTMoney.dollars(120000.0),
 		"owed %s, received %s, bank town account now %s" % [LTMoney.fmt(int(d["balance"])), LTMoney.fmt(got), LTMoney.fmt(w.ledger.bal("bank"))], w)
+
+
+## Saves from before the bank fix: every open business gets a one time gift,
+## $100,000 with its own building, $10,000 run from home. New towns get none.
+func _loan_settlement() -> void:
+	var w: LTWorld = _town(400)
+	var fresh: bool = bool(w.city.get("loan_settlement_done", false))
+	w.city.erase("loan_settlement_done")
+	var before: Dictionary = {}
+	for b in w.businesses:
+		before[int(b["id"])] = w.biz_cash(b)
+	var w2: LTWorld = LTWorld.new()
+	w2.from_bytes(w.to_bytes())
+	var ok: bool = fresh
+	var lines: Array = []
+	var paid_any: bool = false
+	for b in w2.businesses:
+		var got: int = w2.biz_cash(b) - int(before[int(b["id"])])
+		var want: int = 0
+		if str(b["status"]) == "open" and str(b["type"]) != "landlord":
+			want = LTMoney.dollars(10000.0 if bool(b.get("home_based", false)) else 100000.0)
+		if got != want:
+			ok = false
+		if want > 0:
+			paid_any = true
+		lines.append("%s %s: %s" % [b["name"], b["status"], LTMoney.fmt(got)])
+	# loading again pays nothing more
+	var again: int = 0
+	var w3: LTWorld = LTWorld.new()
+	w3.from_bytes(w2.to_bytes())
+	for b in w3.businesses:
+		again += w3.biz_cash(b) - w2.biz_cash(b)
+	_check("Old saves: open businesses get the hardship gift once", ok and paid_any and again == 0,
+		"new town flagged done: %s; paid again on reload: %s; %s" % [fresh, LTMoney.fmt(again), ", ".join(lines.slice(0, 8))], w3)

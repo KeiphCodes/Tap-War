@@ -1387,3 +1387,35 @@ static func city_borrow(w: LTWorld, amount: int, purpose: String) -> Dictionary:
 	w.ledger.pay("bank", "city", amount, "city_borrowing")
 	w.chronicle_add("The city borrowed %s from %s at %.1f%% over 15 years for %s. Payments are %s a month." % [LTMoney.fmt(amount), BANK_NAME, rate * 100.0, purpose, LTMoney.fmt(int(d["payment"]))], "city", true, [])
 	return {"ok": true, "message": "Borrowed %s at %.1f%%. Monthly payment %s for 15 years." % [LTMoney.fmt(amount), rate * 100.0, LTMoney.fmt(int(d["payment"]))]}
+
+
+## A one time settlement for towns saved before the bank fix. Back then the bank
+## could sign a loan for the full amount and pay out only part of it, leaving
+## businesses short of the money they borrowed. Every business open when an old
+## save is loaded gets a gift from the bank for the hardship: $100,000 for one
+## with its own business building, $10,000 for one run from home. Paid once.
+const SETTLEMENT_BUILDING: float = 100000.0
+const SETTLEMENT_HOME: float = 10000.0
+
+
+static func loan_settlement(w: LTWorld) -> void:
+	if bool(w.city.get("loan_settlement_done", false)):
+		return
+	w.city["loan_settlement_done"] = true
+	var n: int = 0
+	var total: int = 0
+	for b in w.businesses:
+		if str(b["status"]) != "open" or str(b["type"]) == "landlord":
+			continue
+		var home: bool = bool(b.get("home_based", false))
+		var amt: int = LTMoney.dollars(SETTLEMENT_HOME if home else SETTLEMENT_BUILDING)
+		var paid: int = w.ledger.pay("bank", w.acct_b(b), amt, "bank_settlement")
+		n += 1
+		total += paid
+		w.log_biz(b, "Received a %s gift from %s for the hardship its loan mishap caused. The bank once signed loans for the full amount but paid out only part of them." % [LTMoney.fmt(paid), BANK_NAME])
+		for oid in b["owners"]:
+			var o: Dictionary = w.cit(int(oid))
+			if not o.is_empty():
+				w.log_sim(o, "%s received a %s hardship gift from %s." % [b["name"], LTMoney.fmt(paid), BANK_NAME], true)
+	if n > 0:
+		w.chronicle_add("%s paid %s in hardship gifts to %d open businesses: $100,000 to each with its own building and $10,000 to each run from home, after loans it signed were not paid out in full." % [BANK_NAME, LTMoney.fmt(total), n], "business", true, [])
