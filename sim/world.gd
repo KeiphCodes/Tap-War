@@ -772,6 +772,7 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	# streets built a block at a time in older saves get one name end to end
 	LTGeography.unify_street_names(self)
 	LTFinance.loan_settlement(self)
+	LTCivic.fix_service_names(self)
 	return OK
 
 

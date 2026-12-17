@@ -290,6 +290,7 @@ static func _month_budget(w: LTWorld) -> void:
 	if n < 12 and n > 0:
 		w.city["income_12m"] = int(float(w.city["income_12m"]) * 12.0 / float(n))
 		w.city["spend_12m"] = int(float(w.city["spend_12m"]) * 12.0 / float(n))
+	_service_month(w)
 	w.city["month"] = _blank_month()
 	# trust in the city drifts toward how life is going and how services feel
 	for c in w.citizens:
@@ -319,7 +320,7 @@ static func add_service(w: LTWorld, kind: String, lot_id: int, quality: float, s
 	var l: Dictionary = w.lot(lot_id)
 	l["use"] = "civic"
 	l["building"] = kind
-	l["name"] = "Prairie Hollow %s" % kind.capitalize()
+	l["name"] = "%s %s" % [w.city["name"], kind.capitalize()]
 	l["owner_kind"] = "city"
 	l["condition"] = 60.0 + quality * 40.0
 	l["built_day"] = w.day
@@ -460,6 +461,7 @@ static func seek_care(w: LTWorld, c: Dictionary, serious: bool) -> void:
 	var paid: int = 0
 	if local and not serious:
 		paid = w.ledger.pay(w.acct_p(payer), "city", own, "clinic_fees")
+		w.city["clinic_visits_month"] = int(w.city.get("clinic_visits_month", 0)) + 1
 	else:
 		var private: bool = not w.open_businesses("clinic").is_empty()
 		paid = LTServices.spend(w, w.acct_p(payer), "medical", own, home, payer)
@@ -1486,3 +1488,130 @@ static func _hold_election(w: LTWorld) -> void:
 			LTGov.new_mayor(w, ch, "won the election on a platform of %s" % str(w.city.get("platform", "change")))
 		else:
 			w.city["mayor_in_office"] = false
+
+
+# ================================================================ public records of city buildings
+
+## What each city building spends its own money on, by the city budget's names.
+const SERVICE_SPEND: Dictionary = {
+	"school": ["schools"], "clinic": ["clinic supplies"], "park": ["park upkeep"], "station": ["station_upkeep"], "depot": [],
+}
+
+
+## Once a month: how much each city building was used.
+static func _service_month(w: LTWorld) -> void:
+	var rr: Dictionary = w.city.get("rail", {})
+	for s in w.city["services"]:
+		var used: int = 0
+		match str(s["kind"]):
+			"school":
+				for c in w.citizens:
+					if w.is_present(c) and str(c["student"]) == "town school":
+						used += 1
+			"clinic":
+				used = int(w.city.get("clinic_visits_month", 0))
+			"park":
+				for c in w.citizens:
+					if w.is_present(c) and w.age_years(c) < 13 and w.age_years(c) >= 3:
+						used += 1
+			"station":
+				used = int(rr.get("riders_year", 0)) - int(s.get("riders_seen", 0))
+				s["riders_seen"] = int(rr.get("riders_year", 0))
+			"depot":
+				var bm: Array = w.city["budget_months"]
+				used = int(bm[-1]["income"].get("transload_fees", 0)) if not bm.is_empty() else 0
+		var h: Array = s.get("use_hist", [])
+		h.append(used)
+		if h.size() > 24:
+			h.remove_at(0)
+		s["use_hist"] = h
+	w.city["clinic_visits_month"] = 0
+
+
+## Everything public about a city building, as a city's open records show it:
+## what it cost and who built it, who paid, its staff and their pay, what it
+## spends each month, grants, and how much the town uses it.
+static func public_report(w: LTWorld, lot_id: int) -> Dictionary:
+	var l: Dictionary = w.lot(lot_id)
+	var kind: String = str(l.get("building", ""))
+	var s: Dictionary = {}
+	for x in w.city["services"]:
+		if int(x["lot"]) == lot_id:
+			s = x
+	if s.is_empty():
+		return {}
+	var out: Dictionary = {"kind": kind, "opened": int(s.get("built_day", l.get("built_day", 0))), "quality": float(s.get("quality", 0.5)), "condition": float(l.get("condition", 0.0))}
+	# the contract that built it
+	for p in w.projects:
+		if int(p.get("lot", -1)) == lot_id and str(p["status"]) == "done" and not bool(p.get("private", false)):
+			out["builder"] = str(p.get("winner_name", ""))
+			out["contract"] = int(p.get("paid", p.get("price", 0)))
+			out["contract_price"] = int(p.get("price", 0))
+			out["built_on"] = int(p.get("done_day", -1))
+			out["project_id"] = int(p["id"])
+	# staff on the city payroll
+	var staff: Array = []
+	var payroll: int = 0
+	for j in w.city["jobs"]:
+		if str(j["service"]) == kind:
+			staff.append({"title": str(j["title"]), "holder": int(j["holder"]), "wage": int(j["wage"])})
+			if int(j["holder"]) >= 0:
+				payroll += int(float(int(j["wage"])) * 5.0 * 52.0 / 12.0)
+	out["staff"] = staff
+	out["payroll_month"] = payroll
+	# supplies and upkeep from the city budget, by month
+	var spend: Array = []
+	for bm in w.city["budget_months"]:
+		var t: int = 0
+		for cat in SERVICE_SPEND.get(kind, []):
+			t += int(bm["spend"].get(cat, 0))
+		spend.append(t)
+	out["spend_hist"] = spend.slice(maxi(0, spend.size() - 12))
+	var fees: Array = []
+	for bm2 in w.city["budget_months"]:
+		var cat2: String = {"clinic": "clinic_fees", "depot": "transload_fees"}.get(kind, "")
+		fees.append(int(bm2["income"].get(cat2, 0)) if cat2 != "" else 0)
+	out["fees_hist"] = fees.slice(maxi(0, fees.size() - 12))
+	out["use_hist"] = s.get("use_hist", []).duplicate()
+	var rr: Dictionary = w.city.get("rail", {})
+	var students: int = 0
+	for c in w.citizens:
+		if w.is_present(c) and str(c["student"]) == "town school":
+			students += 1
+	match kind:
+		"school":
+			out["use_label"] = "Students"
+			out["funding"] = "Paid by the city's school fund, about %s a student a month, with the state paying most of the cost of schooling. Teachers are city staff." % LTMoney.fmt(int(float(LTMoney.dollars(40.0)) * float(law(w, "school_funding"))))
+			out["notes"] = ["%d students enrolled. School quality %d of 100." % [students, int(school_quality(w) * 100.0)]]
+		"clinic":
+			out["use_label"] = "Visits a month"
+			out["funding"] = "Run by the city. Patients pay a $60 visit fee; the city pays %d%% of care for everyone, from the health budget." % int(clampf(law(w, "health_funding") * 0.25, 0.0, 0.6) * 100.0)
+			out["notes"] = []
+		"park":
+			out["use_label"] = "Children it serves"
+			out["funding"] = "Free and open to everyone. Upkeep comes from the city budget."
+			out["notes"] = []
+		"station":
+			out["use_label"] = "Riders a month"
+			out["funding"] = "Built and kept up with city money. The %s runs the trains and sells the tickets." % LTRail.PAX_SERVICE
+			out["notes"] = ["About %d riders a year expected." % LTRail.expected_riders(w)]
+		"depot":
+			out["use_label"] = "Loading fees a month"
+			var g: int = int(rr.get("grant_amt", 0))
+			out["funding"] = "Built under the city's agreement with the %s.%s Shippers pay the city a loading fee on every car." % [LTRail.operator(w), (" A state rail aid grant paid %s of it." % LTMoney.fmt(g)) if g > 0 else ""]
+			out["notes"] = []
+	var grants: Array = []
+	for bm3 in w.city["budget_months"]:
+		for k in ["state_rail_grant"]:
+			if int(bm3["income"].get(k, 0)) > 0 and kind == "depot":
+				grants.append("%s: %s from the state." % [LTCalendar.short(int(bm3["day"])), LTMoney.fmt(int(bm3["income"][k]))])
+	out["grants"] = grants
+	return out
+
+
+## City buildings made before they carried the town's own name get it now.
+static func fix_service_names(w: LTWorld) -> void:
+	for s in w.city["services"]:
+		var l: Dictionary = w.lot(int(s["lot"]))
+		if not l.is_empty() and str(l.get("name", "")).begins_with("Prairie Hollow ") and str(w.city["name"]) != "Prairie Hollow":
+			l["name"] = "%s %s" % [w.city["name"], str(s["kind"]).capitalize()]

@@ -39,6 +39,7 @@ func _init() -> void:
 	_street_names()
 	_loans_always_funded()
 	_loan_settlement()
+	_roads_and_tracks()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1085,3 +1086,44 @@ func _loan_settlement() -> void:
 		again += w3.biz_cash(b) - w2.biz_cash(b)
 	_check("Old saves: open businesses get the hardship gift once", ok and paid_any and again == 0,
 		"new town flagged done: %s; paid again on reload: %s; %s" % [fresh, LTMoney.fmt(again), ", ".join(lines.slice(0, 8))], w3)
+
+
+## Roads and the railroad, as in real life: a road may cross the track straight
+## across at a proper crossing (lights and gates, the town's share on the contract),
+## never run along it or stop on its right of way, and crossings stay 200 m apart.
+## A station must back onto the track.
+func _roads_and_tracks() -> void:
+	var w: LTWorld = _town(5)
+	LTTerrain.t(w)["rail_present"] = true
+	w.city.get("rail", {}).erase("removed")
+	var z: float = LTRail.line_z(w)
+	var jr: int = int(round(z / 10.0))
+	var x0: int = 10
+	var along: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, x0, jr), "b": LTGeography.node_id(w, x0 + 8, jr)})
+	var stop_on: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, x0, jr - 6), "b": LTGeography.node_id(w, x0, jr)})
+	var cross: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, x0, jr - 6), "b": LTGeography.node_id(w, x0, jr + 6)})
+	var cost_ok: bool = false
+	if bool(cross.get("ok", false)):
+		var pr: Dictionary = w.projects[int(cross["project_id"])]
+		cost_ok = int(pr.get("fixed_extra", 0)) == LTRail.CROSSING_COST and LTRail.crossings(w).size() >= 1
+	var close: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, x0 + 10, jr - 6), "b": LTGeography.node_id(w, x0 + 10, jr + 6)})
+	var far_ok: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, x0 + 25, jr - 6), "b": LTGeography.node_id(w, x0 + 25, jr + 6)})
+	LTRail.r(w)["pax_ok"] = true
+	var far_lot: Dictionary = {}
+	for l in w.lots:
+		if LTRail.distance(w, l) > 40.0 and not bool(l.get("removed", false)):
+			far_lot = l
+			break
+	var far_station: String = LTRail.station_lot_ok(w, far_lot)
+	var sites: Array = LTRail.station_sites(w)
+	var site_ok: bool = false
+	for rc in sites:
+		var site: Rect2 = rc
+		var res: Dictionary = w.apply_action({"kind": "plot_lots", "x0": site.position.x, "z0": site.position.y, "x1": site.end.x, "z1": site.end.y, "zone": "civic"})
+		if bool(res.get("ok", false)):
+			var nl: Dictionary = w.lots[w.lots.size() - 1]
+			site_ok = LTRail.station_lot_ok(w, nl) == ""
+			break
+	var ok: bool = not bool(along.get("ok", true)) and not bool(stop_on.get("ok", true)) and bool(cross.get("ok", false)) and cost_ok and not bool(close.get("ok", true)) and bool(far_ok.get("ok", false)) and far_station != "" and site_ok
+	_check("Roads cross the railroad only at proper crossings; stations back onto the track", ok,
+		"along: %s | stop on: %s | cross: %s (crossing cost %s) | too close: %s | 250 m on: %s | far station: %s | station site by the crossing works: %s" % [along.get("message", ""), stop_on.get("message", ""), cross.get("message", ""), cost_ok, close.get("message", ""), far_ok.get("ok", false), far_station, site_ok], w)

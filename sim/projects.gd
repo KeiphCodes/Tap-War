@@ -62,7 +62,7 @@ const ROAD_BLOCK_DAYS: float = 0.5
 
 
 ## A new road the player drew: contractors bid on building its planned blocks.
-static func define_road_build(w: LTWorld, street_id: int, segs: Array, draft: bool = false) -> Dictionary:
+static func define_road_build(w: LTWorld, street_id: int, segs: Array, draft: bool = false, rail_crossings: int = 0) -> Dictionary:
 	var n: int = segs.size()
 	# bridges, hillsides and trees to clear cost more than open prairie
 	var units: float = 0.0
@@ -90,8 +90,12 @@ static func define_road_build(w: LTWorld, street_id: int, segs: Array, draft: bo
 		"base_cost": int(float(ROAD_BLOCK_COST) * units), "base_days": 15 + int(ROAD_BLOCK_DAYS * units),
 		"raw_cost": int(float(ROAD_BLOCK_COST) * units), "raw_days": 15 + int(ROAD_BLOCK_DAYS * units), "spec": default_spec("road_build"),
 	}
+	if rail_crossings > 0:
+		p["fixed_extra"] = LTRail.CROSSING_COST * rail_crossings
 	_apply_spec(p)
 	w.projects.append(p)
+	if rail_crossings > 0:
+		_event(w, p, "It crosses the railroad, so it includes a public crossing: crossing panels between the rails, crossbuck signs, flashing lights and gates. The state's crossing safety program pays 90%%; the town's %s share is in this contract." % LTMoney.fmt(LTRail.CROSSING_COST * rail_crossings))
 	_event(w, p, "Drawn by the mayor: %d meters of new %s." % [n * 10, "alley" if str(w.streets[street_id]["kind"]) == "alley" else "road"])
 	var extras: Array = []
 	if bridge_m > 0:
@@ -294,7 +298,7 @@ static func _apply_spec(p: Dictionary) -> void:
 	else:
 		mult = float(GRADES[str(sp.get("grade", "standard"))]["cost"])
 		dmult = 0.85 + mult * 0.15
-	p["base_cost"] = int(float(p["raw_cost"]) * mult)
+	p["base_cost"] = int(float(p["raw_cost"]) * mult) + int(p.get("fixed_extra", 0))
 	p["base_days"] = maxi(5, int(float(p["raw_days"]) * dmult))
 	if not bool(p.get("ceiling_set", false)):
 		p["ceiling"] = int(float(p["base_cost"]) * 1.45)

@@ -725,6 +725,9 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 	var probe: Rect2 = Rect2(Vector2(float(ax), float(ay)) * GRID, Vector2.ZERO).expand(Vector2(float(bx), float(by)) * GRID).grow(float(ROW_HALF["alley" if kind == "alley" else "street"]))
 	if _rect_hits_lots(w, probe):
 		return {"ok": false, "message": "A plotted lot is in the way. Remove the lot or draw the road elsewhere."}
+	var railx: Dictionary = LTRail.road_check(w, Vector2(float(ax), float(ay)) * GRID, Vector2(float(bx), float(by)) * GRID, float(ROW_HALF["alley" if kind == "alley" else "street"]))
+	if not bool(railx["ok"]):
+		return {"ok": false, "message": "Can't build that road: %s." % railx["why"]}
 	var new_segs: Array = []
 	var steps0: int = maxi(absi(bx - ax), absi(by - ay))
 	for k in steps0:
@@ -750,7 +753,7 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 	if new_segs.is_empty():
 		return {"ok": false, "message": "There is already a road there."}
 	w.streets.append(street)
-	var r: Dictionary = LTProjects.define_road_build(w, int(street["id"]), new_segs, draft)
+	var r: Dictionary = LTProjects.define_road_build(w, int(street["id"]), new_segs, draft, int(railx["crossings"]))
 	if kind == "alley" and int(r.get("project_id", -1)) >= 0:
 		var pr: Dictionary = w.projects[int(r["project_id"])]
 		pr["spec"]["width"] = "alley"

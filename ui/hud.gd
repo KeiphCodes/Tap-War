@@ -1814,6 +1814,68 @@ func _biz_charts(b: Dictionary) -> void:
 		ch.as_line(str(lr[0]), lr[1], lbs, cash, DashScript.SERIES[int(lr[2])])
 
 
+## A city building's public record, open to anyone as a real town's is: the
+## numbers up top like a business, then who built it, who paid, the staff and
+## their pay, and what it spends.
+func _civic_record(lot_id: int) -> void:
+	var rp: Dictionary = LTCivic.public_report(w(), lot_id)
+	if rp.is_empty():
+		return
+	var cash: Callable = func(v): return _short_money(int(v))
+	var count: Callable = func(v): return str(int(v))
+	var tiles: GridContainer = GridContainer.new()
+	tiles.columns = 2
+	tiles.add_theme_constant_override("h_separation", 8)
+	tiles.add_theme_constant_override("v_separation", 8)
+	inspect_top.add_child(tiles)
+	var spend: Array = rp["spend_hist"]
+	var use: Array = rp["use_hist"]
+	var staffed: int = 0
+	for st in rp["staff"]:
+		if int(st["holder"]) >= 0:
+			staffed += 1
+	var rows: Array = [
+		["Staff payroll a month", [int(rp["payroll_month"])], cash, false],
+		["Running costs last month", spend if not spend.is_empty() else [0], cash, false],
+		[str(rp.get("use_label", "Use")), use if not use.is_empty() else [0], cash if str(rp["kind"]) == "depot" else count, true],
+		["Staff", [staffed], count, true],
+	]
+	var k: int = 0
+	for r in rows:
+		var tile: Control = DashScript.new()
+		tiles.add_child(tile)
+		tile.as_kpi(str(r[0]), r[1], r[2], bool(r[3]), DashScript.SERIES[k % DashScript.SERIES.size()])
+		k += 1
+	for lr in [["Running costs by month", spend, cash, 2], [str(rp.get("use_label", "Use")) + " by month", use, cash if str(rp["kind"]) == "depot" else count, 0]]:
+		if (lr[1] as Array).size() >= 2:
+			var ch: Control = DashScript.new()
+			inspect_top.add_child(ch)
+			var labels: Array = []
+			var n: int = (lr[1] as Array).size()
+			for i in n:
+				labels.append(("%d month%s ago" % [n - 1 - i, "" if n - 1 - i == 1 else "s"]) if i < n - 1 else "Last month")
+			ch.as_line(str(lr[0]), lr[1], labels, lr[2], DashScript.SERIES[int(lr[3])])
+	var t: String = "\n[b]PUBLIC RECORD[/b]\n[color=#93a1b5]A city building: its records are open to every resident.[/color]\n"
+	t += "Opened %s. Condition %d of 100.\n" % [LTCalendar.short(int(rp["opened"])), int(rp["condition"])]
+	if rp.has("builder"):
+		t += "Built by %s for %s under [url=proj:%d]a public contract[/url]%s.\n" % [rp["builder"], _money(int(rp["contract_price"])), int(rp["project_id"]), (", finished %s" % LTCalendar.short(int(rp["built_on"]))) if int(rp.get("built_on", -1)) >= 0 else ""]
+	t += "Who pays: %s\n" % rp.get("funding", "the city budget.")
+	for g in rp["grants"]:
+		t += "Grant: %s\n" % g
+	for nt in rp.get("notes", []):
+		t += "%s\n" % nt
+	t += "\n[b]Staff on the city payroll[/b]\n"
+	if (rp["staff"] as Array).is_empty():
+		t += "None: the town contracts the work out.\n"
+	for st in rp["staff"]:
+		var who: String = sim_link(int(st["holder"])) if int(st["holder"]) >= 0 else "[color=#93a1b5]open position[/color]"
+		t += "- %s: %s, %s a day (%s a year)\n" % [str(st["title"]).capitalize(), who, _money(int(st["wage"])), _money(int(st["wage"]) * 5 * 52)]
+	var fees: Array = rp["fees_hist"]
+	if not fees.is_empty() and int(fees[-1]) > 0:
+		t += "\nFees it brought in last month: %s.\n" % _money(int(fees[-1]))
+	inspect_form.add_child(_rtl(t))
+
+
 ## The plans for an apartment building: every unit, what it costs, why, the drawing.
 func _apt_plans(l: Dictionary, spec: Dictionary, title: String) -> void:
 	var ww: LTWorld = w()
@@ -2188,25 +2250,203 @@ func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
 
 # ================================================================ People and businesses
 
+const PEOPLE_FILTERS: Array = [
+	"Everyone in town", "Watched", "Work in town", "Commute out of town", "City staff", "Business owners", "Out of work",
+	"Little kids (under 5)", "School age (5 to 17)", "Young adults (18 to 24)", "Adults (25 to 44)", "Middle age (45 to 64)", "Seniors (65 and up)",
+	"Retired", "Homeowners", "Renters", "Without a home", "Newcomers (this past year)", "Sick or hurt", "Behind on debts", "Gone (died or moved away)",
+]
+const PEOPLE_SORTS: Array = ["Sort: by family", "Sort: name", "Sort: oldest first", "Sort: youngest first", "Sort: most money", "Sort: least money"]
+var people_sort: OptionButton
+
+
 func _tab_people(keep: bool) -> void:
 	var box: VBoxContainer = tab_boxes["People"]
-	var ww: LTWorld = w()
 	if people_filter == null or not is_instance_valid(people_filter):
 		_clear(box)
 		box.add_child(_h("People"))
+		var stats: VBoxContainer = VBoxContainer.new()
+		stats.name = "Stats"
+		stats.add_theme_constant_override("separation", 8)
+		box.add_child(stats)
 		people_search = LineEdit.new()
-		people_search.placeholder_text = "Search by name"
+		people_search.placeholder_text = "Search by name or job"
 		people_search.text_changed.connect(func(_t): _people_list())
 		box.add_child(people_search)
+		var row: HBoxContainer = HBoxContainer.new()
+		box.add_child(row)
 		people_filter = OptionButton.new()
-		for f in ["Everyone in town", "Watched", "Out of work", "Behind on debts", "Business owners", "Children and teens", "Seniors", "Gone (died or moved away)"]:
+		people_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for f in PEOPLE_FILTERS:
 			people_filter.add_item(f)
 		people_filter.item_selected.connect(func(_i): _people_list())
-		box.add_child(people_filter)
+		row.add_child(people_filter)
+		people_sort = OptionButton.new()
+		for so in PEOPLE_SORTS:
+			people_sort.add_item(so)
+		people_sort.item_selected.connect(func(_i): _people_list())
+		row.add_child(people_sort)
 		var list_box: VBoxContainer = VBoxContainer.new()
 		list_box.name = "List"
 		box.add_child(list_box)
+	_people_stats()
 	_people_list()
+
+
+## What kind of town it is: ages split by men and women, what people do all day,
+## savings, homes. All of it counts only the people living in town now.
+func _people_stats() -> void:
+	var box: VBoxContainer = tab_boxes["People"]
+	var stats: VBoxContainer = box.get_node_or_null("Stats")
+	if stats == null:
+		return
+	_clear(stats)
+	var ww: LTWorld = w()
+	var ages: Array = [["Under 5", 0, 0], ["5 to 17", 0, 0], ["18 to 24", 0, 0], ["25 to 44", 0, 0], ["45 to 64", 0, 0], ["65 and up", 0, 0]]
+	var doing: Dictionary = {"Work in town": 0, "Commute out": 0, "City staff": 0, "Own a business": 0, "Out of work": 0, "In school": 0, "Retired": 0, "Too young for school": 0}
+	var money: Array = [["Under $1,000", 0, 0], ["$1,000 to $10,000", 0, 0], ["$10,000 to $50,000", 0, 0], ["$50,000 and up", 0, 0]]
+	var n: int = 0
+	var age_sum: int = 0
+	var own: int = 0
+	var rent: int = 0
+	var none: int = 0
+	var sick: int = 0
+	var hhs: Dictionary = {}
+	for c in ww.citizens:
+		if not ww.is_present(c):
+			continue
+		n += 1
+		var age: int = ww.age_years(c)
+		age_sum += age
+		var band: int = 0 if age < 5 else (1 if age < 18 else (2 if age < 25 else (3 if age < 45 else (4 if age < 65 else 5))))
+		ages[band][1 if str(c.get("sex", "M")) != "F" else 2] += 1
+		var kind: String = str(c["job"]["kind"])
+		if age < 5:
+			doing["Too young for school"] += 1
+		elif age < 18:
+			doing["In school"] += 1
+		elif kind == "owner":
+			doing["Own a business"] += 1
+		elif kind == "city":
+			doing["City staff"] += 1
+		elif kind == "business":
+			doing["Work in town"] += 1
+		elif kind == "outside":
+			doing["Commute out"] += 1
+		elif bool(c["retired"]):
+			doing["Retired"] += 1
+		else:
+			doing["Out of work"] += 1
+		if age >= 18:
+			var cash: int = ww.cash(c)
+			var mb: int = 0 if cash < LTMoney.dollars(1000.0) else (1 if cash < LTMoney.dollars(10000.0) else (2 if cash < LTMoney.dollars(50000.0) else 3))
+			money[mb][1] += 1
+		if int(c.get("sick_days", 0)) > 0:
+			sick += 1
+		var h: Dictionary = ww.hh(int(c["household"]))
+		if not h.is_empty() and not hhs.has(int(h["id"])):
+			hhs[int(h["id"])] = true
+			match str(h["tenure"]):
+				"own":
+					own += 1
+				"rent":
+					rent += 1
+				_:
+					none += 1
+	var wide: bool = left_w >= 900
+	var num: Callable = func(v): return str(int(v))
+	var tiles: GridContainer = GridContainer.new()
+	tiles.columns = 4 if wide else 2
+	tiles.add_theme_constant_override("h_separation", 8)
+	tiles.add_theme_constant_override("v_separation", 8)
+	stats.add_child(tiles)
+	var kpis: Array = [
+		["Residents", [n], num, true],
+		["Average age", [int(round(float(age_sum) / maxf(1.0, float(n))))], num, true],
+		["Households", [hhs.size()], num, true],
+		["Own their home", [int(round(100.0 * float(own) / maxf(1.0, float(hhs.size()))))], func(v): return "%d%%" % int(v), true],
+		["Rent", [rent], num, true],
+		["Without a home", [none], num, false],
+		["Out of work", [int(doing["Out of work"])], num, false],
+		["Sick or hurt today", [sick], num, false],
+	]
+	var k: int = 0
+	for r in kpis:
+		var tile: Control = DashScript.new()
+		tiles.add_child(tile)
+		tile.as_kpi(str(r[0]), r[1], r[2], bool(r[3]), DashScript.SERIES[k % DashScript.SERIES.size()])
+		k += 1
+	var pair: GridContainer = GridContainer.new()
+	pair.columns = 2 if wide else 1
+	pair.add_theme_constant_override("h_separation", 8)
+	pair.add_theme_constant_override("v_separation", 8)
+	stats.add_child(pair)
+	var bars: Control = DashScript.new()
+	pair.add_child(bars)
+	bars.as_bars("Ages", ages, ["Men and boys", "Women and girls"], num)
+	var donut: Control = DashScript.new()
+	pair.add_child(donut)
+	var dv: Array = []
+	var dn: Array = []
+	for key in doing:
+		if int(doing[key]) > 0:
+			dv.append(int(doing[key]))
+			dn.append(key)
+	donut.as_donut("What people do", dv, dn, num)
+	var mbars: Control = DashScript.new()
+	pair.add_child(mbars)
+	var mrows: Array = []
+	for m in money:
+		mrows.append([m[0], m[1], 0])
+	mbars.as_bars("Adults by cash and savings", mrows, ["Adults"], num)
+
+
+func _people_match(ww: LTWorld, c: Dictionary, f: int) -> bool:
+	var age: int = ww.age_years(c)
+	var kind: String = str(c["job"]["kind"])
+	var h: Dictionary = ww.hh(int(c["household"]))
+	match f:
+		1:
+			return ww.watch_list.has(int(c["id"]))
+		2:
+			return kind == "business"
+		3:
+			return kind == "outside"
+		4:
+			return kind == "city"
+		5:
+			return not c["owns"].is_empty()
+		6:
+			return age >= 18 and not bool(c["retired"]) and kind == "none"
+		7:
+			return age < 5
+		8:
+			return age >= 5 and age < 18
+		9:
+			return age >= 18 and age < 25
+		10:
+			return age >= 25 and age < 45
+		11:
+			return age >= 45 and age < 65
+		12:
+			return age >= 65
+		13:
+			return bool(c["retired"])
+		14:
+			return not h.is_empty() and str(h["tenure"]) == "own"
+		15:
+			return not h.is_empty() and str(h["tenure"]) == "rent"
+		16:
+			return h.is_empty() or str(h["tenure"]) == "none"
+		17:
+			return ww.day - int(c.get("moved_in", -99999)) <= 365 and int(c.get("moved_in", 0)) > 0
+		18:
+			return int(c.get("sick_days", 0)) > 0
+		19:
+			for d in LTFinance.personal_exposure(ww, c):
+				if str(d["status"]) != "current" and str(d["status"]) != "assumed":
+					return true
+			return false
+	return true
 
 
 func _people_list() -> void:
@@ -2218,45 +2458,45 @@ func _people_list() -> void:
 	var ww: LTWorld = w()
 	var q: String = people_search.text.to_lower()
 	var f: int = people_filter.selected
-	var lines: Array = []
+	var gone: int = PEOPLE_FILTERS.size() - 1
+	var pick: Array = []
 	for c in ww.citizens:
 		var present: bool = ww.is_present(c)
-		if f == 7:
+		if f == gone:
 			if present:
 				continue
 		elif not present:
 			continue
-		if q != "" and not ww.full_name(c).to_lower().contains(q):
-			continue
 		var age: int = ww.age_years(c)
-		match f:
-			1:
-				if not ww.watch_list.has(int(c["id"])):
-					continue
-			2:
-				if age < 18 or bool(c["retired"]) or str(c["job"]["kind"]) != "none":
-					continue
-			3:
-				var behind: bool = false
-				for d in LTFinance.personal_exposure(ww, c):
-					if str(d["status"]) != "current" and str(d["status"]) != "assumed":
-						behind = true
-				if not behind:
-					continue
-			4:
-				if c["owns"].is_empty():
-					continue
-			5:
-				if age >= 18:
-					continue
-			6:
-				if age < 65:
-					continue
 		var job: String = str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else ("retired" if bool(c["retired"]) else ("student" if age < 18 else "no job"))
-		lines.append("%s%s, %d, %s. %s" % ["[color=#ffd75a]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), age, job, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
+		if q != "" and not ww.full_name(c).to_lower().contains(q) and not job.to_lower().contains(q):
+			continue
+		if f != gone and not _people_match(ww, c, f):
+			continue
+		pick.append([c, job])
+	var so: int = people_sort.selected if people_sort != null else 0
+	match so:
+		1:
+			pick.sort_custom(func(a, b): return str(a[0]["last_name"]) + str(a[0]["first_name"]) < str(b[0]["last_name"]) + str(b[0]["first_name"]))
+		2:
+			pick.sort_custom(func(a, b): return ww.age_years(a[0]) > ww.age_years(b[0]))
+		3:
+			pick.sort_custom(func(a, b): return ww.age_years(a[0]) < ww.age_years(b[0]))
+		4:
+			pick.sort_custom(func(a, b): return ww.cash(a[0]) > ww.cash(b[0]))
+		5:
+			pick.sort_custom(func(a, b): return ww.cash(a[0]) < ww.cash(b[0]))
+	var lines: Array = []
+	for pr in pick:
+		var c: Dictionary = pr[0]
+		var present: bool = ww.is_present(c)
+		var extra: String = ""
+		if so >= 4:
+			extra = " %s." % _money(ww.cash(c))
+		lines.append("%s%s, %d, %s.%s %s" % ["[color=#ffd75a]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), ww.age_years(c), pr[1], extra, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
 		if lines.size() >= 300:
 			break
-	list_box.add_child(_rtl("%d shown\n" % lines.size() + "\n".join(lines)))
+	list_box.add_child(_rtl("%d of %d shown\n" % [lines.size(), pick.size()] + "\n".join(lines)))
 
 
 var biz_filter: String = "open"
@@ -2681,6 +2921,8 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 						inspect("lot", id))
 				inspect_actions.add_child(z)
 			if not typing:
+				if str(l["use"]) == "civic":
+					_civic_record(id)
 				_lot_form(id)
 				if str(l["use"]) == "house" and l.has("home"):
 					_home_plans(l, l["home"], "THE HOUSE AS BUILT")

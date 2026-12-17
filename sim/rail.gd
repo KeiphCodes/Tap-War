@@ -504,13 +504,18 @@ static func request_stop(w: LTWorld) -> Dictionary:
 	return {"ok": true, "message": "Asked. The service expects about %d riders a year here and wants about %d." % [expected_riders(w), RIDERS_NEEDED]}
 
 
+## A station's lot backs onto the railroad's right of way; the platform runs from
+## the building to the track.
+const STATION_REACH: float = 25.0
+
+
 static func station_lot_ok(w: LTWorld, l: Dictionary) -> String:
 	if not has_line(w):
 		return "There is no railroad here."
 	if not bool(r(w)["pax_ok"]):
 		return "The passenger service has to agree to stop here first (Mayor tab, Railroad)."
-	if distance(w, l) > 60.0:
-		return "A station has to sit beside the track: this lot is %d meters away. Pick a lot within 60 meters of the track." % int(distance(w, l))
+	if distance(w, l) > STATION_REACH:
+		return "A station has to stand right beside the track, with its platform on the railroad's land: this lot is %d meters from the track. Pick a lot that backs onto the railroad (within %d meters), or plot one there." % [int(distance(w, l)), int(STATION_REACH)]
 	if has_station(w):
 		return "The town already has a station."
 	return ""
@@ -568,3 +573,78 @@ static func _passenger_day(w: LTWorld) -> void:
 ## A commuter who can take the train pays a fare instead of gas.
 static func commute_cost(w: LTWorld, gas: int) -> int:
 	return int(float(gas) * 0.6) if passenger_service(w) else gas
+
+
+# ---------------------------------------------------------------- roads and the track
+
+## The railroad's right of way: 15 meters each side of the track.
+const ROW: float = 15.0
+## A new public crossing: crossing panels, flashing lights and gates. The state's
+## crossing safety program pays most of it; the town's share goes on the road contract.
+const CROSSING_COST: int = 3500000      # the town's 10% share, about $35,000
+const CROSSING_SPACING: float = 200.0   # the railroad will not allow crossings closer than this
+
+
+## Is the track there to be crossed (built, or being built)?
+static func track_down(w: LTWorld) -> bool:
+	return has_line(w) or str(r(w).get("new_line", {}).get("status", "")) == "building"
+
+
+## Where roads cross the track today: the x of each crossing.
+static func crossings(w: LTWorld) -> Array:
+	var out: Array = []
+	if not has_line(w):
+		return out
+	var z: float = line_z(w)
+	for sg in w.roads:
+		var a: Vector2 = LTGeography.node_pos(w, int(sg["a"]))
+		var b: Vector2 = LTGeography.node_pos(w, int(sg["b"]))
+		if absf(a.x - b.x) < 0.5 and minf(a.y, b.y) <= z and maxf(a.y, b.y) >= z and not out.has(a.x):
+			out.append(a.x)
+	return out
+
+
+## A straight road from a to b (meters) against the railroad: {ok, why, crossings}.
+## A road may cross the track straight across, at a proper crossing, but never run
+## along it or stop on its right of way.
+static func road_check(w: LTWorld, a: Vector2, b: Vector2, half: float) -> Dictionary:
+	if not track_down(w):
+		return {"ok": true, "why": "", "crossings": 0}
+	var z: float = line_z(w)
+	var keep: float = ROW + half
+	if absf(a.y - b.y) < 0.5:
+		if absf(a.y - z) < keep:
+			return {"ok": false, "why": "a road can't run along the railroad. The track's right of way is %d meters each side; draw the road at least %d meters from the track, or cross it straight across" % [int(ROW), int(ceilf(keep))], "crossings": 0}
+		return {"ok": true, "why": "", "crossings": 0}
+	var lo: float = minf(a.y, b.y)
+	var hi: float = maxf(a.y, b.y)
+	for e in [a.y, b.y]:
+		if absf(float(e) - z) < keep and not (lo < z - keep + 0.01 and hi > z + keep - 0.01):
+			return {"ok": false, "why": "a road can't stop on the railroad's right of way. Carry it all the way across the tracks, or end it at least %d meters short" % int(ceilf(keep)), "crossings": 0}
+	if lo < z and hi > z:
+		for cx in crossings(w):
+			if absf(float(cx) - a.x) < 0.5:
+				return {"ok": true, "why": "", "crossings": 0}
+			if absf(float(cx) - a.x) < CROSSING_SPACING:
+				return {"ok": false, "why": "the railroad will not allow a new crossing within %d meters of another one (the nearest is %d meters away). Cross farther along, or use the existing crossing" % [int(CROSSING_SPACING), int(absf(float(cx) - a.x))], "crossings": 0}
+		return {"ok": true, "why": "", "crossings": 1}
+	return {"ok": true, "why": "", "crossings": 0}
+
+
+## Places a station lot could be plotted: beside a road that crosses the track,
+## backing onto the railroad's right of way. Rectangles in meters.
+static func station_sites(w: LTWorld) -> Array:
+	var out: Array = []
+	if not has_line(w):
+		return out
+	var z: float = line_z(w)
+	var half: float = float(LTGeography.ROW_HALF["street"])
+	for cx in crossings(w):
+		for sx in [1.0, -1.0]:
+			for sz in [-1.0, 1.0]:
+				var xa: float = float(cx) + sx * half
+				var xb: float = xa + sx * 30.0
+				var za: float = z + sz * (ROW + 0.5)
+				var zb: float = za + sz * 40.0
+				out.append(Rect2(Vector2(minf(xa, xb), minf(za, zb)), Vector2(absf(xb - xa), absf(zb - za))))
+	return out

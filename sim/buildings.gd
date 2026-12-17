@@ -342,21 +342,47 @@ static func floor_plan(l: Dictionary, plan: Dictionary) -> Array:
 	var lay: Dictionary = layout(l, plan)
 	var W: float = float(lay["W"])
 	var D: float = float(lay["D"])
+	var cfg: Dictionary = LTBizSpecs.of(str(plan.get("type", "")))
+	# rooms counted one by one (guest rooms, exam rooms, service bays) are drawn
+	# one by one, on every floor they fill
+	var ukey: String = str(cfg.get("unit", "")) if bool(cfg.get("count", false)) else ""
+	var units: int = 0
+	var unit_sqft: float = 0.0
+	if ukey != "":
+		unit_sqft = _room_sqft(plan, ukey)
+		units = maxi(1, int(floorf(unit_sqft / float(cfg["per"]))))
+	var apt: int = 1 if plan.get("features", []).has("apartments") else 0
+	var floors: int = maxi(1, int(plan.get("stories", 1)) - apt)
+	var foot_sqft: float = float(plan["sqft"]) / float(floors)
+	var ground_units: int = units
+	var ground_share: float = 1.0
+	if ukey != "" and floors > 1:
+		var other: float = float(plan["sqft"]) - unit_sqft
+		var room_left: float = maxf(0.0, foot_sqft - other)
+		ground_units = clampi(int(round(float(units) * room_left / maxf(1.0, unit_sqft))), 0, units)
+		ground_share = room_left / maxf(1.0, unit_sqft)
 	var front: Array = []
 	var back: Array = []
 	for r in rooms_of(plan):
-		if str(r.get("zone", "b")) == "f":
-			front.append(r)
+		var rr: Dictionary = r.duplicate()
+		if str(rr["key"]) == ukey and floors > 1:
+			rr["sqft"] = int(float(rr["sqft"]) * ground_share)
+			if int(rr["sqft"]) <= 0:
+				continue
+		if str(rr.get("zone", "b")) == "f":
+			front.append(rr)
 		else:
-			back.append(r)
+			back.append(rr)
 	if front.is_empty() and not back.is_empty():
 		front.append(back.pop_front())
-	var rows: Array = [front]
-	if back.size() > 5:
-		rows.append(back.slice(0, int(ceil(back.size() / 2.0))))
-		rows.append(back.slice(int(ceil(back.size() / 2.0))))
-	elif not back.is_empty():
-		rows.append(back)
+	# a narrow building stacks its rooms: no more side by side than fit about 4 m each
+	var per_row: int = maxi(1, mini(5, int(W / 4.0)))
+	var rows: Array = []
+	for zone_rooms in [front, back]:
+		var k: int = 0
+		while k < zone_rooms.size():
+			rows.append(zone_rooms.slice(k, k + per_row))
+			k += per_row
 	var total: float = 0.0
 	for row in rows:
 		for r in row:
@@ -371,12 +397,79 @@ static func floor_plan(l: Dictionary, plan: Dictionary) -> Array:
 		var x: float = 0.0
 		for r in row:
 			var rw: float = W * float(r["sqft"]) / maxf(1.0, rt)
-			rects.append([x, d, x + rw, d + rd, str(r["label"])])
+			if str(r["key"]) == ukey and ground_units > 0:
+				rects.append_array(_unit_rects([x, d, x + rw, d + rd], ground_units, ukey, 1, 1))
+			else:
+				rects.append([x, d, x + rw, d + rd, str(r["label"])])
 			x += rw
 		d += rd
-	var out: Array = [{"name": "Ground floor", "rects": rects, "W": W, "D": D, "labels": true}]
+	var out: Array = [{"name": "Ground floor" if floors == 1 else "Ground floor (1st)", "rects": rects, "W": W, "D": D, "labels": true}]
+	if ukey != "" and floors > 1:
+		var left: int = units - ground_units
+		var start: int = ground_units + 1
+		for f in range(2, floors + 1):
+			var here: int = int(ceil(float(left) / float(floors - f + 1)))
+			if here <= 0:
+				break
+			var up: Array = _unit_rects([0.0, 0.0, W * 0.86, D], here, ukey, f, 1)
+			up.append([W * 0.86, 0.0, W, D * 0.5, "Stairs"])
+			up.append([W * 0.86, D * 0.5, W, D, "Elevator" if f >= 3 or floors >= 3 else "Linen"])
+			out.append({"name": "Floor %d" % f, "rects": up, "W": W, "D": D, "labels": true})
+			left -= here
+			start += here
 	if plan.get("features", []).has("apartments"):
 		out.append({"name": "Upstairs apartments", "rects": [[0.0, 0.0, W * 0.5, D, "Apartment 1"], [W * 0.5, 0.0, W, D, "Apartment 2"]], "W": W, "D": D, "labels": true})
+	return out
+
+
+## One rectangle per counted room, with a hall: guest rooms numbered by floor the
+## way hotels do (101, 102...), exam rooms and service bays numbered in order.
+static func _unit_rects(r: Array, n: int, ukey: String, floor_no: int, first: int) -> Array:
+	var x0: float = float(r[0])
+	var z0: float = float(r[1])
+	var x1: float = float(r[2])
+	var z1: float = float(r[3])
+	var long_x: bool = (x1 - x0) >= (z1 - z0)
+	var span: float = (x1 - x0) if long_x else (z1 - z0)
+	var across: float = (z1 - z0) if long_x else (x1 - x0)
+	var hall: float = minf(1.8, across * 0.25)
+	var out: Array = []
+	if ukey == "bays":
+		# a garage's bays open straight off the shop floor: no hall
+		hall = 0.0
+	var two: bool = across - hall >= 7.0 and n >= 2
+	var per_row: int = int(ceil(float(n) / (2.0 if two else 1.0)))
+	var room_d: float = (across - hall) / (2.0 if two else 1.0)
+	var k: int = 0
+	for side in (2 if two else 1):
+		for i in per_row:
+			if k >= n:
+				break
+			var a0: float = span * float(i) / float(per_row)
+			var a1: float = span * float(i + 1) / float(per_row)
+			var b0: float = 0.0 if side == 0 else room_d + hall
+			var b1: float = b0 + room_d
+			var label: String = ""
+			match ukey:
+				"rooms":
+					label = "%d%02d" % [floor_no, first + k]
+				"exam":
+					label = "Exam %d" % (first + k)
+				"bays":
+					label = "Bay %d" % (first + k)
+				_:
+					label = "%d" % (first + k)
+			if long_x:
+				out.append([x0 + a0, z0 + b0, x0 + a1, z0 + b1, label])
+			else:
+				out.append([x0 + b0, z0 + a0, x0 + b1, z0 + a1, label])
+			k += 1
+	if hall > 0.0:
+		var h0: float = room_d if two else across - hall
+		if long_x:
+			out.append([x0, z0 + h0, x1, z0 + h0 + hall, "hall"])
+		else:
+			out.append([x0 + h0, z0, x0 + h0 + hall, z1, "hall"])
 	return out
 
 

@@ -276,6 +276,18 @@ static func _depot(w: LTWorld, t: Dictionary) -> void:
 			if str(p["ptype"]) == "station" and not ["cancelled", "done"].has(str(p["status"])):
 				busy = true
 		if not busy:
+			var any_site: bool = false
+			for l0 in w.lots:
+				if str(l0["use"]) == "empty" and str(l0["owner_kind"]) == "city" and LTRail.station_lot_ok(w, l0) == "":
+					any_site = true
+					break
+			if not any_site:
+				# no lot backs onto the track: plot one beside a road crossing
+				for rc in LTRail.station_sites(w):
+					var site: Rect2 = rc
+					if bool(_act(w, {"kind": "plot_lots", "x0": site.position.x, "z0": site.position.y, "x1": site.end.x, "z1": site.end.y, "zone": "civic"}).get("ok", false)):
+						_say(w, "plotted a lot beside the railroad crossing for a passenger station. Reason: a station has to stand by the track.")
+						break
 			for l in w.lots:
 				if str(l["use"]) == "empty" and str(l["owner_kind"]) == "city" and LTRail.station_lot_ok(w, l) == "":
 					if not ["civic", "mixed", "industrial", "commercial"].has(str(l["zone"])):

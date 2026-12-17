@@ -3162,6 +3162,30 @@ func _build_landmarks(buckets: Dictionary) -> void:
 			for sz in [-0.72, 0.72]:
 				_box(landmark_root, Vector3(30.0, 0.14, 0.1), Vector3(0, 0.62, sz), Color(0.5, 0.48, 0.46))
 		x += 30.0
+	# railroad crossings: concrete panels between the rails, and on each approach a
+	# crossbuck with flashing red lights and a gate arm standing up, waiting for a train
+	if not no_rail and not pulled:
+		var half_r: float = float(LTGeography.ROW_HALF["street"])
+		for cx in LTRail.crossings(w):
+			var gy2: float = LTTerrain.height(w, float(cx), rail_z)
+			_bxf = Transform3D(Basis.IDENTITY, Vector3(float(cx), gy2, rail_z))
+			_box(landmark_root, Vector3(ROAD_W, 0.1, 4.6), Vector3(0, 0.6, 0), Color(0.46, 0.45, 0.43))
+			for sgn in [-1.0, 1.0]:
+				# traffic keeps right: the signal stands on the right side of each approach
+				var px2: float = sgn * (half_r - 1.0)
+				var pz2: float = -sgn * 4.2
+				_bxf = Transform3D(Basis.IDENTITY, Vector3(float(cx) + px2, LTTerrain.height(w, float(cx) + px2, rail_z + pz2), rail_z + pz2))
+				_box(landmark_root, Vector3(0.6, 0.5, 0.6), Vector3(0, 0.25, 0), Color(0.55, 0.55, 0.55))
+				_cyl(landmark_root, 0.09, 4.2, Vector3(0, 2.1, 0), Color(0.85, 0.85, 0.85))
+				for ang in [0.785, -0.785]:
+					_box(landmark_root, Vector3(1.5, 0.24, 0.05), Vector3(0, 3.9, -sgn * 0.08), Color(0.97, 0.97, 0.95), false, Vector3(0, 0, ang))
+				_box(landmark_root, Vector3(1.1, 0.12, 0.08), Vector3(0, 3.1, -sgn * 0.08), Color(0.1, 0.1, 0.1))
+				for lx in [-0.42, 0.42]:
+					_box(landmark_root, Vector3(0.26, 0.26, 0.1), Vector3(lx, 3.1, -sgn * 0.14), Color(0.85, 0.1, 0.08), true)
+				# the gate arm, raised: red and white stripes
+				_box(landmark_root, Vector3(0.35, 0.5, 0.35), Vector3(-sgn * 0.45, 1.0, 0), Color(0.2, 0.2, 0.2))
+				for k2 in 5:
+					_box(landmark_root, Vector3(0.12, 0.9, 0.12), Vector3(-sgn * 0.45, 1.7 + float(k2) * 0.9, 0), Color(0.9, 0.12, 0.1) if k2 % 2 == 0 else Color(0.97, 0.97, 0.97))
 	# the power line along the county road: poles stand on the shoulder inside the
 	# road's own right of way (pavement 4.5 m from the center, right of way 8 m),
 	# so the wires never cross anyone's lot; a pole steps aside where a street meets the road
@@ -3189,6 +3213,27 @@ func _build_landmarks(buckets: Dictionary) -> void:
 			if span < 70.0:
 				for wz in [-0.6, 0.6]:
 					_box(landmark_root, Vector3(span, 0.05, 0.05), Vector3(span * 0.5, 8.45, wz), Color(0.15, 0.15, 0.15))
+	# the station's platform runs beside the track on the railroad's land, with a
+	# walk from the station door, so riders step straight onto the train
+	if not no_rail and not pulled:
+		for sl in w.lots:
+			if str(sl.get("use", "")) != "civic" or str(sl.get("building", "")) != "station" or bool(sl.get("removed", false)):
+				continue
+			var stx: float = (float(sl["x0"]) + float(sl["x1"])) * 0.5
+			var near_edge: float = float(sl["z0"]) if float(sl["z0"]) > rail_z else float(sl["z1"])
+			var dir: float = signf(near_edge - rail_z)
+			var plat_z: float = rail_z + dir * 4.6
+			var walk_len: float = absf(near_edge - plat_z)
+			_bxf = Transform3D(Basis.IDENTITY, Vector3(stx, LTTerrain.height(w, stx, plat_z), plat_z))
+			_box(landmark_root, Vector3(40.0, 0.9, 4.0), Vector3(0, 0.45, 0), Color(0.7, 0.69, 0.66))
+			_box(landmark_root, Vector3(40.0, 0.06, 0.45), Vector3(0, 0.93, -dir * 1.75), Color(0.95, 0.8, 0.2))
+			for i in 5:
+				_cyl(landmark_root, 0.12, 3.2, Vector3(-14.0 + float(i) * 7.0, 2.5, dir * 1.2), Color(0.3, 0.3, 0.32))
+			_box(landmark_root, Vector3(32.0, 0.2, 3.2), Vector3(0, 4.1, dir * 0.2), Color(0.25, 0.3, 0.35))
+			if walk_len > 2.0 and walk_len < 80.0:
+				var wz: float = (near_edge + plat_z) * 0.5
+				_bxf = Transform3D(Basis.IDENTITY, Vector3(stx, LTTerrain.height(w, stx, wz), wz))
+				_box(landmark_root, Vector3(3.0, 0.2, walk_len), Vector3(0, 0.1, 0), Color(0.74, 0.72, 0.68))
 	# spur tracks from the main line to the businesses that built them
 	for b in w.businesses:
 		if not bool(b.get("rail_spur", false)) or str(b["status"]) == "closed":
