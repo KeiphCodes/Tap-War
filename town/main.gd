@@ -28,6 +28,9 @@ var sound: Node
 var interrupt_kinds: Dictionary = {"bankruptcy": true, "death": true, "business": true, "petition": true, "city": true, "project": true, "estate": true, "protest": true, "crime": true, "region": true, "election": true, "health": true, "milestone": true}
 var _pending_interrupt: Array = []
 var last_fast_speed: int = 3
+## Asked each time Turbo is turned on: run through events without stopping,
+## pausing only for decisions that need the mayor.
+var skip_events: bool = false
 var catch_up_to: int = -1        # a game day to fast forward to, for matching the real date
 var _catch_up_from: int = 0
 var _autosaved_day: int = -1
@@ -453,6 +456,8 @@ func _should_interrupt(events: Array) -> bool:
 				return true
 			if k == "city" and (t.begins_with("Variance request") or t.begins_with("Plat request") or t.begins_with("City budget crisis")):
 				return true
+		if skip_events and speed == 5:
+			continue
 		if k == "election" and (t.contains("won") or t.contains("lost") or t.contains("recall")):
 			return true
 		if level == 0:

@@ -440,7 +440,11 @@ func _build_top() -> void:
 	for i in main.SPEEDS.size():
 		var sp: Dictionary = main.SPEEDS[i]
 		var tip: String = ["Stop time to plan. Time also stops whenever the game is closed.", "Real time: one game second per real second. Use Today to match your own date and clock.", "One day in about two minutes. Watch Sims near the camera live their day.", "One day every few seconds.", "One week per step. Stops on events you care about.", "One month per step. Stops on events you care about."][i]
-		var b: Button = _big(_btn(str(sp["name"]), func(): main.set_speed(i), tip))
+		var b: Button = _big(_btn(str(sp["name"]), func():
+			if i == 5:
+				_ask_turbo()
+			else:
+				main.set_speed(i), tip))
 		b.toggle_mode = true
 		speed_btns.append(b)
 		hb.add_child(b)
@@ -991,6 +995,41 @@ func _linkify(text: String, refs: Array) -> String:
 		if out.contains(name) and not out.contains("sim:%d]" % int(r)):
 			out = out.replace(name, sim_link(int(r)))
 	return out
+
+
+var turbo_card: PanelContainer
+
+
+## Each time Turbo is turned on: skip the event notifications or not.
+func _ask_turbo() -> void:
+	if turbo_card != null and is_instance_valid(turbo_card):
+		turbo_card.queue_free()
+	refresh_top()
+	turbo_card = PanelContainer.new()
+	turbo_card.anchor_left = 0.5
+	turbo_card.anchor_right = 0.5
+	turbo_card.offset_left = -250
+	turbo_card.offset_right = 250
+	turbo_card.offset_top = TOP_H + 10
+	root.add_child(turbo_card)
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	turbo_card.add_child(vb)
+	vb.add_child(_lbl("Turbo runs a month at a time.", 18, Color(1.0, 0.85, 0.45)))
+	vb.add_child(_lbl("Skip event notifications? With Yes, Turbo keeps going through openings, closings, storms and the news, and stops only for decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis. Everything still goes in the news and the chronicle.", 15))
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_END
+	hb.add_theme_constant_override("separation", 10)
+	hb.add_child(_big(_btn("Yes, skip them", func():
+		main.skip_events = true
+		turbo_card.queue_free()
+		main.set_speed(5))))
+	hb.add_child(_big(_btn("No, stop for events", func():
+		main.skip_events = false
+		turbo_card.queue_free()
+		main.set_speed(5))))
+	hb.add_child(_big(_btn("Cancel", func(): turbo_card.queue_free())))
+	vb.add_child(hb)
 
 
 func show_interrupt(events: Array) -> void:
@@ -2853,23 +2892,172 @@ func _shortage_text() -> String:
 	return "" if out.is_empty() else "\nShortages at Valley Wholesale right now: %s." % ", ".join(out)
 
 
+var paper_day: int = -1
+var _serif: Font
+var _serif_b: Font
+
+
+func _paper_fonts() -> void:
+	if _serif != null:
+		return
+	var names: PackedStringArray = PackedStringArray(["Georgia", "Times New Roman", "Noto Serif", "DejaVu Serif", "Liberation Serif", "Droid Serif", "serif"])
+	var f: SystemFont = SystemFont.new()
+	f.font_names = names
+	_serif = f
+	var fb: SystemFont = SystemFont.new()
+	fb.font_names = names
+	fb.font_weight = 700
+	_serif_b = fb
+
+
+func _ink(text: String, size: int, bold: bool = false, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.add_theme_font_override("font", _serif_b if bold else _serif)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", INK)
+	l.horizontal_alignment = align
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+func _ink_rtl(bb: String, size: int) -> RichTextLabel:
+	var r: RichTextLabel = _rtl(bb)
+	r.add_theme_font_override("normal_font", _serif)
+	r.add_theme_font_override("bold_font", _serif_b)
+	r.add_theme_font_override("italics_font", _serif)
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_font_size_override("italics_font_size", size)
+	r.add_theme_color_override("default_color", INK)
+	return r
+
+
+func _rule(thick: float = 1.0) -> ColorRect:
+	var r: ColorRect = ColorRect.new()
+	r.color = INK
+	r.custom_minimum_size = Vector2(0, thick)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return r
+
+
+## The town's paper for a day, laid out like a real one: masthead, dateline,
+## a front page story, the sections in columns, the town at a glance and the
+## classifieds down the side. Page back and forward through the days.
+func _newspaper_page(box: VBoxContainer) -> void:
+	_paper_fonts()
+	var ww: LTWorld = w()
+	var first_day: int = 0 if ww.chronicle.is_empty() else int(ww.chronicle[0]["day"])
+	if paper_day < 0 or paper_day > ww.day:
+		paper_day = ww.day
+	var day: int = paper_day
+	var nav: HBoxContainer = HBoxContainer.new()
+	var prev: Button = _btn("< Day before", func():
+		paper_day = maxi(first_day, day - 1)
+		_tab_chronicle())
+	prev.disabled = day <= first_day
+	nav.add_child(prev)
+	var tdy: Button = _btn("Today's paper", func():
+		paper_day = -1
+		_tab_chronicle())
+	tdy.disabled = day == ww.day
+	nav.add_child(tdy)
+	var nxt: Button = _btn("Day after >", func():
+		paper_day = mini(ww.day, day + 1)
+		_tab_chronicle())
+	nxt.disabled = day >= ww.day
+	nav.add_child(nxt)
+	box.add_child(nav)
+	var ed: Dictionary = LTCivic.daily_paper(ww, day)
+	var sheet: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = PAPER
+	sb.set_content_margin_all(18)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	sheet.add_theme_stylebox_override("panel", sb)
+	box.add_child(sheet)
+	var pg: VBoxContainer = VBoxContainer.new()
+	pg.add_theme_constant_override("separation", 6)
+	sheet.add_child(pg)
+	# the ears and the masthead
+	var ears: HBoxContainer = HBoxContainer.new()
+	ears.add_child(_ink("Vol. %d, No. %d" % [int(ed["volume"]), int(ed["number"])], 12))
+	ears.add_child(_ink(LTCalendar.text(day), 12, false, HORIZONTAL_ALIGNMENT_CENTER))
+	ears.add_child(_ink(str(ed["price"]), 12, false, HORIZONTAL_ALIGNMENT_RIGHT))
+	pg.add_child(ears)
+	pg.add_child(_rule(1.0))
+	pg.add_child(_ink(str(ed["paper"]), 40, true, HORIZONTAL_ALIGNMENT_CENTER))
+	var sub: String = str(ed["edition"]) if str(ed["edition"]) != "" else "Serving %s and the county since %d" % [ww.city["name"], LTCalendar.year(0)]
+	var by: String = ""
+	if int(ed["editor"]) >= 0:
+		by = "Edited by %s" % ww.full_name(ww.cit(int(ed["editor"])))
+	else:
+		by = "From the county desk. %s has no paper of its own yet." % ww.city["name"]
+	pg.add_child(_ink(sub, 13, false, HORIZONTAL_ALIGNMENT_CENTER))
+	pg.add_child(_rule(3.0))
+	pg.add_child(_rule(1.0))
+	pg.add_child(_ink(by, 12, false, HORIZONTAL_ALIGNMENT_CENTER))
+	# the front page story
+	var lead: Dictionary = ed["lead"]
+	if lead.is_empty():
+		pg.add_child(_ink("A Quiet Day in %s" % ww.city["name"], 30, true))
+		pg.add_child(_ink_rtl("No big news today. Shops opened, people went to work and school, and the town went to bed on time." + (" The regular reports are below." if not ed["sections"].is_empty() else ""), 16))
+	else:
+		pg.add_child(_ink(str(lead["headline"]), 30, true))
+		if str(lead["body"]) != "":
+			pg.add_child(_ink_rtl(_linkify(str(lead["body"]), lead["refs"]), 16))
+	pg.add_child(_rule(1.0))
+	# sections in columns, with a sidebar on a wide page
+	var wide: bool = left_w >= 760
+	var body: HBoxContainer = HBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	pg.add_child(body)
+	var cols: GridContainer = GridContainer.new()
+	cols.columns = 2 if wide else 1
+	cols.add_theme_constant_override("h_separation", 18)
+	cols.add_theme_constant_override("v_separation", 12)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.size_flags_stretch_ratio = 2.6
+	body.add_child(cols)
+	for sec in ed["sections"]:
+		var col: VBoxContainer = VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		col.add_child(_ink(str(sec[0]).to_upper(), 13, true))
+		col.add_child(_rule(2.0))
+		for st in sec[1]:
+			col.add_child(_ink(str(st["headline"]), 17, true))
+			if str(st["body"]) != "":
+				col.add_child(_ink_rtl(_linkify(str(st["body"]), st["refs"]), 14))
+			col.add_child(_rule(0.5))
+		cols.add_child(col)
+	var side: VBoxContainer = VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.size_flags_stretch_ratio = 1.0
+	side.add_child(_ink("THE TOWN AT A GLANCE", 13, true))
+	side.add_child(_rule(2.0))
+	side.add_child(_ink_rtl("\n".join(ed["glance"]), 14))
+	if str(ed["editorial"]) != "":
+		side.add_child(_ink("FROM THE EDITOR", 13, true))
+		side.add_child(_rule(2.0))
+		side.add_child(_ink_rtl("[i]%s[/i]" % ed["editorial"], 14))
+	side.add_child(_ink("CLASSIFIEDS", 13, true))
+	side.add_child(_rule(2.0))
+	side.add_child(_ink_rtl("\n\n".join(ed["classifieds"]) if not ed["classifieds"].is_empty() else "No ads today.", 13))
+	if wide:
+		body.add_child(side)
+	else:
+		pg.add_child(side)
+
+
 func _tab_chronicle() -> void:
 	var box: VBoxContainer = tab_boxes["News"]
 	_clear(box)
 	var ww: LTWorld = w()
-	var papers: Array = ww.city.get("newspapers", [])
-	if not papers.is_empty():
-		var ed: Dictionary = papers[papers.size() - 1]
-		box.add_child(_h("%s, No. %d" % [str(ed.get("paper", "%s Ledger" % ww.city["name"])), int(ed["number"])]))
-		var by: String = ("Edited by %s." % sim_link(int(ed["editor"]))) if int(ed["editor"]) >= 0 else "From the county desk, 40 miles away."
-		var subs_t: String = (" %d households subscribe." % int(ed.get("subscribers", 0))) if bool(ed.get("local", false)) else " The town has no paper of its own yet, so it gets only a short column."
-		var pt: String = "[color=#9fb0c0]Week ending %s. %s%s[/color]\n[font_size=18][b]%s[/b][/font_size]\n" % [LTCalendar.short(int(ed["day"])), by, subs_t, ed["headline"]]
-		for st in ed["stories"]:
-			pt += "- %s\n" % _linkify(str(st["text"]), st["refs"])
-		if str(ed.get("editorial", "")) != "":
-			pt += "[i]From the editor:[/i] %s" % ed["editorial"]
-		box.add_child(_rtl(pt))
-		box.add_child(_sep())
+	_newspaper_page(box)
+	box.add_child(_sep())
 	box.add_child(_h("Town chronicle"))
 	var f: OptionButton = OptionButton.new()
 	var kinds: Array = ["all", "business", "debt", "bankruptcy", "estate", "death", "birth", "family", "move", "petition", "project", "city", "law", "housing", "work", "crime", "protest", "health", "region", "election"]

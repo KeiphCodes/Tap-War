@@ -42,6 +42,7 @@ func _init() -> void:
 	_roads_and_tracks()
 	_paper_and_city_hall()
 	_farm_roads()
+	_daily_paper()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1256,3 +1257,20 @@ func _farm_roads() -> void:
 	var r3: Array = _farm_roads_ok(t)
 	_check("Farm roads join the town", int(r1[0]) > 0 and (r1[1] as Array).is_empty() and (r2[1] as Array).is_empty() and (r3[1] as Array).is_empty() and rerouted and not plotted_over and int(r3[0]) > 0 and fams > 0 and rev1 > rev0,
 		"new map %d farm roads %s; old save rerouted %s, problems %s; plotting over a farm road refused %s; preset town %d farm roads %s, %d farm families spent %s in a week at %d shops" % [int(r1[0]), str(r1[1]), str(rerouted), str(r2[1]), str(not plotted_over), int(r3[0]), str(r3[1]), fams, LTMoney.fmt(rev1 - rev0), shops.size()], w)
+
+
+func _daily_paper() -> void:
+	# the paper goes to press every day and keeps each day's edition to read again
+	var w: LTWorld = _town(60)
+	var papers: Array = w.city.get("daily_papers", [])
+	var today: Dictionary = LTCivic.daily_paper(w, w.day)
+	var stories: int = 0
+	var leads: int = 0
+	for ed in papers:
+		if not ed["lead"].is_empty():
+			leads += 1
+		for sc in ed["sections"]:
+			stories += sc[1].size()
+	var old: Dictionary = LTCivic.daily_paper(w, 5)
+	var ok: bool = papers.size() == 60 and int(today["day"]) == w.day and str(today["paper"]) != "" and not today["glance"].is_empty() and int(old["day"]) == 5 and leads > 0
+	_check("Daily paper: an edition every day, kept to read again", ok, "%d editions, %d with a front page story, %d section stories; today: %s, %d sections" % [papers.size(), leads, stories, today["paper"], today["sections"].size()], w)

@@ -286,6 +286,7 @@ func tick_day() -> void:
 	LTFounder.daily(self)
 	LTMayorAI.daily(self)
 	LTEconomy.analyze_market(self)
+	LTCivic.print_daily(self)
 	if LTCalendar.day_of_month(day) == LTCalendar.MONTH_DAYS[LTCalendar.month_index(day)]:
 		stats_history.append(snapshot())
 		if stats_history.size() > 600:
