@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-18T01:29:18 by tests/scenarios.gd.
+Generated 2026-12-18T03:43:37 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 77 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 77 days in the county jail.
@@ -99,6 +99,9 @@ Generated 2026-12-18T01:29:18 by tests/scenarios.gd.
 
 [PASS] Farm roads join the town
   new map 5 farm roads []; old save rerouted true, problems []; plotting over a farm road refused true; preset town 5 farm roads [], 5 farm families spent $125 in a week at 1 shops
+
+[PASS] Daily paper: an edition every day, kept to read again
+  60 editions, 20 with a front page story, 22 section stories; today: The County Courier, 0 sections
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 21% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 11.7%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
