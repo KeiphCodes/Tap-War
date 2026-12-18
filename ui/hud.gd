@@ -83,6 +83,7 @@ func setup(p_main: Node) -> void:
 	nh.add_child(_btn("OK", func(): notice.visible = false))
 	nv.add_child(nh)
 	notice.visible = false
+	_build_follow_bar()
 	# a first launch starts at the title screen and its deed, never a second form
 	if main.resumed:
 		show_toast("Welcome back to %s. Everything is as you left it on %s." % [w().city["name"], LTCalendar.short(w().day)])
@@ -462,6 +463,52 @@ func _build_top() -> void:
 
 
 var menu_popup: PopupMenu
+var follow_bar: PanelContainer
+var follow_lbl: Label
+var _follow_t: float = 0.0
+
+
+## A slim bar at the bottom middle while the camera follows a Sim: who, what
+## they are doing right now, and a button to let go.
+func _build_follow_bar() -> void:
+	follow_bar = PanelContainer.new()
+	follow_bar.anchor_left = 0.5
+	follow_bar.anchor_right = 0.5
+	follow_bar.anchor_top = 1.0
+	follow_bar.anchor_bottom = 1.0
+	follow_bar.offset_left = -260
+	follow_bar.offset_right = 260
+	follow_bar.offset_top = -64
+	follow_bar.offset_bottom = -12
+	root.add_child(follow_bar)
+	var hb: HBoxContainer = HBoxContainer.new()
+	follow_bar.add_child(hb)
+	follow_lbl = _lbl("", 15, Color(1.0, 0.88, 0.5))
+	follow_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	follow_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hb.add_child(follow_lbl)
+	hb.add_child(_btn("Open", func():
+		if main.view.follow_cid >= 0:
+			inspect("sim", main.view.follow_cid)))
+	hb.add_child(_btn("Stop", func():
+		main.follow_sim(-1)
+		follow_bar.visible = false))
+	follow_bar.visible = false
+
+
+func _update_follow_bar(delta: float) -> void:
+	if follow_bar == null:
+		return
+	_follow_t -= delta
+	if _follow_t > 0.0:
+		return
+	_follow_t = 0.4
+	var on: bool = main.view.follow_cid >= 0
+	follow_bar.visible = on
+	if on:
+		follow_lbl.text = "Following: " + str(main.view.follow_text)
+
+
 var steps_card: PanelContainer
 var steps_text: RichTextLabel
 var steps_hidden: bool = false
@@ -834,6 +881,7 @@ func _panel_busy() -> bool:
 
 
 func _process(delta: float) -> void:
+	_update_follow_bar(delta)
 	if _refresh_pending and not _panel_busy():
 		_refresh_pending = false
 		refresh_tab()
@@ -2857,7 +2905,7 @@ Zone empty lots (click a lot). In a founded town, draw streets and alleys and pl
 Place a business, hire or fire anyone, set a shop price, or force anyone to stay. Sims decide all of that, and every big decision is written in their history with the reason.
 
 [b]Time[/b]
-Pause to plan. Watch shows one day in about two minutes, and Sims near the camera walk, drive and work their real day. Normal runs a day every few seconds. Fast and Turbo jump a week or a month and stop when something important happens. Every speed runs the full daily simulation.
+Pause to plan. Watch shows one day in about two minutes, and Sims near the camera walk, drive and work their real day. Most of the day people are indoors, at home, at work or in a shop, so you see them only when they are out: on the way somewhere, in the yard, or at outdoor work like building sites, farms, the quarry and the docks. Open any Sim and press Watch to put them on your list and have the camera follow them; the bar at the bottom says what they are doing. Drag the map to let go. Normal runs a day every few seconds. Fast and Turbo jump a week or a month and stop when something important happens. Every speed runs the full daily simulation.
 
 [b]Camera[/b]
 Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W A S D or the arrow keys move, Q and E turn. On a touch screen drag with one finger, pinch with two.
@@ -2892,9 +2940,20 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 		"sim":
 			t = _sim_text(id)
 			var c: Dictionary = w().cit(id)
-			inspect_actions.add_child(_btn("Stop watching" if w().watch_list.has(id) else "Watch", func():
+			var watching: bool = w().watch_list.has(id)
+			var following: bool = main.view.follow_cid == id
+			# Watch puts them on your list and the camera on them, following along
+			inspect_actions.add_child(_btn("Stop watching" if watching else "Watch", func():
 				main.act({"kind": "watch", "citizen_id": id})
+				if w().watch_list.has(id):
+					main.follow_sim(id)
+				elif main.view.follow_cid == id:
+					main.follow_sim(-1)
 				inspect("sim", id)))
+			if watching:
+				inspect_actions.add_child(_btn("Stop following" if following else "Follow", func():
+					main.follow_sim(-1 if main.view.follow_cid == id else id)
+					inspect("sim", id)))
 			inspect_actions.add_child(_btn("Find", func(): main.focus_sim(id)))
 		"biz":
 			t = _biz_text(id)

@@ -9,6 +9,9 @@ const ROAD_W: float = 9.0
 ## A building sits this far back from the front of its lot (its front yard).
 const KIT_BACK: float = 8.5
 const MAX_SIMS: int = 45
+## Jobs done outdoors, where you can see the work: builders at their sites,
+## farmhands in the field, quarry and mill hands in the yard, dock hands.
+const OUTDOOR_WORK: Array = ["construction", "farm", "quarry", "gold_mine", "sawmill", "marina", "campground"]
 ## Zoomed in closer than this, the town is at street level: Sims appear and the
 ## weather and town sounds fade in. Farther out it is a quiet planning map.
 const PEOPLE_DIST: float = 85.0
@@ -39,6 +42,7 @@ var lot_sigs: Dictionary = {}
 var road_nodes_mesh: Dictionary = {}
 var sim_nodes: Dictionary = {}
 var truck_nodes: Array = []
+var crew_nodes: Array = []         # {node, cid, site, key}: contractors' hands at job sites
 var mats: Dictionary = {}
 var ground_mi: MeshInstance3D
 var sun: DirectionalLight3D
@@ -2026,30 +2030,34 @@ func _site(root: Node3D, l: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Sims near the camera (Tier 1)
 
+## Who gets drawn: the Sims you watch or follow, and the Sims near the camera who
+## are outside right now. Most people are indoors most of the day, at home, at
+## work or in a shop, and indoors nobody needs to be drawn.
 func _refresh_tier() -> void:
 	var want: Array = []
 	for cid in w.watch_list:
 		var c: Dictionary = w.cit(int(cid))
 		if w.is_present(c):
 			want.append(int(cid))
+	if follow_cid >= 0 and not want.has(follow_cid) and w.is_present(w.cit(follow_cid)):
+		want.append(follow_cid)
+	var reach: float = dist * 1.1 + 40.0
+	var hr: float = _last_hour if _watch_mode or day_cycle else FREEZE_HOUR
 	var cand: Array = []
 	for c in w.citizens:
 		if not w.is_present(c) or want.has(int(c["id"])):
 			continue
-		var hl: int = int(w.hh(int(c["household"]))["lot"])
-		var pos: Vector3 = lot_center(hl) if hl >= 0 else Vector3(-20, 0, 0)
-		# someone out at the lake or on the trail is shown there, not at home
-		if _watch_mode and (LTCalendar.is_weekend(w.day) or bool(c["retired"])) and LTChoices.hobby_of(c) != "":
-			var od: Dictionary = _outdoor_plan(c, _last_hour)
-			if not od.is_empty():
-				pos = od["pos"]
-		cand.append([pos.distance_squared_to(target), int(c["id"])])
+		var plan: Dictionary = sim_plan(c, hr)
+		if not bool(plan["visible"]):
+			continue
+		var d2: float = (plan["pos"] as Vector3).distance_squared_to(target)
+		if d2 < reach * reach:
+			cand.append([d2, int(c["id"])])
 	cand.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for e in cand:
 		if want.size() >= MAX_SIMS:
 			break
-		if float(e[0]) < pow(dist * 1.1 + 40.0, 2.0):
-			want.append(int(e[1]))
+		want.append(int(e[1]))
 	for cid in sim_nodes.keys():
 		if not want.has(cid):
 			(sim_nodes[cid] as Node3D).queue_free()
@@ -2058,6 +2066,48 @@ func _refresh_tier() -> void:
 		if not sim_nodes.has(cid):
 			sim_nodes[cid] = _make_sim(w.cit(cid))
 		_update_sim_look(sim_nodes[cid], w.cit(cid))
+	_refresh_crews(reach)
+
+
+## Two or three hands from the contractor at every job site near the camera. A
+## local company's own Sims work its jobs; an outside contractor's crew is drawn.
+func _refresh_crews(reach: float) -> void:
+	var keep: Dictionary = {}
+	for st in _work_sites():
+		if int(st["local"]) >= 0 or (st["pos"] as Vector3).distance_to(target) > reach + 30.0:
+			continue
+		for k in (3 if int(st["lot"]) >= 0 else 4):
+			keep["%d:%d" % [int(st["pid"]), k]] = [st, k]
+	var still: Array = []
+	for cr in crew_nodes:
+		if keep.has(str(cr["key"])):
+			cr["site"] = keep[str(cr["key"])][0]
+			keep.erase(str(cr["key"]))
+			still.append(cr)
+		else:
+			(cr["node"] as Node3D).queue_free()
+	crew_nodes = still
+	for key in keep:
+		var st2: Dictionary = keep[key][0]
+		var k2: int = int(keep[key][1])
+		var cid: int = 900000 + int(st2["pid"]) * 10 + k2
+		var n: Node3D = Node3D.new()
+		n.set_meta("cid", cid)
+		people_root.add_child(n)
+		var body: Node3D = Node3D.new()
+		body.name = "Body"
+		n.add_child(body)
+		_add_props(n)
+		var look: Dictionary = {
+			"skin": SKIN[cid % SKIN.size()], "hair": HAIR[(cid / 3) % 4], "female": cid % 6 == 0, "build": 1.0 + float(cid % 3) * 0.05,
+			"style": 0, "beard": cid % 3 == 0,
+			"outfit": {"shirt": [Color(0.6, 0.6, 0.62), Color(0.85, 0.4, 0.15), Color(0.3, 0.35, 0.45)][cid % 3], "pants": Color(0.18, 0.32, 0.6), "shoes": Color(0.4, 0.26, 0.14),
+				"hat": "hard", "hat_color": [Color(0.98, 0.78, 0.12), Color(0.95, 0.95, 0.93), Color(0.95, 0.5, 0.1)][(cid / 2) % 3], "vest": true, "apron": false, "tie": Color(0, 0, 0, 0),
+				"sleeves": "long" if _season == "Winter" else "short", "coat": Color(0.3, 0.28, 0.26) if _season == "Winter" else Color(0, 0, 0, 0)},
+		}
+		PeopleLook.build(body, look, 1.72 + float(cid % 4) * 0.03, false)
+		n.visible = false
+		crew_nodes.append({"node": n, "cid": cid, "site": st2, "key": key})
 
 
 const PeopleLook = preload("res://town/people_look.gd")
@@ -2078,10 +2128,47 @@ func _make_sim(c: Dictionary) -> Node3D:
 	_box(car, Vector3(1.8, 0.8, 3.6), Vector3(0, 0.6, 0), Color(0.5, 0.1, 0.1))
 	_box(car, Vector3(1.6, 0.6, 1.8), Vector3(0, 1.25, -0.2), Color(0.6, 0.75, 0.85))
 	car.visible = false
+	_add_props(n)
 	n.set_meta("from", Vector3.ZERO)
 	n.set_meta("to", Vector3.ZERO)
 	n.set_meta("look_key", "")
 	return n
+
+
+## Things a Sim can be seen using: a wheelbarrow, a lawn mower, a fishing rod, a box.
+func _add_props(n: Node3D) -> void:
+	var props: Node3D = Node3D.new()
+	props.name = "Props"
+	n.add_child(props)
+	var barrow: Node3D = Node3D.new()
+	barrow.name = "barrow"
+	props.add_child(barrow)
+	_box(barrow, Vector3(0.7, 0.35, 0.9), Vector3(0, 0.55, 0.75), Color(0.25, 0.45, 0.3))
+	_box(barrow, Vector3(0.12, 0.3, 0.12), Vector3(0, 0.2, 1.15), Color(0.1, 0.1, 0.1))
+	_box(barrow, Vector3(0.6, 0.05, 0.7), Vector3(0, 0.75, 0.75), Color(0.55, 0.5, 0.45))
+	var mower: Node3D = Node3D.new()
+	mower.name = "mower"
+	props.add_child(mower)
+	_box(mower, Vector3(0.55, 0.3, 0.6), Vector3(0, 0.2, 0.85), Color(0.75, 0.12, 0.1))
+	_box(mower, Vector3(0.05, 0.05, 0.6), Vector3(0, 0.6, 0.5), Color(0.15, 0.15, 0.15), false, Vector3(0.9, 0, 0))
+	var rod: Node3D = Node3D.new()
+	rod.name = "rod"
+	props.add_child(rod)
+	_box(rod, Vector3(0.04, 0.04, 2.4), Vector3(0.25, 1.5, 1.0), Color(0.3, 0.22, 0.12), false, Vector3(-0.6, 0, 0))
+	var box: Node3D = Node3D.new()
+	box.name = "box"
+	props.add_child(box)
+	_box(box, Vector3(0.5, 0.35, 0.4), Vector3(0, 1.0, 0.35), Color(0.62, 0.48, 0.3))
+	for ch in props.get_children():
+		ch.visible = false
+
+
+func _show_prop(n: Node3D, which: String) -> void:
+	var props: Node3D = n.get_node_or_null("Props")
+	if props == null:
+		return
+	for ch in props.get_children():
+		ch.visible = ch.name == which
 
 
 func _update_sim_look(n: Node3D, c: Dictionary) -> void:
@@ -2116,8 +2203,12 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 	var dest_lot: int = home
 	var outside: bool = false
 	var kind: String = str(job["kind"])
+	var outwork: String = ""
+	var work_name: String = "work"
+	var span: Vector2 = Vector2(3.0, 3.0)
 	if age >= 5 and age < 18 and str(c["student"]) != "dropout" and str(c["student"]) != "graduated":
 		var sch: Dictionary = LTCivic.service(w, "school")
+		work_name = "school"
 		if not sch.is_empty():
 			dest_lot = int(sch["lot"])
 			dest = kit_xform(dest_lot) * Vector3(-3.0 + j * 6.0, 0, 5.0)
@@ -2126,14 +2217,29 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 	elif kind == "business" or kind == "owner":
 		var b: Dictionary = w.biz(int(job["employer"]))
 		if not b.is_empty():
+			work_name = str(b["name"])
 			dest_lot = int(b["lot"])
-			dest = kit_xform(dest_lot) * Vector3(-3.0 + j * 6.0, 0, 4.5)
+			if dest_lot >= 0:
+				dest = kit_xform(dest_lot) * Vector3(-3.0 + j * 6.0, 0, 4.5)
+			if OUTDOOR_WORK.has(str(b["type"])):
+				var site: Dictionary = _job_site(c, b)
+				if not site.is_empty():
+					outwork = str(b["type"])
+					dest = site["pos"]
+					dest_lot = int(site["lot"])
+					span = site["span"]
+					work_name = str(site["name"])
 	elif kind == "city":
 		var jobrec: Dictionary = w.city["jobs"][int(job["employer"])]
 		var svc: Dictionary = LTCivic.service(w, str(jobrec["service"]))
 		if not svc.is_empty():
 			dest_lot = int(svc["lot"])
 			dest = kit_xform(dest_lot) * Vector3(2.0, 0, 5.0)
+			work_name = str(w.lot(dest_lot).get("name", "the city's building"))
+			if str(jobrec["service"]) == "park":
+				outwork = "park"
+				dest = lot_center(dest_lot)
+				span = _lot_span(dest_lot)
 		else:
 			dest_lot = 0
 			dest = kit_xform(0) * Vector3(0, 0, 5.0)
@@ -2155,11 +2261,11 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 				var d: float = _trip_hours(home_p, sp, home, int(sb["lot"]), false)
 				var stay_until: float = go + d + 0.75
 				if hour >= go and hour < go + d:
-					return _between(home_p, sp, (hour - go) / d, false, home, int(sb["lot"]))
+					return _doing(_between(home_p, sp, (hour - go) / d, false, home, int(sb["lot"])), "walking to %s" % sb["name"])
 				if hour >= go + d and hour < stay_until:
-					return _potter(c, sp, hour, true)
+					return {"pos": sp, "visible": false, "car": false, "moving": false, "doing": "inside %s" % sb["name"]}
 				if hour >= stay_until and hour < stay_until + d:
-					return _between(sp, home_p, (hour - stay_until) / d, false, int(sb["lot"]), home)
+					return _doing(_between(sp, home_p, (hour - stay_until) / d, false, int(sb["lot"]), home), "walking home from %s" % sb["name"])
 		return _at_home(c, home, home_p, hour, hour > 8.0 and hour < 20.0)
 	var leave: float = 7.0 + j
 	var back: float = 17.0 + j
@@ -2168,15 +2274,19 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 	var far: Vector3 = exit_p if outside else dest
 	var far_lot: int = -1 if outside else dest_lot
 	var d_out: float = _trip_hours(home_p, far, home, far_lot, by_car)
+	var going: String = "driving" if by_car else "walking"
+	var where: String = "work out of town" if outside and age >= 18 else ("school in the next town" if outside else work_name)
 	if hour < leave or hour >= back + d_out:
 		return _at_home(c, home, home_p, hour, hour > 6.5 and hour < 21.5)
 	if hour < leave + d_out:
-		return _between(home_p, far, (hour - leave) / d_out, by_car, home, far_lot)
+		return _doing(_between(home_p, far, (hour - leave) / d_out, by_car, home, far_lot), "%s to %s" % [going, where])
 	if hour >= back:
-		return _between(far, home_p, (hour - back) / d_out, by_car, far_lot, home)
+		return _doing(_between(far, home_p, (hour - back) / d_out, by_car, far_lot, home), "%s home from %s" % [going, where])
 	if outside:
-		return {"pos": exit_p, "visible": false, "car": false, "moving": false}
-	return _at_work(c, dest, hour)
+		return {"pos": exit_p, "visible": false, "car": false, "moving": false, "doing": "at %s" % where}
+	if outwork != "":
+		return _at_outdoor_work(int(c["id"]), dest, hour, outwork, span, work_name)
+	return _at_work(c, dest, hour, where)
 
 
 ## How long a trip takes in game hours: by distance and by foot or car, and in
@@ -2190,9 +2300,18 @@ func _trip_hours(a: Vector3, b: Vector3, from_lot: int, to_lot: int, car: bool) 
 	return h
 
 
+## A lot id, or -1 for out of town, or -2 - n for road corner n (a road job).
+func _access(lot: int) -> Vector3:
+	if lot >= 0:
+		return _node_pos(LTGeography.lot_access_node(w, lot))
+	if lot <= -2:
+		return _node_pos(-lot - 2)
+	return _exit_pos()
+
+
 func _path_pts(a: Vector3, b: Vector3, from_lot: int, to_lot: int) -> Array:
-	var na: Vector3 = _node_pos(LTGeography.lot_access_node(w, from_lot)) if from_lot >= 0 else _exit_pos()
-	var nb: Vector3 = _node_pos(LTGeography.lot_access_node(w, to_lot)) if to_lot >= 0 else _exit_pos()
+	var na: Vector3 = _access(from_lot)
+	var nb: Vector3 = _access(to_lot)
 	return [a, Vector3(a.x, 0, na.z), Vector3(nb.x, 0, na.z), Vector3(nb.x, 0, b.z), b]
 
 
@@ -2233,7 +2352,7 @@ func _outdoor_plan(c: Dictionary, hour: float) -> Dictionary:
 			var spot: Vector2 = _shores[li][cid % 28]
 			var cen: Vector2 = tt["lakes"][li]["c"]
 			var d: Vector2 = cen - spot
-			return {"pos": Vector3(spot.x, 0, spot.y), "visible": true, "car": false, "moving": false, "face": atan2(d.x, d.y)}
+			return {"pos": Vector3(spot.x, 0, spot.y), "visible": true, "car": false, "moving": false, "face": atan2(d.x, d.y), "prop": "rod", "doing": "fishing at the lake"}
 		"hiking":
 			if not LTTerrain.has(w, "mountain"):
 				return {}
@@ -2247,7 +2366,7 @@ func _outdoor_plan(c: Dictionary, hour: float) -> Dictionary:
 			var b: Vector2 = _trail_pts[i0 + 1]
 			var p: Vector2 = a.lerp(b, tpos - float(i0)) + Vector2(sin(float(cid)) * 1.5, 0)
 			var dirv: Vector2 = (b - a) if up else (a - b)
-			return {"pos": Vector3(p.x, 0, p.y), "visible": true, "car": false, "moving": time_scale > 0.0, "dir": Vector3(dirv.x, 0, dirv.y).normalized()}
+			return {"pos": Vector3(p.x, 0, p.y), "visible": true, "car": false, "moving": time_scale > 0.0, "dir": Vector3(dirv.x, 0, dirv.y).normalized(), "doing": "hiking the mountain trail"}
 		"hunting":
 			if not LTChoices.hunting_open(w) or not LTTerrain.has(w, "forest"):
 				return {}
@@ -2255,7 +2374,7 @@ func _outdoor_plan(c: Dictionary, hour: float) -> Dictionary:
 			var ang: float = _hash01(cid, 3, 7) * TAU
 			var spot2: Vector2 = (f["c"] as Vector2) + Vector2(cos(ang) * float(f["rx"]), sin(ang) * float(f["rz"])) * 0.97
 			var d2: Vector2 = (f["c"] as Vector2) - spot2
-			return {"pos": Vector3(spot2.x, 0, spot2.y), "visible": true, "car": false, "moving": false, "face": atan2(d2.x, d2.y)}
+			return {"pos": Vector3(spot2.x, 0, spot2.y), "visible": true, "car": false, "moving": false, "face": atan2(d2.x, d2.y), "doing": "hunting at the forest edge"}
 	return {}
 
 
@@ -2313,7 +2432,7 @@ func _chair(l: Dictionary, i: int) -> Vector3:
 ## at the flower bed, walking down the sidewalk and back, or (children) playing
 ## in the yard. Each stretch of about twenty minutes is one choice.
 func _at_home(c: Dictionary, home: int, home_p: Vector3, hour: float, window: bool) -> Dictionary:
-	var inside: Dictionary = {"pos": home_p, "visible": false, "car": false, "moving": false}
+	var inside: Dictionary = {"pos": home_p, "visible": false, "car": false, "moving": false, "doing": "at home"}
 	if not window or home < 0 or str(w.lot(home)["use"]) != "house":
 		return inside if home >= 0 else {"pos": home_p, "visible": window, "car": false, "moving": false}
 	if w.weather == "Rain" or w.weather == "Storm" or (w.weather == "Snow" and w.age_years(c) >= 13):
@@ -2327,20 +2446,37 @@ func _at_home(c: Dictionary, home: int, home_p: Vector3, hour: float, window: bo
 	var kx: Transform3D = kit_xform(home)
 	var face0: float = lot_rot(w.lot(home))
 	if age < 13:
-		if roll < 0.55:
+		if roll < 0.35:
 			# playing: quicker and wider than an adult's pottering
 			var pl: Dictionary = _potter(c, kx * Vector3(-2.0, 0, 4.6), hour * 2.5, true)
 			pl["visible"] = true
+			pl["act"] = "play"
+			pl["doing"] = "playing in the yard"
 			return pl
 		return inside
-	var sit_p: float = 0.4 if age >= 60 else 0.22
+	# most free time is spent indoors; outside only for something you can see them do
+	var sit_p: float = 0.25 if age >= 60 else 0.1
 	if roll < sit_p:
 		var hh: Dictionary = w.hh(int(c["household"]))
 		var idx: int = maxi(0, hh["members"].find(cid)) % 2
-		return {"pos": kx * (_chair(w.lot(home), idx) + Vector3(0, 0, 0.1)), "visible": true, "car": false, "moving": false, "pose": "sit", "face": face0}
-	if roll < sit_p + 0.12 and _season != "Winter":
-		return {"pos": kx * Vector3(_house_hx(w.lot(home)) + FLOWER_X, 0, _front_z(w.lot(home)) + 1.35), "visible": true, "car": false, "moving": false, "pose": "kneel", "face": face0 + PI}
-	if roll < sit_p + 0.25:
+		return {"pos": kx * (_chair(w.lot(home), idx) + Vector3(0, 0, 0.1)), "visible": true, "car": false, "moving": false, "pose": "sit", "face": face0, "doing": "sitting out on the lawn"}
+	if roll < sit_p + 0.07 and _season != "Winter":
+		return {"pos": kx * Vector3(_house_hx(w.lot(home)) + FLOWER_X, 0, _front_z(w.lot(home)) + 1.35), "visible": true, "car": false, "moving": false, "pose": "kneel", "act": "dig", "face": face0 + PI, "doing": "weeding the flower bed"}
+	if roll < sit_p + 0.12 and (_season == "Summer" or _season == "Spring") and age >= 15 and age < 78 and (int(w.day) + cid) % 7 == 0:
+		# mowing the front lawn in passes back and forth
+		var fl: Dictionary = w.lot(home)
+		var half: float = minf(LTGeography.lot_frontage(fl) * 0.5 - 1.5, 9.0)
+		var z0: float = _front_z(fl) + 1.5
+		var z1: float = KIT_BACK + 0.5
+		var mt: float = fmod(minute, block_min) / block_min * 6.0
+		var lane: int = int(mt)
+		var f: float = mt - float(lane)
+		var xa: float = -half if lane % 2 == 0 else half
+		var lz: float = lerpf(z0, z1, float(lane) / 5.0)
+		var mp: Vector3 = kx * Vector3(lerpf(xa, -xa, f), 0, lz)
+		var md: Vector3 = (kx.basis * Vector3(-xa, 0, 0)).normalized()
+		return {"pos": mp, "visible": true, "car": false, "moving": time_scale > 0.0, "dir": md, "prop": "mower", "act": "push", "doing": "mowing the lawn"}
+	if roll < sit_p + 0.18:
 		# a walk down the sidewalk and back
 		var walk_t: float = fmod(minute, block_min) / block_min
 		var side: float = -1.0 if _hash01(cid, k, 6) < 0.5 else 1.0
@@ -2360,21 +2496,113 @@ func _at_home(c: Dictionary, home: int, home_p: Vector3, hour: float, window: bo
 		else:
 			pos = gate.lerp(home_p, (walk_t - 0.9) / 0.1)
 			dir = (home_p - gate).normalized()
-		return {"pos": pos, "visible": true, "car": false, "moving": time_scale > 0.0, "dir": dir}
+		return {"pos": pos, "visible": true, "car": false, "moving": time_scale > 0.0, "dir": dir, "doing": "out for a walk"}
 	return inside
 
 
 ## At work or school: inside, except for a mid morning break, lunch and a mid
 ## afternoon break (recess for children), when they step out front.
-func _at_work(c: Dictionary, spot: Vector3, hour: float) -> Dictionary:
-	var student: bool = w.age_years(c) < 18
-	var breaks: Array = [[10.25, 10.6], [12.25, 12.75]] if student else [[10.0, 10.25], [12.0, 12.5], [15.0, 15.2]]
-	for br in breaks:
-		if hour >= float(br[0]) and hour < float(br[1]):
-			var p: Dictionary = _potter(c, spot, hour * (2.5 if student else 1.0), true)
-			p["visible"] = true
-			return p
-	return {"pos": spot, "visible": false, "car": false, "moving": false}
+func _at_work(c: Dictionary, spot: Vector3, hour: float, where: String = "work") -> Dictionary:
+	if w.age_years(c) < 18:
+		for br in [[10.25, 10.6], [12.25, 12.75]]:
+			if hour >= float(br[0]) and hour < float(br[1]):
+				var p: Dictionary = _potter(c, spot, hour * 2.5, true)
+				p["visible"] = true
+				p["act"] = "play"
+				p["doing"] = "out at recess"
+				return p
+		return {"pos": spot, "visible": false, "car": false, "moving": false, "doing": "in class at school"}
+	return {"pos": spot, "visible": false, "car": false, "moving": false, "doing": "at work inside %s" % where}
+
+
+func _doing(plan: Dictionary, what: String) -> Dictionary:
+	plan["doing"] = what
+	return plan
+
+
+## Half the size of a lot, a little in from its edges, for work that moves around it.
+func _lot_span(lot: int) -> Vector2:
+	if lot < 0:
+		return Vector2(3.0, 3.0)
+	var l: Dictionary = w.lot(lot)
+	return Vector2(maxf(2.0, (float(l["x1"]) - float(l["x0"])) * 0.5 - 3.0), maxf(2.0, (float(l["z1"]) - float(l["z0"])) * 0.5 - 3.0))
+
+
+var _sites: Array = []
+var _sites_key: String = ""
+
+
+## The work sites being built right now: house and building lots under
+## construction and road jobs. Each knows which local company has the job, if any.
+func _work_sites() -> Array:
+	var key: String = "%d|%d|%d" % [w.day, w.projects.size(), w.lots.size()]
+	if key == _sites_key:
+		return _sites
+	_sites_key = key
+	_sites = []
+	for p in w.projects:
+		if str(p["status"]) != "building":
+			continue
+		var local: int = int(p["winner"].get("id", -1)) if str(p["winner"].get("kind", "")) == "local" else -1
+		if int(p["lot"]) >= 0:
+			var lid: int = int(p["lot"])
+			_sites.append({"pos": lot_center(lid), "lot": lid, "span": _lot_span(lid) * 0.6, "local": local, "name": "the job \"%s\"" % str(p["title"]), "pid": int(p["id"])})
+		elif LTProjects.is_road(str(p["ptype"])) and int(p["street"]) >= 0:
+			var segs: Array = p.get("segments", w.streets[int(p["street"])]["segments"])
+			if segs.is_empty():
+				continue
+			var sg: Dictionary = w.roads[int(segs[segs.size() / 2])]
+			var a: Vector3 = _node_pos(int(sg["a"]))
+			var b2: Vector3 = _node_pos(int(sg["b"]))
+			var horiz: bool = absf(a.z - b2.z) < 0.1
+			_sites.append({"pos": (a + b2) * 0.5, "lot": -2 - int(sg["a"]), "span": Vector2(4.5, 1.5) if horiz else Vector2(1.5, 4.5), "local": local, "name": "the road work on %s" % w.streets[int(p["street"])]["name"], "pid": int(p["id"])})
+	return _sites
+
+
+## Where an outdoor worker spends the day: a builder at one of the company's
+## job sites (or the yard between jobs), everyone else on the business's own lot.
+func _job_site(c: Dictionary, b: Dictionary) -> Dictionary:
+	if str(b["type"]) == "construction":
+		var mine: Array = []
+		for st in _work_sites():
+			if int(st["local"]) == int(b["id"]):
+				mine.append(st)
+		if not mine.is_empty():
+			return mine[int(c["id"]) % mine.size()]
+	var lot: int = int(b["lot"])
+	if lot < 0:
+		return {}
+	return {"pos": lot_center(lot), "lot": lot, "span": _lot_span(lot) * (0.8 if str(b["type"]) == "farm" else 0.5), "name": str(b["name"])}
+
+
+## Outdoor work you can watch: a stretch of work in one spot (hammering, digging,
+## stacking) and a walk to the next spot, sometimes pushing a wheelbarrow or
+## carrying a load, with lunch sitting down at noon. Driven by the game clock.
+func _at_outdoor_work(cid: int, spot: Vector3, hour: float, kind: String, span: Vector2, where: String) -> Dictionary:
+	if w.weather == "Storm":
+		return {"pos": spot, "visible": false, "car": false, "moving": false, "doing": "waiting out the storm at %s" % where}
+	var job: String = {"construction": "building", "farm": "working the field", "quarry": "working the quarry", "gold_mine": "working at the mine", "sawmill": "working the log yard", "marina": "working on the docks", "campground": "keeping the campground", "park": "keeping the park"}.get(kind, "working")
+	if hour >= 12.0 and hour < 12.5:
+		var lp: Vector3 = spot + Vector3((_hash01(cid, 0, 41) * 2.0 - 1.0) * span.x * 0.5, 0, (_hash01(cid, 0, 42) * 2.0 - 1.0) * span.y * 0.5)
+		return {"pos": lp, "visible": true, "car": false, "moving": false, "pose": "sit", "face": _hash01(cid, 0, 43) * TAU, "doing": "eating lunch at %s" % where}
+	var minute: float = hour * 60.0
+	var period: float = 9.0 + _hash01(cid, 0, 31) * 6.0
+	var k: int = int(floor(minute / period))
+	var at: Callable = func(kk: int) -> Vector3:
+		return spot + Vector3((_hash01(cid, kk, 32) * 2.0 - 1.0) * span.x, 0, (_hash01(cid, kk, 33) * 2.0 - 1.0) * span.y)
+	var p0: Vector3 = at.call(k - 1)
+	var p1: Vector3 = at.call(k)
+	var walk_min: float = p0.distance_to(p1) / (WALK_UPH / 60.0) * 1.4
+	var into: float = minute - float(k) * period
+	if into < walk_min and walk_min > 0.0 and time_scale <= 60.0:
+		var prop: String = ""
+		if kind == "construction" and _hash01(cid, k, 34) < 0.45:
+			prop = "barrow"
+		elif (kind == "quarry" or kind == "sawmill" or kind == "gold_mine" or kind == "marina") and _hash01(cid, k, 34) < 0.5:
+			prop = "box"
+		return {"pos": p0.lerp(p1, into / walk_min), "visible": true, "car": false, "moving": true, "dir": (p1 - p0).normalized(), "prop": prop, "act": "carry" if prop == "box" else "", "doing": "%s at %s" % [job, where]}
+	var act: String = {"construction": "hammer", "farm": "dig", "quarry": "dig", "gold_mine": "dig", "sawmill": "hammer", "marina": "hammer", "campground": "dig", "park": "dig"}.get(kind, "hammer")
+	return {"pos": p1, "visible": true, "car": false, "moving": false, "act": act, "face": _hash01(cid, k, 35) * TAU, "doing": "%s at %s" % [job, where]}
 
 
 ## A Sim at home or at work does not stand frozen: every few minutes they walk a
@@ -2466,6 +2694,7 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 		_listen()
 	var cars: int = 0
 	var walkers: int = 0
+	var follow_plan: Dictionary = {}
 	for cid in (sim_nodes if people_root.visible else {}):
 		var n: Node3D = sim_nodes[cid]
 		var c: Dictionary = w.cit(int(cid))
@@ -2474,36 +2703,26 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 			continue
 		# day by day speeds show everyone still, where they are at one time of day
 		var plan: Dictionary = sim_plan(c, hour if watch or day_cycle else FREEZE_HOUR)
-		var was_visible: bool = n.visible
-		n.visible = bool(plan["visible"])
-		var car: Node3D = n.get_node("Car")
-		car.visible = bool(plan["car"])
+		if int(cid) == follow_cid:
+			follow_plan = plan
+		_apply_plan(n, plan, delta, watch)
 		if n.visible:
 			if bool(plan["car"]) and bool(plan["moving"]):
 				cars += 1
 			elif not bool(plan["car"]):
 				walkers += 1
-		n.get_node("Body").visible = not bool(plan["car"])
-		var p: Vector3 = plan["pos"]
-		if not watch or not was_visible or n.position.distance_to(p) > 60.0:
-			# still frames, or the Sim was out of sight: just be there
-			n.position = p
-		else:
-			n.position = n.position.lerp(p, clampf(delta * 10.0, 0.0, 1.0))
-		# Sims walk on the ground, up the mountain trail too
-		var gy: float = LTTerrain.height(w, n.position.x, n.position.z)
-		if plan.has("dir") and bool(plan["moving"]):
-			var d: Vector3 = plan["dir"]
-			n.rotation.y = atan2(d.x, d.z)
-		elif plan.has("face"):
-			n.rotation.y = float(plan["face"])
-		# sitting in a chair or kneeling in the garden: lower the whole Sim a little
-		var pose: String = str(plan.get("pose", ""))
-		var sink: float = 0.45 if pose == "sit" else (0.35 if pose == "kneel" else 0.0)
-		n.position.y = lerpf(n.position.y, gy - sink, clampf(delta * 8.0, 0.0, 1.0)) if watch else gy - sink
-		# arms and legs swing as they walk; legs fold when they sit
-		var walking: bool = watch and time_scale > 0.0 and bool(plan["moving"]) and not bool(plan["car"])
-		PeopleLook.pose(n.get_node("Body"), walking, pose == "sit", Time.get_ticks_msec() / 1000.0 + float(n.get_meta("cid", 0)) * 0.37)
+	# the contractors' crews at the job sites near the camera
+	for cr in (crew_nodes if people_root.visible else []):
+		var cn: Node3D = cr["node"]
+		var st: Dictionary = cr["site"]
+		var hr: float = hour if watch or day_cycle else FREEZE_HOUR
+		var on: bool = hr >= 7.0 and hr < 15.5 and not LTCalendar.is_weekend(w.day) and w.weather != "Storm"
+		if not on:
+			cn.visible = false
+			continue
+		_apply_plan(cn, _at_outdoor_work(int(cr["cid"]), st["pos"], hr, "construction", st["span"], str(st["name"])), delta, watch)
+		walkers += 1
+	_follow(follow_plan, hour)
 	for t in truck_nodes:
 		var tn: Node3D = t["node"]
 		var tt: float = (hour - float(t["start"])) / 1.5 if watch else 0.5
@@ -2519,6 +2738,82 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 		audio["crowd"] = lerpf(float(audio["crowd"]), clampf(float(walkers) / 15.0, 0.0, 1.0), clampf(delta, 0.0, 1.0))
 	_move_wildlife(delta)
 	_camera_keys(delta)
+
+
+## Puts a Sim (or a crew hand) where the plan says, facing the way they go,
+## walking, sitting, or at work with whatever they carry.
+func _apply_plan(n: Node3D, plan: Dictionary, delta: float, watch: bool) -> void:
+	var was_visible: bool = n.visible
+	n.visible = bool(plan["visible"])
+	var car: Node3D = n.get_node_or_null("Car")
+	if car != null:
+		car.visible = bool(plan["car"])
+	n.get_node("Body").visible = not bool(plan["car"])
+	if not n.visible:
+		n.position = plan["pos"]
+		return
+	_show_prop(n, str(plan.get("prop", "")))
+	var p: Vector3 = plan["pos"]
+	if not watch or not was_visible or n.position.distance_to(p) > 60.0:
+		# still frames, or the Sim was out of sight: just be there
+		n.position = p
+	else:
+		n.position = n.position.lerp(p, clampf(delta * 10.0, 0.0, 1.0))
+	# Sims walk on the ground, up the mountain trail too
+	var gy: float = LTTerrain.height(w, n.position.x, n.position.z)
+	if plan.has("dir") and bool(plan["moving"]):
+		var d: Vector3 = plan["dir"]
+		n.rotation.y = atan2(d.x, d.z)
+	elif plan.has("face"):
+		n.rotation.y = float(plan["face"])
+	# sitting in a chair or kneeling in the garden: lower the whole Sim a little
+	var pose: String = str(plan.get("pose", ""))
+	var sink: float = 0.45 if pose == "sit" else (0.35 if pose == "kneel" else 0.0)
+	n.position.y = lerpf(n.position.y, gy - sink, clampf(delta * 8.0, 0.0, 1.0)) if watch else gy - sink
+	# arms and legs swing as they walk; legs fold when they sit; hands work
+	var live: bool = watch and time_scale > 0.0
+	var walking: bool = live and bool(plan["moving"]) and not bool(plan["car"])
+	PeopleLook.pose(n.get_node("Body"), walking, pose == "sit", Time.get_ticks_msec() / 1000.0 + float(n.get_meta("cid", 0)) * 0.37, str(plan.get("act", "")) if live or pose == "sit" else str(plan.get("act", "")) + "_still")
+
+
+# ------------------------------------------------------------------ following a Sim
+
+## The Sim the camera follows, or -1. Panning the camera lets go.
+var follow_cid: int = -1
+var follow_text: String = ""
+
+
+func follow_sim(cid: int) -> void:
+	follow_cid = cid
+	if cid < 0:
+		follow_text = ""
+		return
+	g_dist = minf(g_dist, 38.0)
+	g_pitch = clampf(g_pitch, -1.0, -0.45)
+	_refresh_tier()
+	focus_sim(cid, _last_hour)
+
+
+## Keeps the camera on the followed Sim: on them when they are out, on the
+## building when they are inside, and says what they are doing.
+func _follow(plan: Dictionary, hour: float) -> void:
+	if follow_cid < 0:
+		return
+	var c: Dictionary = w.cit(follow_cid)
+	if not w.is_present(c):
+		follow_text = "%s is no longer in town." % c.get("first_name", "This Sim")
+		follow_cid = -1
+		return
+	if plan.is_empty():
+		plan = sim_plan(c, hour if _watch_mode or day_cycle else FREEZE_HOUR)
+	var pos: Vector3 = plan["pos"]
+	var ms: Vector2 = map_size()
+	var off_map: bool = pos.x < 0.0 or pos.z < 0.0 or pos.x > ms.x or pos.z > ms.y
+	if sim_nodes.has(follow_cid) and bool(plan["visible"]):
+		pos = (sim_nodes[follow_cid] as Node3D).position
+	if not off_map:
+		g_target = Vector3(pos.x, 0, pos.z)
+	follow_text = "%s %s is %s." % [c["first_name"], c["last_name"], str(plan.get("doing", "out" if bool(plan["visible"]) else "inside"))]
 
 
 ## How much of the town's own sound reaches the camera: none above street level,
@@ -2627,6 +2922,8 @@ func _camera_keys(delta: float) -> void:
 		if Input.is_key_pressed(KEY_E):
 			g_yaw -= delta * 1.2
 	if move != Vector3.ZERO:
+		follow_cid = -1
+		follow_text = ""
 		g_target += move.normalized() * delta * g_dist * 0.8
 	_clamp_goals()
 	# glide toward the goal instead of jumping, so nothing ever flings
@@ -2657,6 +2954,9 @@ func _clamp_goals() -> void:
 
 
 func _pan(rel: Vector2) -> void:
+	if follow_cid >= 0 and rel.length() > 2.0:
+		follow_cid = -1
+		follow_text = ""
 	var right: Vector3 = Vector3(cos(g_yaw), 0, -sin(g_yaw))
 	var fwd: Vector3 = Vector3(-sin(g_yaw), 0, -cos(g_yaw))
 	g_target -= right * rel.x * g_dist * 0.0016

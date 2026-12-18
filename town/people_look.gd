@@ -345,8 +345,11 @@ static func build(rig: Node3D, look: Dictionary, height: float, child: bool) -> 
 		rig.add_child(leg)
 
 
-## Walking swings arms and legs; sitting folds the legs; standing is still.
-static func pose(rig: Node3D, moving: bool, sit: bool, t: float) -> void:
+## Walking swings arms and legs; sitting folds the legs; standing is still. An
+## act moves the hands at work or play: "hammer" (one arm swinging down), "dig"
+## (both arms working a shovel or hoe), "carry" (a load held in front), "push"
+## (a mower or a wheelbarrow), "play" (arms up and about). "_still" holds the pose.
+static func pose(rig: Node3D, moving: bool, sit: bool, t: float, act: String = "") -> void:
 	var sw: float = sin(t * 7.0) * 0.55 if moving else 0.0
 	var la: Node3D = rig.get_node_or_null("LegL")
 	if la == null:
@@ -354,6 +357,7 @@ static func pose(rig: Node3D, moving: bool, sit: bool, t: float) -> void:
 	var lr: Node3D = rig.get_node("LegR")
 	var al: Node3D = rig.get_node("ArmL")
 	var ar: Node3D = rig.get_node("ArmR")
+	rig.rotation.x = 0.0
 	if sit:
 		la.rotation.x = -1.45
 		lr.rotation.x = -1.45
@@ -364,3 +368,29 @@ static func pose(rig: Node3D, moving: bool, sit: bool, t: float) -> void:
 	lr.rotation.x = -sw
 	al.rotation.x = -sw * 0.8
 	ar.rotation.x = sw * 0.8
+	var still: bool = act.ends_with("_still")
+	var a: String = act.trim_suffix("_still")
+	var k: float = 0.0 if still else t
+	match a:
+		"hammer":
+			# a short hard swing from shoulder height, the other hand holding the work
+			var hit: float = absf(sin(k * 4.5))
+			ar.rotation.x = -2.2 + hit * 1.3
+			al.rotation.x = -0.9
+			rig.rotation.x = 0.12
+		"dig":
+			var dg: float = sin(k * 2.6)
+			al.rotation.x = -0.9 + dg * 0.45
+			ar.rotation.x = -0.7 + dg * 0.45
+			rig.rotation.x = 0.25 + maxf(0.0, dg) * 0.15
+		"carry":
+			al.rotation.x = -1.2
+			ar.rotation.x = -1.2
+		"push":
+			al.rotation.x = -1.0
+			ar.rotation.x = -1.0
+			rig.rotation.x = 0.1
+		"play":
+			var pw: float = sin(k * 9.0)
+			al.rotation.x = -2.4 + pw * 0.6
+			ar.rotation.x = -2.4 - pw * 0.6

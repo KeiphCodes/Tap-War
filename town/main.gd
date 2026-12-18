@@ -482,3 +482,8 @@ func focus_lot(lot_id: int) -> void:
 
 func focus_sim(cid: int) -> void:
 	view.focus_sim(cid, hour)
+
+
+## Center the camera on a Sim and keep it there as they go about their day.
+func follow_sim(cid: int) -> void:
+	view.follow_sim(cid)
