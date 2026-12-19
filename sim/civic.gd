@@ -858,6 +858,23 @@ static func _find_offers(w: LTWorld, p: Dictionary) -> void:
 			break
 
 
+## Neighbors who offered money toward a petition pay it once the city commits.
+static func _collect_pledges(w: LTWorld, p: Dictionary) -> String:
+	var got: int = 0
+	for o in p["offers"]:
+		if int(o.get("cofund", 0)) <= 0 or bool(o.get("paid", false)):
+			continue
+		var c: Dictionary = w.cit(int(o["citizen"]))
+		if not w.is_present(c):
+			continue
+		var paid: int = w.ledger.pay(w.acct_p(c), "city", int(o["cofund"]), "pledges")
+		o["paid"] = paid > 0
+		if paid > 0:
+			got += paid
+			w.log_sim(c, "Paid the %s pledged toward \"%s\"." % [LTMoney.fmt(paid), p["title"]], false)
+	return "" if got == 0 else " Neighbors paid %s they had pledged toward it." % LTMoney.fmt(got)
+
+
 static func _grow_signatures(w: LTWorld) -> void:
 	for p in w.petitions:
 		if str(p["status"]) != "gathering" and str(p["status"]) != "submitted":
@@ -932,6 +949,7 @@ static func respond_petition(w: LTWorld, pid: int, response: String, act: Dictio
 					return r
 				p["project_id"] = int(r["project_id"])
 				msg = "Approved. %s" % r["message"]
+				msg += _collect_pledges(w, p)
 			else:
 				var btype: String = "grocery" if kind == "grocery" else ("general_store" if kind == "jobs" else "landlord")
 				if kind == "housing":
@@ -1434,6 +1452,7 @@ const PAPER_SECTIONS: Array = [
 	["Homes and Land", ["housing", "estate", "move"]],
 	["People", ["birth", "family", "health"]],
 	["Obituaries", ["death"]],
+	["Community", ["charity"]],
 	["Police Blotter", ["crime", "protest"]],
 	["Weather and the County", ["region"]],
 ]

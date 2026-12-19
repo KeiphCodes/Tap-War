@@ -128,6 +128,10 @@ static func landmark(w: LTWorld, idx: int) -> Dictionary:
 			story.append(_pick(r, ["The blizzard of %d kept eleven children and their teacher here for two nights, burning the desks for heat." % r.randi_range(1888, 1950), "Pupils walked or rode up to four miles; one boy rode a mule named Captain every day for six years.", "The last class had only four pupils."]))
 			status = str(m.get("name", "Closed"))
 			facts = [["Opened", str(opened)], ["Pupils at most", str(r.randi_range(14, 42))], ["Grades", "1 through 8"], ["Now", _pick(r, ["used for hay storage", "empty", "a polling place on election day", "kept up by an old student"])]]
+			if m.has("restored_day"):
+				story.append("%s raised the money to restore it in %d: a new roof, a level foundation and the old windows rebuilt. It is open as a museum on summer Sundays." % [m.get("restored_by", "The historical society"), LTCalendar.year(int(m["restored_day"]))])
+				status = "Restored, open as a museum"
+				facts[3] = ["Now", "a museum on summer Sundays"]
 		"windmill":
 			title = "Windmill and stock tank"
 			story.append("A %s windmill put up in %d pumps water from about %d feet down for the cattle." % [_pick(r, ["Aermotor", "Dempster", "Baker"]), r.randi_range(1915, 1965), r.randi_range(40, 180)])

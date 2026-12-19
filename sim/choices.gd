@@ -101,6 +101,8 @@ static func _night_classes(w: LTWorld, c: Dictionary) -> void:
 	var paid: String = "savings"
 	if w.cash(c) >= CLASS_TUITION + LTMoney.dollars(800.0):
 		w.ledger.pay(w.acct_p(c), "outside", CLASS_TUITION, "tuition")
+	elif LTFoundations.award_tuition(w, c, "a worker in a low paying job"):
+		paid = "a local scholarship"
 	elif bool(c["credit"]["has_file"]) and int(c["credit"]["score"]) >= 560:
 		# a small student loan from the college's lender
 		LTFinance.new_debt(w, "p", int(c["id"]), "college", -1, "student_loan", CLASS_TUITION, 0.055, 60, "", -1, [])

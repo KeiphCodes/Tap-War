@@ -43,6 +43,7 @@ func _init() -> void:
 	_paper_and_city_hall()
 	_farm_roads()
 	_daily_paper()
+	_foundations()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1274,3 +1275,71 @@ func _daily_paper() -> void:
 	var old: Dictionary = LTCivic.daily_paper(w, 5)
 	var ok: bool = papers.size() == 60 and int(today["day"]) == w.day and str(today["paper"]) != "" and not today["glance"].is_empty() and int(old["day"]) == 5 and leads > 0
 	_check("Daily paper: an edition every day, kept to read again", ok, "%d editions, %d with a front page story, %d section stories; today: %s, %d sections" % [papers.size(), leads, stories, today["paper"], today["sections"].size()], w)
+
+
+func _foundations() -> void:
+	# a Sim starts a charity for a real need: it files with the state and the IRS,
+	# raises money from neighbors, buys groceries and pays medical bills, files every
+	# year, can lose a treasurer to embezzlement and closes by giving what is left
+	# to another charity
+	var w: LTWorld = _town(30)
+	var hhs: Array = []
+	for h in w.households:
+		if not w.household_members(h).is_empty() and hhs.size() < 4:
+			hhs.append(h)
+			LTFoundations.note_need(w, "food", int(h["id"]))
+	var founder: Dictionary = _adult(w, func(c): return w.cash(c) > LTMoney.dollars(2000.0))
+	var f: Dictionary = LTFoundations.found(w, founder, "food")
+	var board_ok: bool = f["board"].size() == 3 and str(f["status"]) == "pending"
+	for i in 6:
+		for h in hhs:
+			LTFoundations.note_need(w, "food", int(h["id"]))
+		w.run_days(30)
+	var exempt: bool = str(f["status"]) == "exempt"
+	var fed: bool = int(f["given"]) > 0 and not f["helped"].is_empty()
+	# medical bills
+	var sick: Dictionary = _adult(w, func(c): return int(c["id"]) != int(founder["id"]))
+	var d: Dictionary = LTFinance.new_debt(w, "p", int(sick["id"]), "clinic", -1, "medical", LTMoney.dollars(1800.0), 0.0, 0, "", -1, [])
+	var founder2: Dictionary = _adult(w, func(c): return w.cash(c) > LTMoney.dollars(1000.0) and int(c["id"]) != int(founder["id"]) and not f["board"].has(int(c["id"])))
+	var m: Dictionary = LTFoundations.found(w, founder2, "medical")
+	w.ledger.pay("outside", LTFoundations.acct(m), LTMoney.dollars(5000.0), "charity_gifts")
+	LTFoundations._give(w, m)
+	var med_ok: bool = int(d["balance"]) == 0 and str(d["status"]) == "paid"
+	# the council gives city money
+	w.ledger.pay("outside", "city", LTMoney.dollars(20000.0), "test")
+	var before: int = w.ledger.bal(LTFoundations.acct(f))
+	var g: Dictionary = w.apply_action({"kind": "grant_foundation", "fid": int(f["id"]), "amount": LTMoney.dollars(2000.0)})
+	var grant_ok: bool = bool(g["ok"]) and w.ledger.bal(LTFoundations.acct(f)) == before + LTMoney.dollars(2000.0)
+	# the treasurer skims and is caught
+	var t: Dictionary = w.cit(int(m["treasurer"]))
+	LTFoundations._skim(w, m, t)
+	var took: int = int(m["skim"])
+	LTFoundations._caught(w, m, t)
+	var cs: Dictionary = w.cases[w.cases.size() - 1]
+	var caught_ok: bool = took > 0 and str(cs["charge"]) == "embezzlement" and int(cs["amount"]) == took and not m["board"].has(int(t["id"]))
+	# three missed yearly filings and the IRS revokes the exemption
+	f["filings_missed"] = 2
+	var tries: int = 0
+	while str(f["status"]) == "exempt" and tries < 200:
+		f["next_filing"] = w.day
+		LTFoundations._annual_filing(w, f)
+		tries += 1
+	var revoked: bool = str(f["status"]) == "revoked"
+	var refused: bool = not bool(LTFoundations.city_grant(w, int(f["id"]), LTMoney.dollars(100.0))["ok"])
+	# closing hands the rest to another charity
+	var left: int = w.ledger.bal(LTFoundations.acct(f))
+	var m_before: int = w.ledger.bal(LTFoundations.acct(m))
+	LTFoundations.close(w, f, "a test")
+	var close_ok: bool = str(f["status"]) == "closed" and w.ledger.bal(LTFoundations.acct(f)) == 0 and w.ledger.bal(LTFoundations.acct(m)) == m_before + left
+	# and a fund forms on its own when the need is real
+	var w2: LTWorld = _town(5)
+	for i in 3:
+		LTFoundations.note_need(w2, "disaster", int(w2.citizens[i]["id"]), LTMoney.dollars(9000.0), {"cause": "tornado"})
+	var formed: bool = false
+	for i in 40:
+		LTFoundations._maybe_found(w2)
+		if not LTFoundations.list(w2).is_empty():
+			formed = true
+			break
+	var ok: bool = board_ok and exempt and fed and med_ok and grant_ok and caught_ok and revoked and refused and close_ok and formed
+	_check("Foundations: a Sim's charity raises, gives, files, and can fail", ok, "board %s, exempt %s, raised %s gave %s to %d, medical bill cleared %s, city grant %s, embezzlement caught %s (%s), revoked %s after %d tries, grant refused %s, closed %s, disaster fund formed %s %s" % [board_ok, exempt, LTMoney.fmt(int(f["raised"])), LTMoney.fmt(int(f["given"])), f["helped"].size(), med_ok, grant_ok, caught_ok, LTMoney.fmt(took), revoked, tries, refused, close_ok, formed, LTFoundations.list(w2)[0]["name"] if formed else ""], w)

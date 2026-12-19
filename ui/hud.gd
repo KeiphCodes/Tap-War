@@ -2816,6 +2816,7 @@ func _tab_city() -> void:
 		if LTJustice.in_jail(ww, cc):
 			jail += 1
 	box.add_child(_rtl("Expecting: %d. Depressed: %d. Struggling with addiction: %d. Living with a disability: %d." % [preg, dep, add, dis]))
+	_charities(box)
 	box.add_child(_h("Courts"))
 	var cl: Array = []
 	for i in range(ww.cases.size() - 1, maxi(-1, ww.cases.size() - 13), -1):
@@ -2862,6 +2863,51 @@ func _tab_city() -> void:
 
 
 ## Money in a few characters for chart labels: $950, $12.4K, $4.3M.
+## Local charities: a public record, as a charity's filings are in real life.
+func _charities(box: VBoxContainer) -> void:
+	var ww: LTWorld = w()
+	box.add_child(_h("Local charities"))
+	var fl: Array = LTFoundations.list(ww)
+	if fl.is_empty():
+		box.add_child(_rtl("None yet. When a real need lasts (families short on groceries, medical bills, storm damage without insurance, no park for the kids, the old schoolhouse falling in), a generous neighbor or someone who went through it may start one."))
+		return
+	var mine: bool = not LTMayorAI.is_on(ww) and not bool(ww.city.get("player_out", false))
+	for i in range(fl.size() - 1, -1, -1):
+		var f: Dictionary = fl[i]
+		var open: bool = LTFoundations.is_active(f)
+		var cb: VBoxContainer = _card(box, str(f["name"]), "%s. For %s." % [LTFoundations.status_text(f), LTFoundations.CAUSES[str(f["cause"])]["label"]])
+		var board: Array = []
+		for bid in f["board"]:
+			board.append(sim_link(int(bid)) + (" (treasurer)" if int(bid) == int(f["treasurer"]) else ""))
+		var lines: Array = []
+		lines.append("Founded %s by %s%s." % [LTCalendar.short(int(f["founded_day"])), sim_link(int(f["founder"])), ", " + LTFoundations.lived_text(f) if bool(f["lived"]) else ""])
+		if open:
+			lines.append("Board: %s." % ", ".join(board))
+		lines.append("Raised %s from %d donors%s. Gave %s to %d %s. In the bank: %s." % [_money(int(f["raised"])), f["donors"].size(), ", %s of it from the city" % _money(int(f["city_grants"])) if int(f["city_grants"]) > 0 else "", _money(int(f["given"])), f["helped"].size(), "person" if f["helped"].size() == 1 else "people", _money(ww.ledger.bal(LTFoundations.acct(f)))])
+		if int(f["goal"]) > 0 and open:
+			lines.append("Goal: %s.%s" % [_money(int(f["goal"])), {"pledged": " Reached and pledged; waiting on the city.", "restoring": " The contractor is at work.", "done": " Done."}.get(str(f["stage"]), "")])
+		if str(f["status"]) == "exempt":
+			lines.append("IRS: 501(c)(3) since %s. Next yearly filing due %s." % [LTCalendar.short(int(f["exempt_day"])), LTCalendar.short(int(f["next_filing"]))])
+		elif str(f["status"]) == "pending":
+			lines.append("IRS: Form %s filed; the letter is expected about %s." % [f["irs_form"], LTCalendar.short(int(f["irs_due"]))])
+		var recent: Array = []
+		for j in range(f["log"].size() - 1, maxi(-1, f["log"].size() - 7), -1):
+			var e: Dictionary = f["log"][j]
+			recent.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+		cb.add_child(_rtl("\n".join(lines) + "\n" + "\n".join(recent)))
+		if mine and open and str(f["status"]) != "revoked":
+			var hb: HBoxContainer = HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 8)
+			hb.add_child(_lbl("Give city money:", 14, Color("93a1b5")))
+			for amt in [1000, 5000, 10000]:
+				var fid: int = int(f["id"])
+				var cents: int = LTMoney.dollars(float(amt))
+				hb.add_child(_btn(_money(cents), func():
+					show_toast(str(main.act({"kind": "grant_foundation", "fid": fid, "amount": cents})["message"]))
+					refresh_tab(), "The council votes on it if a board is seated. The charity reports how it is spent."))
+			cb.add_child(hb)
+
+
 func _short_money(cents: int) -> String:
 	var d: float = float(cents) / 100.0
 	var sign: String = "-" if d < 0.0 else ""
@@ -3100,6 +3146,9 @@ Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W
 
 [b]Reading the town[/b]
 A lit shop with crates in the window is doing fine. A dim one with a SALE sign is struggling. Boards over the windows mean it closed. Roads turn brown as they wear. Construction sites rise in stages. Clothes show work: blue commutes out of town, green works in a local shop, red owns one, navy works for the city, gold marks someone you are watching.
+
+[b]Charities[/b]
+When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group or a historical society for the old schoolhouse. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status.
 
 [b]Money is real[/b]
 Every dollar moves between accounts. Nothing is created by a sale or deleted by a closure. Debts carry interest, late payments climb a ladder, and a Sim may file for bankruptcy when their own math says they cannot pay. When someone dies, the estate pays their debts in legal order. Children do not inherit debt.""" % w().city["name"]))
@@ -3353,6 +3402,8 @@ func _sim_text(id: int) -> String:
 		doing.append("volunteers with %s" % LTChoices.VOLUNTEER_KINDS.get(str(c["volunteer"]), "a local group"))
 	if bool(c.get("caregiver", false)):
 		doing.append("looks after an aging parent")
+	for bf in LTFoundations.boards_of(ww, id):
+		doing.append("%s %s" % ["founded and runs" if int(bf["founder"]) == id else "sits on the board of", bf["name"]])
 	if not doing.is_empty():
 		t += "Also: %s.\n" % "; ".join(doing)
 	if age >= 18:

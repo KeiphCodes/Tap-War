@@ -1162,6 +1162,7 @@ static func _buy_outside(w: LTWorld, h: Dictionary, shopper: Dictionary, want: f
 		if int(shopper["id"]) % 3 == w.day % 3:
 			w.log_sim(shopper, "Could not afford groceries this week. Went to the food pantry at the church.", true)
 		LTCivic.food_help(w, h)
+		LTFoundations.note_need(w, "food", int(h["id"]))
 		# the church food pantry, funded by outside donations, keeps people from starving
 		if float(h["pantry"]) < float(w.household_members(h).size()):
 			var gift: float = float(w.household_members(h).size()) * 2.0

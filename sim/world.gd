@@ -278,6 +278,8 @@ func tick_day() -> void:
 	LTPeople.life_events(self)
 	if LTCalendar.day_of_month(day) == 25:
 		LTFamily.monthly(self)
+	if LTCalendar.day_of_month(day) == 12:
+		LTFoundations.monthly(self)
 	if LTCalendar.weekday(day) == "Sunday":
 		LTCivic.newspaper(self)
 	LTCivic.elections_daily(self)
@@ -334,6 +336,8 @@ func apply_action(a: Dictionary) -> Dictionary:
 			result = LTProjects.cancel(self, int(act["project_id"]))
 		"city_borrow":
 			result = LTFinance.city_borrow(self, int(act["amount"]), str(act.get("purpose", "general")))
+		"grant_foundation":
+			result = LTFoundations.city_grant(self, int(act["fid"]), int(act["amount"]))
 		"issue_bond":
 			result = LTCivic.issue_bond(self, int(act["amount"]), str(act.get("purpose", "city projects")))
 		"annex":

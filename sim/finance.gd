@@ -69,6 +69,8 @@ static func creditor_name(w: LTWorld, d: Dictionary) -> String:
 			return str(w.biz(int(d["creditor_id"])).get("name", "a local business"))
 		"person":
 			return w.full_name(w.cit(int(d["creditor_id"])))
+		"foundation":
+			return str(LTFoundations.get_f(w, int(d["creditor_id"])).get("name", "a local charity"))
 	return str(d["creditor"])
 
 
@@ -82,6 +84,8 @@ static func creditor_acct(w: LTWorld, d: Dictionary) -> String:
 			return "b:%d" % int(d["creditor_id"])
 		"person":
 			return "p:%d" % int(d["creditor_id"])
+		"foundation":
+			return "f:%d" % int(d["creditor_id"])
 	return "outside"
 
 

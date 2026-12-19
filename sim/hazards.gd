@@ -361,6 +361,8 @@ static func damage(w: LTWorld, l: Dictionary, points: float, cause: String) -> v
 		w.ledger.pay("outside", acct, cost - DEDUCTIBLE, "insurance claim")
 		_count(w, "insurance_claims")
 	var paid: int = LTServices.spend(w, acct, "repairs", cost, int(l["id"]), who)
+	if not insured and not who.is_empty() and str(l["owner_kind"]) == "sim" and cost >= LTMoney.dollars(1000.0):
+		LTFoundations.note_need(w, "disaster", int(who["id"]), cost, {"cause": cause})
 	if not who.is_empty():
 		var note: String = "The %s damaged the %s. Repairs cost %s" % [cause, "house" if str(l["use"]) != "business" else "building", LTMoney.fmt(cost)]
 		if insured and cost > DEDUCTIBLE:

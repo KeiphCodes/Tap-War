@@ -267,6 +267,11 @@ static func check_action(w: LTWorld, act: Dictionary) -> Dictionary:
 				var r3: Array = vote(w, "spending about %s of city money on a public rail loading track" % LTMoney.fmt(cost), "property_tax", true)
 				if not bool(r3[0]):
 					return {"ok": false, "message": str(r3[3])}
+		"grant_foundation":
+			var gf: Dictionary = LTFoundations.get_f(w, int(act.get("fid", -1)))
+			var r5: Array = vote(w, "giving %s of city money to %s" % [LTMoney.fmt(int(act.get("amount", 0))), str(gf.get("name", "a charity"))], "property_tax", true)
+			if not bool(r5[0]):
+				return {"ok": false, "message": str(r5[3])}
 		"issue_bond", "city_borrow":
 			var r2: Array = vote(w, "%s %s" % ["selling bonds for" if str(act["kind"]) == "issue_bond" else "borrowing", LTMoney.fmt(int(act["amount"]))], "property_tax", true)
 			if not bool(r2[0]):

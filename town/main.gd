@@ -307,7 +307,7 @@ func _action_label(a: Dictionary) -> String:
 		"edit_project": "the contract change", "edit_lots": "the lot change", "go_live": "sending it live",
 		"define_project": "drafting the project", "cancel_project": "cancelling the project",
 		"award_bid": "awarding the bid", "set_law": "the law change", "zone_lot": "the rezoning",
-		"set_profile": "the profile change", "respond_petition": "the petition answer",
+		"set_profile": "the profile change", "respond_petition": "the petition answer", "grant_foundation": "the charity grant",
 		"publish_need": "publishing the need", "city_borrow": "the loan", "issue_bond": "the bond",
 	}.get(str(a["kind"]), "the last change")
 

@@ -13,6 +13,7 @@ const CHARGES: Dictionary = {
 	"assault": {"label": "assault", "fine": 80000, "jail": [10, 90], "felony": true},
 	"drugs": {"label": "drug possession", "fine": 40000, "jail": [0, 30], "felony": false},
 	"nonpayment": {"label": "contempt for unpaid child support", "fine": 0, "jail": [5, 30], "felony": false},
+	"embezzlement": {"label": "embezzlement from a charity", "fine": 100000, "jail": [30, 365], "felony": true},
 	"health_code": {"label": "health code violations", "fine": 60000, "jail": [0, 0], "felony": false},
 }
 
@@ -294,6 +295,18 @@ static func _trial(w: LTWorld, cs: Dictionary) -> void:
 			parts.append("ordered to repay %s, %s still owed and bankruptcy cannot erase it" % [LTMoney.fmt(int(cs["amount"])), LTMoney.fmt(int(d["balance"]))])
 		else:
 			parts.append("repaid %s to the victim" % LTMoney.fmt(back))
+	elif int(cs["amount"]) > 0 and str(cs.get("victim_acct", "")) != "":
+		var vacct: String = str(cs["victim_acct"])
+		var fback: int = w.ledger.pay(w.acct_p(c), vacct, int(cs["amount"]), "restitution")
+		if vacct.begins_with("f:"):
+			var vf: Dictionary = LTFoundations.get_f(w, int(vacct.substr(2)))
+			if not vf.is_empty() and fback > 0:
+				vf["log"].append({"day": w.day, "text": "Got %s back in court ordered restitution." % LTMoney.fmt(fback)})
+		if fback < int(cs["amount"]):
+			var fd: Dictionary = LTFinance.new_debt(w, "p", int(c["id"]), "foundation", int(vacct.substr(2)), "fraud", int(cs["amount"]) - fback, 0.0, 36, "", -1, [])
+			parts.append("ordered to repay %s, %s still owed and bankruptcy cannot erase it" % [LTMoney.fmt(int(cs["amount"])), LTMoney.fmt(int(fd["balance"]))])
+		else:
+			parts.append("repaid %s" % LTMoney.fmt(fback))
 	elif str(cs["charge"]) == "tax_evasion" and int(cs["amount"]) > 0:
 		var tback: int = w.ledger.pay(w.acct_p(c), "city", int(cs["amount"]), "back_taxes")
 		if tback < int(cs["amount"]):
