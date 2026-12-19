@@ -46,6 +46,7 @@ func _init() -> void:
 	_foundations()
 	_life_mode()
 	_life_mode_b()
+	_life_made_start()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1553,3 +1554,31 @@ func _life_mode_b() -> void:
 	w2.run_days(10)
 	var ok: bool = born_ok and parents_decide and school_cards and effort == "hard" and dropped and ged_ok and college_ok and made_ok and plan_ok and divorced and dating and married and owns and trouble_card and bool(rm["ok"]) and on_ballot and won and pet_ok and vol_ok and fund_ok and saved
 	_check("Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life", ok, "born %s, parents decide %s, cards %s, effort %s, dropped %s, GED %s, college %s, newcomer %s, kids plan %s, divorced %s, dating %s, married %s, business %s (%s), trouble card %s, filed %s (%s), on ballot %s, won %s, petition %s, volunteer %s, charity %s, saved %s" % [born_ok, parents_decide, kinds, effort, dropped, ged_ok, college_ok, made_ok, plan_ok, divorced, dating, married, owns, started, trouble_card, rm["ok"], rm["message"], on_ballot, won, pet_ok, vol_ok, fund_ok, saved], w)
+
+
+func _life_made_start() -> void:
+	# a life of the player's making: a child of a chosen age in a family in town,
+	# with stat points spent under 10, and the rules on points
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var fams: Array = LTLife.child_families(w, 7, 5)
+	var tr: Dictionary = {}
+	for k in LTPeople.TRAIT_KEYS:
+		tr[k] = 50
+	tr["intelligence"] = 80
+	tr["greed"] = 20
+	var over: Dictionary = tr.duplicate()
+	over["kindness"] = 90
+	var r_over: Dictionary = w.apply_action({"kind": "life", "do": "child", "parent": int(fams[0]["id"]) if not fams.is_empty() else -1, "first": "Wren", "sex": "M", "age": 7, "traits": over})
+	var r: Dictionary = w.apply_action({"kind": "life", "do": "child", "parent": int(fams[0]["id"]) if not fams.is_empty() else -1, "first": "Wren", "sex": "M", "age": 7, "traits": tr})
+	var kid: Dictionary = LTLife.me(w)
+	var p: Dictionary = fams[0] if not fams.is_empty() else {}
+	var ok_kid: bool = bool(r["ok"]) and not kid.is_empty() and str(kid["first_name"]) == "Wren" and str(kid["sex"]) == "M" and w.age_years(kid) == 7 and int(kid["household"]) == int(p.get("household", -2)) and int(kid["traits"]["intelligence"]) == 80 and int(kid["traits"]["greed"]) == 20 and ["town school", "outside school"].has(str(kid["student"]))
+	var parent_link: bool = not kid.is_empty() and (int(kid["mother"]) == int(p.get("id", -2)) or int(kid["father"]) == int(p.get("id", -2)))
+	# at 12 points are not allowed
+	var fams12: Array = LTLife.child_families(w, 12, 3)
+	var r12: Dictionary = w.apply_action({"kind": "life", "do": "child", "parent": int(fams12[0]["id"]) if not fams12.is_empty() else -1, "first": "Ivy", "sex": "F", "age": 12, "traits": tr})
+	w.run_days(60)
+	var ok: bool = not bool(r_over["ok"]) and ok_kid and parent_link and not bool(r12["ok"]) and w.is_present(kid)
+	_check("Life start of your own making: a child of any age in a town family, points under 10", ok, "over budget refused %s (%s), child %s, parent link %s, points at 12 refused %s (%s)" % [not bool(r_over["ok"]), r_over["message"], ok_kid, parent_link, not bool(r12["ok"]), r12["message"]], w)

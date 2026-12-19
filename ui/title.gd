@@ -981,7 +981,45 @@ func _page_life() -> void:
 	_clear()
 	_heading("Live a life")
 	body.add_child(_label("Be one person in a small town that has been going for %d years: people with jobs, families, debts and history, businesses that opened and closed, a Sim mayor at city hall. You can be someone who lives there, be born into a family, or move in as someone you make." % LIFE_YEARS, 18, TEXT_2))
-	body.add_child(_menu_btn("Find a town", "A new town each time", func(): start_life({}), true))
+	body.add_child(_label("Who are you?", 22, TEXT))
+	var nr: HBoxContainer = HBoxContainer.new()
+	nr.add_theme_constant_override("separation", 8)
+	var first: LineEdit = LineEdit.new()
+	first.placeholder_text = "first name"
+	first.custom_minimum_size = Vector2(150, 44)
+	first.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var last: LineEdit = LineEdit.new()
+	last.placeholder_text = "last name"
+	last.custom_minimum_size = Vector2(150, 44)
+	last.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nr.add_child(first)
+	nr.add_child(last)
+	body.add_child(nr)
+	var ar: HBoxContainer = HBoxContainer.new()
+	ar.add_theme_constant_override("separation", 8)
+	var sex: OptionButton = OptionButton.new()
+	sex.add_item("female")
+	sex.add_item("male")
+	sex.custom_minimum_size = Vector2(140, 44)
+	ar.add_child(sex)
+	var al: Label = _label("Starting age", 18, TEXT)
+	al.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ar.add_child(al)
+	var age: SpinBox = SpinBox.new()
+	age.min_value = 0
+	age.max_value = 80
+	age.value = 25
+	age.custom_minimum_size = Vector2(110, 44)
+	ar.add_child(age)
+	body.add_child(ar)
+	body.add_child(_label("0 is a newborn. Under 18 you grow up in a family in town; under 10 you can roll your nature or spend points on it. At 18 and up you move to town. You pick the rest once you see the town.", 15, TEXT_2))
+	var warn: Label = _label("", 16, GOLD)
+	body.add_child(warn)
+	body.add_child(_menu_btn("Find a town", "A new town each time", func():
+		if first.text.strip_edges() == "":
+			warn.text = "Write your first name."
+			return
+		start_life({"want": {"first": first.text.strip_edges(), "last": last.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M", "age": int(age.value)}}), true))
 	body.add_child(_back())
 
 
@@ -990,7 +1028,10 @@ func start_life(extra: Dictionary) -> void:
 	var mode: Dictionary = {"start": "classic", "autonomous": true, "mayor_seed": randi() % 999999 + 1, "real_calendar": true,
 		"life": {"cid": -1, "cards": [], "lives": []}, "stop_level": int(main.settings.get("stop_level", 1))}
 	for k in extra:
-		mode[k] = extra[k]
+		if k != "want":
+			mode[k] = extra[k]
+	if extra.has("want"):
+		mode["life"]["want"] = extra["want"]
 	mode["start"] = "classic"
 	mode["autonomous"] = true
 	var cfg: Dictionary = {}

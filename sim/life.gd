@@ -282,7 +282,7 @@ static func resolve(w: LTWorld, card_id: int, key: String) -> Dictionary:
 ## All life actions come through here from the world's action list.
 static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 	if not is_on(w):
-		if ["pick", "newcomer", "baby"].has(str(a.get("do", ""))):
+		if ["pick", "newcomer", "baby", "child"].has(str(a.get("do", ""))):
 			pass
 		else:
 			return {"ok": false, "message": "You are not living as a Sim."}
@@ -295,6 +295,8 @@ static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 			return start(w, nc)
 		"baby":
 			return born(w, int(a["mother"]), str(a.get("first", "")), str(a.get("sex", "")))
+		"child":
+			return grow_into(w, int(a["parent"]), str(a.get("first", "")), str(a.get("sex", "")), int(a.get("age", 0)), a.get("traits", {}))
 		"card":
 			return resolve(w, int(a["card"]), str(a["key"]))
 		"apply":
@@ -1721,3 +1723,98 @@ static func act_b(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 		"volunteer":
 			return volunteer(w, c, str(a.get("what", "")))
 	return {"ok": false, "message": "Unknown life action."}
+
+
+# ---------------------------------------------------------------- a life of the player's making
+
+## Stat points a young child's player spends: the town's average is 50 a trait.
+const TRAIT_POINTS: int = 400
+const TRAIT_MIN: int = 10
+const TRAIT_MAX: int = 90
+
+const TRAIT_LABELS: Dictionary = {
+	"ambition": "Ambition", "risk": "Taste for risk", "discipline": "Discipline", "honesty": "Honesty",
+	"sociability": "Sociability", "intelligence": "Intelligence", "greed": "Greed", "kindness": "Kindness",
+}
+
+
+## A spread of stat points is fair when it spends no more than the allotment
+## and keeps every trait in range.
+static func points_ok(traits: Dictionary) -> String:
+	var total: int = 0
+	for k in LTPeople.TRAIT_KEYS:
+		if not traits.has(k):
+			return "Every trait needs a value."
+		var v: int = int(traits[k])
+		if v < TRAIT_MIN or v > TRAIT_MAX:
+			return "Each trait goes from %d to %d." % [TRAIT_MIN, TRAIT_MAX]
+		total += v
+	if total > TRAIT_POINTS:
+		return "That spends %d points; you have %d." % [total, TRAIT_POINTS]
+	return ""
+
+
+## Families a child of this age could belong to: a home in town and a parent
+## who was 18 to 44 when the child was born.
+static func child_families(w: LTWorld, age: int, n: int = 8) -> Array:
+	if age <= 0:
+		return baby_families(w, n)
+	var out: Array = []
+	var seen: Dictionary = {}
+	for p in w.citizens:
+		if out.size() >= n:
+			break
+		if not w.is_present(p) or LTJustice.in_jail(w, p) or seen.has(int(p["household"])):
+			continue
+		var at_birth: int = w.age_years(p) - age
+		if at_birth < 18 or at_birth > 44:
+			continue
+		var h: Dictionary = w.hh(int(p["household"]))
+		if int(h["lot"]) < 0 or not w.is_present(p) or w.household_adults(h).size() > 3:
+			continue
+		seen[int(p["household"])] = true
+		out.append(p)
+	return out
+
+
+## The player's own child Sim: born now, or a child of the chosen age who has
+## grown up with this family.
+static func grow_into(w: LTWorld, parent_id: int, first: String, sex: String, age: int, traits: Dictionary) -> Dictionary:
+	age = clampi(age, 0, 17)
+	if not traits.is_empty():
+		var why: String = points_ok(traits)
+		if why != "":
+			return {"ok": false, "message": why}
+		if age >= 10:
+			return {"ok": false, "message": "By 10 a child's nature is set; it rolls from the family."}
+	var p: Dictionary = w.cit(parent_id)
+	if not child_families(w, age, 100000).has(p):
+		return {"ok": false, "message": "Pick a family in town with a parent of the right age."}
+	var kid: Dictionary = {}
+	if age == 0:
+		var r: Dictionary = born(w, parent_id, first, sex)
+		if not bool(r["ok"]):
+			return r
+		kid = me(w)
+	else:
+		var sp: Dictionary = w.cit(int(p["spouse"]))
+		if not w.is_present(sp) or int(sp["household"]) != int(p["household"]):
+			sp = {}
+		var mom: Dictionary = p if str(p["sex"]) == "F" or sp.is_empty() else sp
+		var dad: Dictionary = sp if mom == p else p
+		var last: String = str(dad["last_name"]) if not dad.is_empty() else str(mom["last_name"])
+		kid = LTPeople.make_child(w, int(p["household"]), last, age, mom, dad)
+		if sex == "F" or sex == "M":
+			kid["sex"] = sex
+		if first.strip_edges() != "":
+			kid["first_name"] = first.strip_edges()
+		LTPeople._seed_finances(w, kid)
+		if LTCivic.has_service(w, "school") and str(kid["student"]) == "outside school":
+			kid["student"] = "town school"
+		kid["moved_in"] = 0
+		w.log_sim(kid, "Grew up in %s with %s." % [w.city["name"], w.full_name(mom) + (" and " + w.full_name(dad) if not dad.is_empty() and dad != mom else "")], true)
+		start(w, kid, true)
+	if not traits.is_empty():
+		for k in LTPeople.TRAIT_KEYS:
+			kid["traits"][k] = int(traits[k])
+	return {"ok": true, "message": "You are %s, %d, in %s." % [w.full_name(kid), age, w.city["name"]]}

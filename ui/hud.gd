@@ -1207,6 +1207,7 @@ func _welcome() -> void:
 
 func on_new_world() -> void:
 	inspect_kind = ""
+	_lp = {}
 	right.visible = false
 	# a town opens on its map with the welcome card; the Dashboard waits to be asked for
 	_collapsed = true
@@ -3183,7 +3184,7 @@ Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W
 A lit shop with crates in the window is doing fine. A dim one with a SALE sign is struggling. Boards over the windows mean it closed. Roads turn brown as they wear. Construction sites rise in stages. Clothes show work: blue commutes out of town, green works in a local shop, red owns one, navy works for the city, gold marks someone you are watching.
 
 [b]Living as a Sim[/b]
-Choose "Live a life" on the title screen to live one life in a town a Sim mayor runs. The town is made fresh and runs through its first three years while you watch the headlines (or press Arrive now), so you arrive to people with jobs, families and history, and businesses already open. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
+Choose "Live a life" on the title screen to live one life in a town a Sim mayor runs. The town is made fresh and runs through its first three years while you watch the headlines (or press Arrive now), so you arrive to people with jobs, families and history, and businesses already open. First you say who you are: your name and the age you arrive at. A child (under 18) is born into a family already living there that you choose; under 10 you either roll your nature by the dice or spend 400 points across the traits (10 to 90 each); from 10 on it is already set. Adults come as a newcomer with the schooling and skills you pick. You can also step into the life of someone already living there. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
 You can start as someone who lives here, be born into a family in town, or move in as someone you make: personality, schooling, what you are good at, and whether a spouse and kids come with you. A child's parents run the home; you choose how hard to study, what to do after school, a first job at 16, dropping out or a GED, and what comes at 18, including two years at the county college.
 Grown, you can date, propose, marry at the courthouse or with a wedding, decide when to try for children, and divorce. You can look at what business you could start and start it, then set pay, borrow, sell or close; when it loses money the hard calls come to you. The Town page lets you sign or start petitions, give to or start a charity, volunteer, and run for the town board or for mayor: file, knock on doors, buy signs. You have no mayor powers unless you win; then the Mayor's desk is yours.
 
@@ -4209,13 +4210,13 @@ func _life_act(a: Dictionary) -> Dictionary:
 	return r
 
 
-## Picking who to be, at the start of a life mode town.
-func show_life_pick() -> void:
+## The player's own new Sim, built over two steps: who, then where and how.
+var _lp: Dictionary = {}
+
+
+func _life_card_shell() -> VBoxContainer:
 	if life_pick_card != null and is_instance_valid(life_pick_card):
 		life_pick_card.queue_free()
-	main.set_speed(0)
-	notice.visible = false
-	var ww: LTWorld = w()
 	life_pick_card = PanelContainer.new()
 	life_pick_card.anchor_left = 0.5
 	life_pick_card.anchor_right = 0.5
@@ -4229,15 +4230,10 @@ func show_life_pick() -> void:
 	var outer: VBoxContainer = VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	life_pick_card.add_child(outer)
-	outer.add_child(_h("Who will you be in %s?" % ww.city["name"]))
-	var yrs: int = ww.day / 365
-	if yrs >= 1:
-		var nb: int = 0
-		for b in ww.businesses:
-			if str(b["status"]) == "open" and str(b["type"]) != "landlord":
-				nb += 1
-		outer.add_child(_lbl("%s has been going for %d %s: %d people, %d %s. The News tab has its story so far." % [ww.city["name"], yrs, "year" if yrs == 1 else "years", ww.residents(), nb, "business" if nb == 1 else "businesses"], 14, Color("e8c35a")))
-	outer.add_child(_lbl("Pick someone who lives here, be born into a family in town, or move to town as someone new. Your day runs on its own; the big decisions are yours. Mayor %s runs the town." % ww.player["name"], 14, Color("93a1b5")))
+	return outer
+
+
+func _life_scroll(outer: VBoxContainer) -> VBoxContainer:
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4246,6 +4242,59 @@ func show_life_pick() -> void:
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 6)
 	sc.add_child(vb)
+	return vb
+
+
+## Picking who to be, at the start of a life mode town.
+func show_life_pick() -> void:
+	main.set_speed(0)
+	notice.visible = false
+	var ww: LTWorld = w()
+	var want: Dictionary = ww.mode["life"].get("want", {})
+	if not want.is_empty() and _lp.is_empty():
+		_lp_new(str(want.get("first", "")), str(want.get("last", "")), str(want.get("sex", "F")), int(want.get("age", 25)))
+		_life_step2()
+		return
+	var outer: VBoxContainer = _life_card_shell()
+	outer.add_child(_h("Who will you be in %s?" % ww.city["name"]))
+	var yrs: int = ww.day / 365
+	if yrs >= 1:
+		var nb: int = 0
+		for b in ww.businesses:
+			if str(b["status"]) == "open" and str(b["type"]) != "landlord":
+				nb += 1
+		outer.add_child(_lbl("%s has been going for %d %s: %d people, %d %s. The News tab has its story so far. Mayor %s runs the town." % [ww.city["name"], yrs, "year" if yrs == 1 else "years", ww.residents(), nb, "business" if nb == 1 else "businesses", ww.player["name"]], 14, Color("e8c35a")))
+	var vb: VBoxContainer = _life_scroll(outer)
+	vb.add_child(_h("Your life"))
+	var nr: HBoxContainer = HBoxContainer.new()
+	nr.add_theme_constant_override("separation", 6)
+	var first: LineEdit = LineEdit.new()
+	first.placeholder_text = "first name"
+	first.text = str(_lp.get("first", ""))
+	first.custom_minimum_size = Vector2(130, 0)
+	var last: LineEdit = LineEdit.new()
+	last.placeholder_text = "last name"
+	last.text = str(_lp.get("last", ""))
+	last.custom_minimum_size = Vector2(130, 0)
+	var sex: OptionButton = _opt(["female", "male"], 0 if str(_lp.get("sex", "F")) == "F" else 1, func(_i): pass)
+	var age: SpinBox = SpinBox.new()
+	age.min_value = 0
+	age.max_value = 80
+	age.value = int(_lp.get("age", 25))
+	nr.add_child(first)
+	nr.add_child(last)
+	nr.add_child(sex)
+	nr.add_child(_lbl("Age"))
+	nr.add_child(age)
+	vb.add_child(nr)
+	vb.add_child(_lbl("Under 18 you belong to a family in town and take its name. Under 10 you can roll your nature or spend points on it. Older, your nature is what life has made it. At 18 and up you move to town.", 13, Color("93a1b5")))
+	vb.add_child(_btn("Continue", func():
+		if first.text.strip_edges() == "":
+			show_toast("Write a first name.")
+			return
+		_lp_new(first.text.strip_edges(), last.text.strip_edges(), "F" if sex.selected == 0 else "M", int(age.value))
+		_life_step2()))
+	vb.add_child(_h("Or be someone who already lives here"))
 	for c in LTLife.candidates(ww, 10):
 		var h: Dictionary = ww.hh(int(c["household"]))
 		var row: HBoxContainer = HBoxContainer.new()
@@ -4259,103 +4308,155 @@ func show_life_pick() -> void:
 		var pid: int = int(c["id"])
 		row.add_child(_btn("Be this person", func(): _life_begin({"do": "pick", "cid": pid})))
 		vb.add_child(row)
-	_life_pick_baby(vb, ww)
-	_life_pick_new(vb)
 
 
-## Be born into a family in town.
-func _life_pick_baby(vb: VBoxContainer, ww: LTWorld) -> void:
-	vb.add_child(_h("Or be born here"))
-	vb.add_child(_lbl("Start as a newborn. Your parents raise you; you decide how hard to study, what to do after school, your first job, and what comes at 18.", 13, Color("93a1b5")))
-	var nr: HBoxContainer = HBoxContainer.new()
-	nr.add_theme_constant_override("separation", 6)
-	nr.add_child(_lbl("Name"))
-	var first: LineEdit = LineEdit.new()
-	first.placeholder_text = "parents pick"
-	first.custom_minimum_size = Vector2(130, 0)
-	nr.add_child(first)
-	var sex: OptionButton = _opt(["girl", "boy"], 0, func(_i): pass)
-	nr.add_child(sex)
-	vb.add_child(nr)
-	for m in LTLife.baby_families(ww, 6):
-		var h: Dictionary = ww.hh(int(m["household"]))
-		var sp: Dictionary = ww.cit(int(m["spouse"]))
-		var kids: int = 0
-		for k in m["children"]:
-			if ww.is_present(ww.cit(int(k))) and ww.age_years(ww.cit(int(k))) < 18:
-				kids += 1
-		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var who: String = ww.full_name(m) + (" and " + ww.full_name(sp) if ww.is_present(sp) else ", not married")
-		var info: Label = _lbl("%s. %s, %s. %s." % [who, "Owns a house" if str(h["tenure"]) == "own" else "Rents", _sim_doing(m).to_lower(), "No other children" if kids == 0 else "%d %s at home" % [kids, "child" if kids == 1 else "children"]], 14)
-		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var mid: int = int(m["id"])
-		row.add_child(_btn("Be born here", func(): _life_begin({"do": "baby", "mother": mid, "first": first.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M"})))
-		vb.add_child(row)
+func _lp_new(first: String, last: String, sex: String, age: int) -> void:
+	var tr: Dictionary = {}
+	for k in LTPeople.TRAIT_KEYS:
+		tr[k] = LTLife.TRAIT_POINTS / LTPeople.TRAIT_KEYS.size()
+	_lp = {"first": first, "last": last, "sex": sex, "age": clampi(age, 0, 80), "family": -1, "nature": "roll", "traits": tr,
+		"school": 1, "focus": 0, "with": 0, "work": 0}
 
 
-## Make someone new who moves to town.
-func _life_pick_new(vb: VBoxContainer) -> void:
-	vb.add_child(_h("Or move to town as someone new"))
-	var nr: HBoxContainer = HBoxContainer.new()
-	nr.add_theme_constant_override("separation", 6)
-	var first: LineEdit = LineEdit.new()
-	first.text = "Sam"
-	first.custom_minimum_size = Vector2(110, 0)
-	var last: LineEdit = LineEdit.new()
-	last.text = "Carter"
-	last.custom_minimum_size = Vector2(110, 0)
-	var sex: OptionButton = _opt(["woman", "man"], 0, func(_i): pass)
-	var age: SpinBox = SpinBox.new()
-	age.min_value = 18
-	age.max_value = 80
-	age.value = 27
-	nr.add_child(first)
-	nr.add_child(last)
-	nr.add_child(sex)
-	nr.add_child(_lbl("Age"))
-	nr.add_child(age)
-	vb.add_child(nr)
+func _lp_spent() -> int:
+	var t: int = 0
+	for k in _lp["traits"]:
+		t += int(_lp["traits"][k])
+	return t
+
+
+## Step two: a family for a child, a nature for a young one, a background for a grown up.
+func _life_step2() -> void:
+	var ww: LTWorld = w()
+	var age: int = int(_lp["age"])
+	var outer: VBoxContainer = _life_card_shell()
+	var nm: String = str(_lp["first"]) + ((" " + str(_lp["last"])) if age >= 18 and str(_lp["last"]) != "" else "")
+	outer.add_child(_h("%s, %s" % [nm, "a newborn" if age == 0 else "%d" % age]))
+	var vb: VBoxContainer = _life_scroll(outer)
+	if age < 18:
+		vb.add_child(_h("Your family"))
+		vb.add_child(_lbl("A home in %s with a parent who was 18 to 44 when you were born. You take the family's last name." % ww.city["name"], 13, Color("93a1b5")))
+		var fams: Array = LTLife.child_families(ww, age, 8)
+		if fams.is_empty():
+			vb.add_child(_lbl("No family in town fits that age. Try another age.", 14))
+		for p in fams:
+			var h: Dictionary = ww.hh(int(p["household"]))
+			var sp: Dictionary = ww.cit(int(p["spouse"]))
+			var kids: int = 0
+			for k in h["members"]:
+				if ww.age_years(ww.cit(int(k))) < 18:
+					kids += 1
+			var who: String = ww.full_name(p) + (" and " + ww.full_name(sp) if ww.is_present(sp) and int(sp["household"]) == int(h["id"]) else ", not married")
+			var row: HBoxContainer = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			var info: Label = _lbl("%s. %s, %s. %s." % [who, "Owns a house" if str(h["tenure"]) == "own" else "Rents", _sim_doing(p).to_lower(), "No other children" if kids == 0 else "%d %s at home" % [kids, "child" if kids == 1 else "children"]], 14)
+			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(info)
+			var pid: int = int(p["id"])
+			var b: Button = _btn("Chosen" if int(_lp["family"]) == pid else "Choose", func():
+				_lp["family"] = pid
+				_life_step2())
+			b.toggle_mode = true
+			b.button_pressed = int(_lp["family"]) == pid
+			row.add_child(b)
+			vb.add_child(row)
+	if age < 10:
+		vb.add_child(_h("Your nature"))
+		var nr: HBoxContainer = HBoxContainer.new()
+		nr.add_theme_constant_override("separation", 6)
+		for m in [["roll", "Roll the dice"], ["points", "Spend %d points" % LTLife.TRAIT_POINTS]]:
+			var key: String = str(m[0])
+			var b2: Button = _btn(str(m[1]), func():
+				_lp["nature"] = key
+				_life_step2())
+			b2.toggle_mode = true
+			b2.button_pressed = str(_lp["nature"]) == key
+			nr.add_child(b2)
+		vb.add_child(nr)
+		if str(_lp["nature"]) == "roll":
+			vb.add_child(_lbl("Half from your parents, half chance, the way it goes for anyone.", 13, Color("93a1b5")))
+		else:
+			var left: int = LTLife.TRAIT_POINTS - _lp_spent()
+			vb.add_child(_lbl("Points left: %d. Each trait from %d to %d; the town's average is 50. Greed and risk cost points like the rest." % [left, LTLife.TRAIT_MIN, LTLife.TRAIT_MAX], 14, Color("e8c35a") if left > 0 else Color("93a1b5")))
+			var g: GridContainer = GridContainer.new()
+			g.columns = 4
+			g.add_theme_constant_override("h_separation", 8)
+			for k in LTPeople.TRAIT_KEYS:
+				var kk: String = str(k)
+				var l: Label = _lbl(str(LTLife.TRAIT_LABELS[kk]), 14)
+				l.custom_minimum_size = Vector2(150, 0)
+				g.add_child(l)
+				g.add_child(_btn("-5", func():
+					_lp["traits"][kk] = maxi(LTLife.TRAIT_MIN, int(_lp["traits"][kk]) - 5)
+					_life_step2()))
+				var v: Label = _lbl(str(int(_lp["traits"][kk])), 16)
+				v.custom_minimum_size = Vector2(40, 0)
+				v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				g.add_child(v)
+				g.add_child(_btn("+5", func():
+					var room: int = LTLife.TRAIT_POINTS - _lp_spent()
+					_lp["traits"][kk] = mini(LTLife.TRAIT_MAX, int(_lp["traits"][kk]) + mini(5, room))
+					_life_step2()))
+			vb.add_child(g)
+	elif age < 18:
+		vb.add_child(_lbl("By %d your nature is set: half from your parents, half what life has made it." % age, 13, Color("93a1b5")))
+	if age >= 18:
+		_life_adult_opts(vb)
+	var row2: HBoxContainer = HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 8)
+	row2.add_child(_btn("Back", func():
+		w().mode["life"].erase("want")
+		show_life_pick()))
+	row2.add_child(_big(_btn("Begin this life", func(): _life_begin_mine())))
+	outer.add_child(row2)
+
+
+func _life_adult_opts(vb: VBoxContainer) -> void:
+	vb.add_child(_h("Moving to town"))
 	var g: GridContainer = GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 6)
 	vb.add_child(g)
-	var pre_keys: Array = LTLife.PRESETS.keys()
-	g.add_child(_lbl("Personality"))
-	var pre: OptionButton = _opt(pre_keys.map(func(k): return str(LTLife.PRESETS[k]["label"])), 0, func(_i): pass)
-	pre.custom_minimum_size = Vector2(300, 0)
-	g.add_child(pre)
-	var sch_keys: Array = LTLife.SCHOOLING.keys()
-	g.add_child(_lbl("Schooling"))
-	var sch: OptionButton = _opt(sch_keys.map(func(k): return str(LTLife.SCHOOLING[k]["label"])), 1, func(_i): pass)
-	sch.custom_minimum_size = Vector2(300, 0)
-	g.add_child(sch)
+	var rows: Array = [
+		["Schooling", "school", LTLife.SCHOOLING.keys().map(func(k): return str(LTLife.SCHOOLING[k]["label"]))],
+		["Good at", "focus", (["none"] + LTPeople.SKILL_KEYS).map(func(k): return "nothing in particular" if k == "none" else str(k))],
+		["Moving with", "with", ["nobody", "a spouse", "a spouse and kids"]],
+		["Work", "work", ["keep a job in the next town", "look for work here"]],
+	]
+	for r in rows:
+		g.add_child(_lbl(str(r[0])))
+		var key: String = str(r[1])
+		var o: OptionButton = _opt(r[2], int(_lp[key]), func(i): _lp[key] = i)
+		o.custom_minimum_size = Vector2(300, 0)
+		g.add_child(o)
+	vb.add_child(_lbl("Your nature rolls as anyone's does. Savings, credit and debts are what is usual for that age and schooling; a degree often comes with a student loan. You rent whatever is free.", 13, Color("93a1b5")))
+
+
+func _life_begin_mine() -> void:
+	var age: int = int(_lp["age"])
+	if age < 18:
+		if int(_lp["family"]) < 0:
+			show_toast("Choose a family first.")
+			return
+		var a: Dictionary = {"do": "child", "parent": int(_lp["family"]), "first": str(_lp["first"]), "sex": str(_lp["sex"]), "age": age}
+		if age < 10 and str(_lp["nature"]) == "points":
+			a["traits"] = _lp["traits"].duplicate()
+		_life_begin(a)
+		return
+	var sch: Array = LTLife.SCHOOLING.keys()
 	var skills: Array = ["none"] + LTPeople.SKILL_KEYS
-	g.add_child(_lbl("Good at"))
-	var focus: OptionButton = _opt(skills.map(func(k): return "nothing in particular" if k == "none" else str(k)), 0, func(_i): pass)
-	focus.custom_minimum_size = Vector2(300, 0)
-	g.add_child(focus)
-	var fams: Array = ["single", "couple", "family"]
-	g.add_child(_lbl("Moving with"))
-	var fam: OptionButton = _opt(["nobody", "a spouse", "a spouse and kids"], 0, func(_i): pass)
-	fam.custom_minimum_size = Vector2(300, 0)
-	g.add_child(fam)
-	g.add_child(_lbl("Work"))
-	var work: OptionButton = _opt(["keep a job in the next town", "look for work here"], 0, func(_i): pass)
-	work.custom_minimum_size = Vector2(300, 0)
-	g.add_child(work)
-	vb.add_child(_lbl("Savings, credit and debts are what is usual for that age and schooling; a degree often comes with a student loan. You rent whatever is free.", 13, Color("93a1b5")))
-	vb.add_child(_btn("Move to town", func(): _life_begin({"do": "newcomer", "first": first.text.strip_edges(), "last": last.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M", "age": int(age.value),
-		"opts": {"preset": str(pre_keys[pre.selected]), "school": str(sch_keys[sch.selected]), "focus": str(skills[focus.selected]), "family": str(fams[fam.selected]), "work": "looking" if work.selected == 1 else "job"}})))
+	_life_begin({"do": "newcomer", "first": str(_lp["first"]), "last": str(_lp["last"]), "sex": str(_lp["sex"]), "age": age,
+		"opts": {"school": str(sch[int(_lp["school"])]), "focus": str(skills[int(_lp["focus"])]), "family": ["single", "couple", "family"][int(_lp["with"])], "work": "looking" if int(_lp["work"]) == 1 else "job"}})
 
 
 func _life_begin(a: Dictionary) -> void:
 	var r: Dictionary = _life_act(a)
 	if not bool(r["ok"]):
 		return
+	_lp = {}
+	w().mode["life"].erase("want")
 	if life_pick_card != null and is_instance_valid(life_pick_card):
 		life_pick_card.queue_free()
 	main.follow_sim(LTLife.cid(w()))
