@@ -314,7 +314,7 @@ static func buy(w: LTWorld, h: Dictionary, head: Dictionary, l: Dictionary, pick
 static func _night_flight(w: LTWorld) -> void:
 	for h in w.households:
 		var adults: Array = w.household_adults(h)
-		if adults.is_empty() or LTLife.in_house(w, h):
+		if adults.is_empty() or LTLife.lives_in(w, h):
 			continue
 		var head: Dictionary = adults[0]
 		var stress: float = 0.0

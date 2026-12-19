@@ -52,8 +52,17 @@ static func plays(w: LTWorld, c: Dictionary) -> bool:
 	return is_on(w) and not c.is_empty() and int(c["id"]) == cid(w)
 
 
-## The household the player decides for.
+## The household the player decides for. A child lives under the parents' roof
+## and the parents decide about the home until the Sim is grown.
 static func in_house(w: LTWorld, h: Dictionary) -> bool:
+	if not is_on(w):
+		return false
+	var c: Dictionary = me(w)
+	return not c.is_empty() and int(c["household"]) == int(h["id"]) and w.age_years(c) >= 18
+
+
+## The household the player's Sim lives in, at any age.
+static func lives_in(w: LTWorld, h: Dictionary) -> bool:
 	if not is_on(w):
 		return false
 	var c: Dictionary = me(w)
@@ -107,8 +116,8 @@ static func _has_kids(w: LTWorld, c: Dictionary) -> bool:
 	return false
 
 
-static func start(w: LTWorld, c: Dictionary) -> Dictionary:
-	if not w.is_present(c) or w.age_years(c) < 18:
+static func start(w: LTWorld, c: Dictionary, child_ok: bool = false) -> Dictionary:
+	if not w.is_present(c) or (w.age_years(c) < 18 and not child_ok):
 		return {"ok": false, "message": "Pick an adult who lives in town."}
 	var lives: Array = []
 	if w.mode.has("life"):
@@ -116,6 +125,11 @@ static func start(w: LTWorld, c: Dictionary) -> Dictionary:
 	w.mode["life"] = {"cid": int(c["id"]), "since": w.day, "cards": [], "next_card": 0, "goals": [], "searching": str(c["job"]["kind"]) == "none" and not bool(c["retired"]),
 		"applied": {}, "last_raise_ask": -9999, "last_short_card": -9999, "retire_asked": -9999, "lives": lives, "ended": false, "listing": -1}
 	w.mode["life"]["lives"].append({"cid": int(c["id"]), "from": w.day, "to": -1})
+	if w.age_years(c) < 18:
+		w.mode["life"]["searching"] = false
+	# the mayor's desk goes with the Sim who holds the office
+	if bool(w.player.get("player_took_over", false)) and bool(w.player.get("sim_mayor", false)) and LTGov.mayor_citizen(w) != int(c["id"]) and bool(w.mode.get("autonomous", false)):
+		w.player["player_took_over"] = false
 	if not w.watch_list.has(int(c["id"])):
 		w.watch_list.append(int(c["id"]))
 	w.log_sim(c, "You are living this life now.", true)
@@ -124,16 +138,24 @@ static func start(w: LTWorld, c: Dictionary) -> Dictionary:
 
 ## Someone new moves to town: one adult with the savings and credit history a
 ## person of that age usually has, renting whatever is free.
-static func newcomer(w: LTWorld, first: String, last: String, sex: String, age: int) -> Dictionary:
+static func newcomer(w: LTWorld, first: String, last: String, sex: String, age: int, opts: Dictionary = {}) -> Dictionary:
 	var hid: int = w.households.size()
 	var h: Dictionary = {"id": hid, "members": [], "lot": -1, "unit": -1, "tenure": "none", "rent": 0, "rent_late": 0, "mortgage": -1, "pantry": 7.0, "car": true, "moved_in": w.day, "last_grocery": "", "shop_habit": -1, "evicted_day": -1}
 	w.households.append(h)
 	var c: Dictionary = LTPeople.make_adult(w, hid, last if last != "" else "Carter", sex, clampi(age, 18, 80))
 	if first != "":
 		c["first_name"] = first
+	_shape(w, c, opts)
 	LTPeople._seed_finances(w, c)
+	_school_debt(w, c, str(opts.get("school", "")))
+	var family: String = str(opts.get("family", "single"))
+	if family == "couple" or family == "family":
+		_bring_family(w, c, h, family == "family", str(opts.get("partner_sex", "")))
 	if w.age_years(c) >= 65:
 		c["retired"] = true
+	elif str(opts.get("work", "job")) == "looking":
+		LTPeople.clear_job(w, c)
+		c["days_unemployed"] = 0
 	else:
 		var j: Dictionary = LTPeople.pick_outside_job(w, c)
 		LTPeople.set_job(w, c, "outside", -1, str(j["title"]), LTPeople._outside_wage(w, c, j), str(j["skill"]))
@@ -153,12 +175,12 @@ static func newcomer(w: LTWorld, first: String, last: String, sex: String, age: 
 
 # ---------------------------------------------------------------- decision cards
 
-static func add_card(w: LTWorld, kind: String, title: String, text: String, options: Array) -> void:
+static func add_card(w: LTWorld, kind: String, title: String, text: String, options: Array, data: Dictionary = {}) -> void:
 	var lf: Dictionary = L(w)
 	for k in lf["cards"]:
 		if str(k["kind"]) == kind:
 			return
-	var card: Dictionary = {"id": int(lf["next_card"]), "kind": kind, "title": title, "text": text, "options": options, "day": w.day}
+	var card: Dictionary = {"id": int(lf["next_card"]), "kind": kind, "title": title, "text": text, "options": options, "day": w.day, "data": data}
 	lf["next_card"] = int(lf["next_card"]) + 1
 	lf["cards"].append(card)
 	w.chronicle_add("Decision for you: %s" % title, "life", false, [cid(w)])
@@ -167,6 +189,11 @@ static func add_card(w: LTWorld, kind: String, title: String, text: String, opti
 ## Weekly, in place of the AI's own weekly decision for this Sim.
 static func weekly(w: LTWorld, c: Dictionary) -> void:
 	var lf: Dictionary = L(w)
+	_ged_check(w, c)
+	if w.age_years(c) < 18:
+		_childhood(w, c)
+		if w.age_years(c) < 16:
+			return
 	var kind: String = str(c["job"]["kind"])
 	if kind == "none" and bool(lf["searching"]) and not bool(c["retired"]):
 		LTPeople._job_search(w, c)
@@ -174,7 +201,7 @@ static func weekly(w: LTWorld, c: Dictionary) -> void:
 			lf["searching"] = false
 	# a month that runs short before payday
 	var h: Dictionary = w.hh(int(c["household"]))
-	if w.cash(c) < LTPeople.monthly_bills(w, h) / 3 and float(c["needs"]["money_security"]) < 35.0 and w.day - int(lf["last_short_card"]) > 45:
+	if w.age_years(c) >= 18 and w.cash(c) < LTPeople.monthly_bills(w, h) / 3 and float(c["needs"]["money_security"]) < 35.0 and w.day - int(lf["last_short_card"]) > 45:
 		lf["last_short_card"] = w.day
 		var opts: Array = [["tough", "Cut back and get by", "Skip the extras. Mood and fun take a hit, nothing is owed."]]
 		if LTFinance.open_card_room(w, c) > 0:
@@ -237,12 +264,16 @@ static func resolve(w: LTWorld, card_id: int, key: String) -> Dictionary:
 				msg = "You keep working."
 		"heir":
 			var h: Dictionary = w.cit(int(key))
+			if not w.is_present(h):
+				return {"ok": true, "message": "Done."}
 			if w.is_present(h) and int(h["id"]) != cid(w):
 				for x in lf["lives"]:
 					if int(x["cid"]) == cid(w) and int(x["to"]) < 0:
 						x["to"] = w.day
 				start(w, h)
 			msg = "You go on as %s." % w.full_name(h)
+		_:
+			return resolve_b(w, c, card, key)
 	return {"ok": true, "message": msg}
 
 
@@ -251,7 +282,7 @@ static func resolve(w: LTWorld, card_id: int, key: String) -> Dictionary:
 ## All life actions come through here from the world's action list.
 static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 	if not is_on(w):
-		if str(a.get("do", "")) == "pick" or str(a.get("do", "")) == "newcomer":
+		if ["pick", "newcomer", "baby"].has(str(a.get("do", ""))):
 			pass
 		else:
 			return {"ok": false, "message": "You are not living as a Sim."}
@@ -260,8 +291,10 @@ static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 		"pick":
 			return start(w, w.cit(int(a["cid"])))
 		"newcomer":
-			var nc: Dictionary = newcomer(w, str(a.get("first", "")), str(a.get("last", "")), str(a.get("sex", "F")), int(a.get("age", 30)))
+			var nc: Dictionary = newcomer(w, str(a.get("first", "")), str(a.get("last", "")), str(a.get("sex", "F")), int(a.get("age", 30)), a.get("opts", {}))
 			return start(w, nc)
+		"baby":
+			return born(w, int(a["mother"]), str(a.get("first", "")), str(a.get("sex", "")))
 		"card":
 			return resolve(w, int(a["card"]), str(a["key"]))
 		"apply":
@@ -314,7 +347,7 @@ static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 					return {"ok": true, "message": "Dropped the goal: %s." % GOALS[g]}
 			gl.append({"key": g, "set": w.day, "done": -1, "start_wage": int(c["job"]["daily_wage"])})
 			return {"ok": true, "message": "New goal: %s." % GOALS[g]}
-	return {"ok": false, "message": "Unknown life action."}
+	return act_b(w, c, a)
 
 
 ## Every job in town that is hiring, and the city's open jobs.
@@ -336,6 +369,8 @@ static func apply_for(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 	var key: String = "%s:%d" % [str(a["employer_kind"]), int(a["id"])]
 	if w.day - int(lf["applied"].get(key, -9999)) < 30:
 		return {"ok": false, "message": "You applied there less than a month ago. They have your application."}
+	if w.age_years(c) < 16:
+		return {"ok": false, "message": "You have to be 16 to take a job."}
 	if w.age_years(c) >= 18 and str(c["job"]["kind"]) == "owner":
 		return {"ok": false, "message": "You run your own business."}
 	var op: Dictionary = {}
@@ -679,6 +714,7 @@ static func monthly(w: LTWorld) -> void:
 	var c: Dictionary = me(w)
 	if w.is_present(c):
 		_sale_check(w, c)
+		_life_month(w, c)
 
 
 ## When the Sim dies or leaves, the player goes on as family: the spouse first,
@@ -716,3 +752,972 @@ static func on_gone(w: LTWorld, c: Dictionary, why: String) -> void:
 	# until the player picks, the first heir is played
 	start(w, heirs[0])
 	add_card(w, "heir", "%s %s" % [w.full_name(c), why], "Your life goes on through your family. Who do you go on as?", opts)
+
+
+# ================================================================ part b: a whole life
+
+## Ways a newcomer can be: a few traits pushed one way. Everything else rolls as
+## it does for anyone, so no two newcomers are the same.
+const PRESETS: Dictionary = {
+	"average": {"label": "A bit of everything", "t": {}},
+	"steady": {"label": "Steady and careful", "t": {"discipline": 76, "honesty": 72, "risk": 28}},
+	"go_getter": {"label": "Go getter", "t": {"ambition": 82, "risk": 66, "discipline": 62}},
+	"people": {"label": "People person", "t": {"sociability": 85, "kindness": 72}},
+	"brain": {"label": "Book smart", "t": {"intelligence": 84, "discipline": 64, "sociability": 38}},
+	"free": {"label": "Free spirit", "t": {"risk": 78, "discipline": 32, "sociability": 66}},
+}
+
+const SCHOOLING: Dictionary = {
+	"dropout": {"label": "Left high school", "edu": 32.0},
+	"high_school": {"label": "High school diploma", "edu": 52.0},
+	"trade": {"label": "Trade school certificate", "edu": 58.0},
+	"some_college": {"label": "Some college", "edu": 64.0},
+	"degree": {"label": "Four year degree", "edu": 80.0},
+}
+
+const ACTIVITIES: Dictionary = {
+	"team": "a school sports team",
+	"band": "the school band",
+	"4h": "4-H",
+	"none": "nothing after school",
+}
+
+## County college: an associate degree in two years, about $4,600 a year in tuition.
+const COLLEGE_TERM: int = 230000
+const COLLEGE_DAYS: int = 640
+const GED_FEE: int = 15000
+const GED_DAYS: int = 90
+const DIVORCE_FEE: int = 200000
+const COURTHOUSE_FEE: int = 15000
+const WEDDING_COST: int = 900000
+const CAMPAIGN_AD: int = 60000
+const DATE_MONTHLY: int = 8000
+
+
+# ---------------------------------------------------------------- a newcomer of the player's making
+
+static func _shape(w: LTWorld, c: Dictionary, opts: Dictionary) -> void:
+	var t: Dictionary = c["traits"]
+	var pre: Dictionary = PRESETS.get(str(opts.get("preset", "average")), PRESETS["average"])
+	for k in pre["t"]:
+		t[k] = clampi(int(pre["t"][k]) + w.rng.randi_range(-6, 6), 2, 98)
+	var own: Dictionary = opts.get("traits", {})
+	for k in own:
+		if LTPeople.TRAIT_KEYS.has(str(k)):
+			t[str(k)] = clampi(int(own[k]), 2, 98)
+	var sch: String = str(opts.get("school", ""))
+	if SCHOOLING.has(sch):
+		var before: float = float(c["education"])
+		c["education"] = clampf(float(SCHOOLING[sch]["edu"]) + w.rng.randf_range(-4.0, 4.0) + float(int(t["intelligence"]) - 50) * 0.1, 10.0, 95.0)
+		for k in LTPeople.SKILL_KEYS:
+			c["skills"][k] = clampf(float(c["skills"][k]) + (float(c["education"]) - before) * 0.12, 0.0, 95.0)
+		c["student"] = "dropout" if sch == "dropout" else "graduated"
+	var focus: String = str(opts.get("focus", ""))
+	if LTPeople.SKILL_KEYS.has(focus):
+		var add: float = 22.0 + (12.0 if sch == "trade" else 0.0) + minf(15.0, float(w.age_years(c) - 18) * 0.6)
+		c["skills"][focus] = clampf(float(c["skills"][focus]) + add, 0.0, 92.0)
+
+
+## A degree usually comes with a loan still being paid off.
+static func _school_debt(w: LTWorld, c: Dictionary, sch: String) -> void:
+	var age: int = w.age_years(c)
+	var owed: float = 0.0
+	if sch == "degree" and age < 45 and w.rng.randf() < 0.6:
+		owed = 29000.0 * clampf(1.0 - float(age - 22) / 20.0, 0.1, 1.0)
+	elif sch == "some_college" and age < 40 and w.rng.randf() < 0.45:
+		owed = 9000.0 * clampf(1.0 - float(age - 20) / 15.0, 0.1, 1.0)
+	if owed >= 500.0:
+		LTFinance.new_debt(w, "p", int(c["id"]), "college", -1, "student_loan", LTMoney.dollars(owed), 0.055, 120, "", -1, [])
+		LTFinance.refresh_score(w, c)
+
+
+## A spouse, and children if asked, who move in with the newcomer.
+static func _bring_family(w: LTWorld, c: Dictionary, h: Dictionary, kids: bool, partner_sex: String) -> void:
+	var age: int = w.age_years(c)
+	var ps: String = partner_sex if partner_sex == "F" or partner_sex == "M" else ("M" if str(c["sex"]) == "F" else "F")
+	var sp: Dictionary = LTPeople.make_adult(w, int(h["id"]), str(c["last_name"]), ps, clampi(age + w.rng.randi_range(-4, 4), 18, 85))
+	LTPeople._seed_finances(w, sp)
+	c["spouse"] = int(sp["id"])
+	sp["spouse"] = int(c["id"])
+	LTPeople._relate(c, sp, "spouse", 78.0, 85.0)
+	LTPeople._relate(sp, c, "spouse", 78.0, 85.0)
+	if not kids:
+		return
+	var young: int = mini(age, w.age_years(sp))
+	if young < 21:
+		return
+	var mom: Dictionary = c if str(c["sex"]) == "F" else sp
+	var dad: Dictionary = sp if mom == c else c
+	var n: int = 1 if young < 26 else w.rng.randi_range(1, 3)
+	for i in n:
+		var kage: int = clampi(w.rng.randi_range(0, mini(17, young - 20)), 0, 17)
+		var kid: Dictionary = LTPeople.make_child(w, int(h["id"]), str(c["last_name"]), kage, mom, dad)
+		LTPeople._seed_finances(w, kid)
+
+
+# ---------------------------------------------------------------- born in town
+
+## Families a baby could be born into: a mother in town of an age to have one,
+## with a home.
+static func baby_families(w: LTWorld, n: int = 10) -> Array:
+	var out: Array = []
+	for m in w.citizens:
+		if out.size() >= n:
+			break
+		if not w.is_present(m) or str(m["sex"]) != "F" or w.age_years(m) < 19 or w.age_years(m) > 42:
+			continue
+		var h: Dictionary = w.hh(int(m["household"]))
+		if int(h["lot"]) < 0 or LTJustice.in_jail(w, m) or not m.get("pregnant", {}).is_empty():
+			continue
+		out.append(m)
+	return out
+
+
+static func born(w: LTWorld, mother_id: int, first: String, sex: String) -> Dictionary:
+	var m: Dictionary = w.cit(mother_id)
+	if not baby_families(w, 100000).has(m):
+		return {"ok": false, "message": "Pick a mother in town who has a home."}
+	var sp: Dictionary = w.cit(int(m["spouse"]))
+	if not w.is_present(sp):
+		sp = {}
+	var baby: Dictionary = LTPeople.give_birth(w, m, sp, sex, first.strip_edges())
+	m["needs"]["family"] = minf(100.0, float(m["needs"]["family"]) + 20.0)
+	var r: Dictionary = start(w, baby, true)
+	r["message"] = "You were born: %s, to %s." % [w.full_name(baby), w.full_name(m) + (" and " + w.full_name(sp) if not sp.is_empty() else "")]
+	return r
+
+
+# ---------------------------------------------------------------- growing up
+
+static func _childhood(w: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = L(w)
+	var age: int = w.age_years(c)
+	var yr: int = LTCalendar.year(w.day)
+	var st: String = str(c["student"])
+	# each school year starts in August with how hard to study
+	if age >= 6 and st != "dropout" and st != "graduated" and LTCalendar.month_index(w.day) == 7 and int(lf.get("study_year", -1)) != yr:
+		lf["study_year"] = yr
+		add_card(w, "study", "A new school year", "You start %s. Your education is %d. How hard will you study this year?" % [_grade(age), int(c["education"])],
+			[["hard", "Study hard", "About 30% more learned. Less fun, more tired."], ["balanced", "Keep a balance", "Do the work and still have a life."], ["coast", "Coast", "Learn less and have more fun."]])
+	# at 12 and each fall after, something after school
+	if age >= 12 and st != "dropout" and LTCalendar.month_index(w.day) == 8 and int(lf.get("activity_year", -1)) != yr:
+		lf["activity_year"] = yr
+		var opts: Array = [["team", "Join a sports team", "Friends, fun and fitness. Practice most days."], ["band", "Join the band", "Friends and a skill that lasts."]]
+		opts.append(["4h", "Join 4-H", "Raise an animal or a garden; learn farming."])
+		opts.append(["none", "Nothing after school", "More time at home."])
+		add_card(w, "activity", "After school", "Now: %s. What do you want to do after school this year?" % ACTIVITIES.get(str(c.get("activity", "none")), "nothing after school"), opts)
+	# at 16, a first job
+	if age >= 16 and str(c["job"]["kind"]) == "none" and not bool(lf.get("teen_job_asked", false)):
+		lf["teen_job_asked"] = true
+		add_card(w, "teen_job", "Old enough to work", "At 16 you can take a part time job in town. Look on the Work page for openings, or keep your time for school.", [["look", "Look for work", "Check the openings each week."], ["later", "Not now", "School comes first."]])
+
+
+static func _grade(age: int) -> String:
+	if age <= 5:
+		return "kindergarten"
+	var g: int = age - 5
+	if g >= 13:
+		return "your last year of high school"
+	var suf: String = "th"
+	if g == 1:
+		suf = "st"
+	elif g == 2:
+		suf = "nd"
+	elif g == 3:
+		suf = "rd"
+	return "%d%s grade" % [g, suf]
+
+
+## Called on the 18th birthday.
+static func grown(w: LTWorld, c: Dictionary) -> void:
+	if not plays(w, c):
+		return
+	c.erase("study_effort")
+	c.erase("activity")
+	var got: String = "graduated from high school" if str(c["student"]) == "graduated" else "did not finish high school"
+	add_card(w, "grown", "You are 18", "You %s with an education of %d. What next?" % [got, int(c["education"])],
+		[["work", "Look for work", "Full time, here or out of town."], ["college", "County college", "Two years for an associate degree, about %s a year. Loans if needed." % LTMoney.fmt(COLLEGE_TERM * 2)], ["home", "Take some time", "Stay at home for now."]])
+
+
+static func start_college(w: LTWorld, c: Dictionary, skill: String) -> Dictionary:
+	if not c.get("college", {}).is_empty():
+		return {"ok": false, "message": "You are already in college."}
+	if str(c["student"]) != "graduated":
+		return {"ok": false, "message": "College takes a high school diploma or a GED."}
+	if not LTPeople.SKILL_KEYS.has(skill):
+		skill = "management"
+	var how: String = _pay_term(w, c)
+	c["college"] = {"skill": skill, "start": w.day, "until": w.day + COLLEGE_DAYS, "paid_terms": 1}
+	w.log_sim(c, "Started at the county college, studying for an associate degree in %s. First year paid with %s." % [skill, how], true)
+	return {"ok": true, "message": "You start county college in %s, paid with %s." % [skill, how]}
+
+
+## A year of tuition: savings, then family, then a scholarship, then a federal
+## student loan (no credit check, as with real federal loans).
+static func _pay_term(w: LTWorld, c: Dictionary) -> String:
+	if w.cash(c) >= COLLEGE_TERM * 2 + LTMoney.dollars(500.0):
+		w.ledger.pay(w.acct_p(c), "outside", COLLEGE_TERM * 2, "tuition")
+		return "savings"
+	for pid in [int(c["mother"]), int(c["father"])]:
+		var p: Dictionary = w.cit(pid)
+		if w.is_present(p) and w.cash(p) >= COLLEGE_TERM * 2 + LTMoney.dollars(5000.0) and float(p["traits"]["kindness"]) > 35.0:
+			w.ledger.pay(w.acct_p(p), "outside", COLLEGE_TERM * 2, "tuition")
+			w.log_sim(p, "Paid a year of county college for %s." % c["first_name"], false)
+			return "help from %s" % ("your mother" if str(p["sex"]) == "F" else "your father")
+	if LTFoundations.award_tuition(w, c, "a student starting college"):
+		return "a local scholarship"
+	LTFinance.new_debt(w, "p", int(c["id"]), "college", -1, "student_loan", COLLEGE_TERM * 2, 0.055, 120, "", -1, [])
+	return "a federal student loan"
+
+
+static func _college_month(w: LTWorld, c: Dictionary) -> void:
+	var col: Dictionary = c.get("college", {})
+	if col.is_empty():
+		return
+	c["needs"]["energy"] = float(c["needs"]["energy"]) - 4.0
+	c["needs"]["social"] = float(c["needs"]["social"]) + 3.0
+	if w.day - int(col["start"]) >= 365 and int(col["paid_terms"]) < 2:
+		col["paid_terms"] = 2
+		var how: String = _pay_term(w, c)
+		w.log_sim(c, "Paid the second year of college with %s." % how, false)
+	if w.day >= int(col["until"]):
+		c.erase("college")
+		c["education"] = minf(100.0, float(c["education"]) + 14.0)
+		var sk: String = str(col["skill"])
+		c["skills"][sk] = clampf(float(c["skills"][sk]) + 20.0, 0.0, 95.0)
+		c["needs"]["respect"] = minf(100.0, float(c["needs"]["respect"]) + 15.0)
+		w.log_sim(c, "Graduated from the county college with an associate degree in %s." % sk, true)
+		w.chronicle_add("%s finished an associate degree at the county college." % w.full_name(c), "life", false, [c["id"]])
+		_done_goal(w, c, "degree")
+
+
+static func drop_out(w: LTWorld, c: Dictionary) -> Dictionary:
+	if w.age_years(c) < 16:
+		return {"ok": false, "message": "The law says school until 16."}
+	if not ["town school", "outside school"].has(str(c["student"])):
+		return {"ok": false, "message": "You are not in school."}
+	c["student"] = "dropout"
+	c.erase("study_effort")
+	w.log_sim(c, "Dropped out of high school at %d." % w.age_years(c), true)
+	w.chronicle_add("%s dropped out of school at %d." % [w.full_name(c), w.age_years(c)], "family", false, [c["id"]])
+	return {"ok": true, "message": "You left school. A GED is always there later."}
+
+
+static func ged(w: LTWorld, c: Dictionary) -> Dictionary:
+	if str(c["student"]) != "dropout":
+		return {"ok": false, "message": "You already have a diploma."}
+	if w.age_years(c) < 16:
+		return {"ok": false, "message": "The GED is for 16 and up."}
+	if not c.get("ged", {}).is_empty():
+		return {"ok": false, "message": "You are already studying for it."}
+	if w.cash(c) < GED_FEE:
+		return {"ok": false, "message": "The four tests cost %s and you have %s." % [LTMoney.fmt(GED_FEE), LTMoney.fmt(w.cash(c))]}
+	w.ledger.pay(w.acct_p(c), "outside", GED_FEE, "tuition")
+	c["ged"] = {"until": w.day + GED_DAYS}
+	w.log_sim(c, "Signed up for GED classes at the library and paid %s for the tests." % LTMoney.fmt(GED_FEE), true)
+	return {"ok": true, "message": "GED classes start. About three months to the tests."}
+
+
+static func _ged_check(w: LTWorld, c: Dictionary) -> void:
+	var g: Dictionary = c.get("ged", {})
+	if g.is_empty() or w.day < int(g["until"]):
+		return
+	c.erase("ged")
+	# most who study pass; a few retake a section
+	var p: float = 0.65 + float(int(c["traits"]["intelligence"]) - 50) / 150.0 + float(c["education"]) / 400.0
+	if w.rng.randf() < p:
+		c["student"] = "graduated"
+		c["education"] = minf(100.0, maxf(float(c["education"]), 48.0) + 6.0)
+		c["needs"]["respect"] = minf(100.0, float(c["needs"]["respect"]) + 12.0)
+		w.log_sim(c, "Passed the GED. Now holds a high school equivalency diploma.", true)
+		add_card(w, "ged_done", "You passed the GED", "Employers and the county college see it the same as a diploma.", [["ok", "Good", ""]])
+	else:
+		c["ged"] = {"until": w.day + 30}
+		w.log_sim(c, "Missed passing one section of the GED. Retaking it next month.", true)
+
+
+# ---------------------------------------------------------------- monthly
+
+static func _life_month(w: LTWorld, c: Dictionary) -> void:
+	var n: Dictionary = c["needs"]
+	match str(c.get("activity", "")):
+		"team":
+			n["fun"] = float(n["fun"]) + 8.0
+			n["social"] = float(n["social"]) + 8.0
+			n["health"] = minf(100.0, float(n["health"]) + 2.0)
+			n["energy"] = float(n["energy"]) - 4.0
+		"band":
+			n["fun"] = float(n["fun"]) + 6.0
+			n["social"] = float(n["social"]) + 6.0
+			c["traits"]["discipline"] = clampi(int(c["traits"]["discipline"]) + (1 if w.rng.randf() < 0.15 else 0), 0, 100)
+		"4h":
+			n["fun"] = float(n["fun"]) + 5.0
+			n["social"] = float(n["social"]) + 4.0
+			c["skills"]["farming"] = clampf(float(c["skills"]["farming"]) + 1.2, 0.0, 90.0)
+	_college_month(w, c)
+	_dating_month(w, c)
+	_campaign_month(w, c)
+
+
+# ---------------------------------------------------------------- love and family
+
+## Whether the AI should leave this Sim out of its own matchmaking.
+static func taken(w: LTWorld, c: Dictionary) -> bool:
+	if not is_on(w):
+		return false
+	return int(c["id"]) == cid(w) or int(c["id"]) == int(L(w).get("dating", -1))
+
+
+static func dating_pool(w: LTWorld, c: Dictionary, n: int = 8) -> Array:
+	var age: int = w.age_years(c)
+	var out: Array = []
+	if age < 18 or int(c["spouse"]) >= 0:
+		return out
+	for o in w.citizens:
+		if not w.is_present(o) or int(o["id"]) == int(c["id"]) or int(o["spouse"]) >= 0 or w.age_years(o) < 18:
+			continue
+		if int(o["household"]) == int(c["household"]) or absi(w.age_years(o) - age) > 10 or LTJustice.in_jail(w, o):
+			continue
+		if c["rel"].has(int(o["id"])) and ["parent", "child", "sibling", "ex-spouse"].has(str(c["rel"][int(o["id"])]["kind"])):
+			continue
+		if int(o["mother"]) >= 0 and (int(o["mother"]) == int(c["mother"]) or int(o["father"]) == int(c["father"]) and int(o["father"]) >= 0):
+			continue
+		var aff: float = float(c["rel"][int(o["id"])]["affection"]) if c["rel"].has(int(o["id"])) else 0.0
+		out.append([aff + float(o["traits"]["sociability"]) * 0.1, o])
+	out.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var res: Array = []
+	for x in out.slice(0, n):
+		res.append(x[1])
+	return res
+
+
+static func ask_out(w: LTWorld, c: Dictionary, oid: int) -> Dictionary:
+	var lf: Dictionary = L(w)
+	var o: Dictionary = w.cit(oid)
+	if int(lf.get("dating", -1)) >= 0:
+		return {"ok": false, "message": "You are seeing someone already."}
+	if not dating_pool(w, c, 100000).has(o):
+		return {"ok": false, "message": "%s is not someone you can ask out." % w.full_name(o) if not o.is_empty() else "No one by that name."}
+	var asked: Dictionary = lf.get("asked", {})
+	if w.day - int(asked.get(str(oid), -9999)) < 60:
+		return {"ok": false, "message": "%s said no not long ago." % o["first_name"]}
+	asked[str(oid)] = w.day
+	lf["asked"] = asked
+	var their: float = float(o["rel"][int(c["id"])]["affection"]) if o["rel"].has(int(c["id"])) else 35.0
+	var p: float = 0.12 + their / 160.0 + float(int(c["traits"]["sociability"]) - 50) / 300.0 + float(int(o["traits"]["sociability"]) - 50) / 400.0
+	if bool(c["homeless"]):
+		p -= 0.15
+	if w.rng.randf() >= clampf(p, 0.05, 0.85):
+		LTPeople.relate_event(w, c, o, "acquaintance", 0.0, -3.0)
+		w.log_sim(c, "Asked %s out. %s said no." % [w.full_name(o), "She" if str(o["sex"]) == "F" else "He"], false)
+		return {"ok": false, "message": "%s said no, kindly." % o["first_name"]}
+	lf["dating"] = oid
+	lf["dating_since"] = w.day
+	LTPeople.relate_event(w, c, o, "friend", 6.0, 12.0)
+	LTPeople.relate_event(w, o, c, "friend", 6.0, 12.0)
+	w.log_sim(c, "Started seeing %s." % w.full_name(o), true)
+	w.log_sim(o, "Started seeing %s." % w.full_name(c), true)
+	return {"ok": true, "message": "%s said yes. You are seeing each other." % o["first_name"]}
+
+
+static func break_up(w: LTWorld, c: Dictionary, by_them: bool) -> void:
+	var lf: Dictionary = L(w)
+	var o: Dictionary = w.cit(int(lf.get("dating", -1)))
+	lf["dating"] = -1
+	if o.is_empty():
+		return
+	LTPeople.relate_event(w, c, o, "acquaintance", -10.0, -20.0)
+	LTPeople.relate_event(w, o, c, "acquaintance", -10.0, -20.0)
+	c["needs"]["social"] = float(c["needs"]["social"]) - 10.0
+	w.log_sim(c, "%s %s." % ["Got dumped by" if by_them else "Broke up with", w.full_name(o)], true)
+	w.log_sim(o, "%s %s." % ["Broke up with" if by_them else "Got dumped by", w.full_name(c)], true)
+
+
+static func _dating_month(w: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = L(w)
+	var oid: int = int(lf.get("dating", -1))
+	if oid >= 0:
+		var o: Dictionary = w.cit(oid)
+		if not w.is_present(o) or int(o["spouse"]) >= 0 or int(c["spouse"]) >= 0:
+			lf["dating"] = -1
+			return
+		w.ledger.pay(w.acct_p(c), "outside", DATE_MONTHLY, "fun")
+		c["needs"]["fun"] = float(c["needs"]["fun"]) + 6.0
+		c["needs"]["social"] = float(c["needs"]["social"]) + 8.0
+		# kindness on both sides and how each life is going move it up or down
+		var drift: float = w.rng.randf_range(-7.0, 7.0) + float(int(c["traits"]["kindness"]) + int(o["traits"]["kindness"]) - 100) / 40.0 + (LTPeople.happiness(c) - 50.0) / 25.0
+		LTPeople.relate_event(w, o, c, str(o["rel"][int(c["id"])]["kind"]) if o["rel"].has(int(c["id"])) else "friend", drift * 0.5, drift)
+		LTPeople.relate_event(w, c, o, str(c["rel"][oid]["kind"]) if c["rel"].has(oid) else "friend", drift * 0.4, drift * 0.8)
+		var theirs: float = float(o["rel"][int(c["id"])]["affection"]) if o["rel"].has(int(c["id"])) else 0.0
+		if theirs < 30.0 and w.rng.randf() < 0.5:
+			break_up(w, c, true)
+			add_card(w, "dumped", "%s ended it" % o["first_name"], "%s said it was not working anymore." % o["first_name"], [["ok", "That hurts", ""]])
+		return
+	# someone who likes the Sim may ask them out
+	if int(c["spouse"]) >= 0 or w.age_years(c) < 18 or w.rng.randf() > 0.06 + float(int(c["traits"]["sociability"])) / 1500.0:
+		return
+	for o in dating_pool(w, c, 6):
+		if o["rel"].has(int(c["id"])) and float(o["rel"][int(c["id"])]["affection"]) >= 55.0:
+			add_card(w, "asked_out", "%s asked you out" % o["first_name"], "%s, %d, %s, wants to take you to dinner." % [w.full_name(o), w.age_years(o), _job_line(o)], [["yes", "Say yes", "Start seeing each other."], ["no", "Say no", ""]], {"who": int(o["id"])})
+			return
+
+
+static func _job_line(o: Dictionary) -> String:
+	var t: String = str(o["job"]["title"])
+	if bool(o["retired"]):
+		return "retired"
+	return "works as a %s" % t if t != "" else "between jobs"
+
+
+static func propose(w: LTWorld, c: Dictionary) -> Dictionary:
+	var lf: Dictionary = L(w)
+	var o: Dictionary = w.cit(int(lf.get("dating", -1)))
+	if o.is_empty():
+		return {"ok": false, "message": "You are not seeing anyone."}
+	if w.day - int(lf.get("dating_since", w.day)) < 120:
+		return {"ok": false, "message": "It has only been a few weeks. Give it time."}
+	if w.day - int(lf.get("proposed", -9999)) < 90:
+		return {"ok": false, "message": "%s asked for time to think it over." % o["first_name"]}
+	lf["proposed"] = w.day
+	var theirs: float = float(o["rel"][int(c["id"])]["affection"]) if o["rel"].has(int(c["id"])) else 0.0
+	var p: float = clampf((theirs - 50.0) / 35.0, 0.0, 0.95)
+	if w.rng.randf() >= p:
+		LTPeople.relate_event(w, o, c, "friend", 0.0, -4.0)
+		w.log_sim(c, "Proposed to %s, who said not yet." % w.full_name(o), true)
+		return {"ok": false, "message": "%s said not yet." % o["first_name"]}
+	w.log_sim(c, "Proposed to %s, who said yes." % w.full_name(o), true)
+	add_card(w, "wedding", "%s said yes" % o["first_name"], "How do you want to get married?",
+		[["courthouse", "The courthouse", "License and a judge: about %s." % LTMoney.fmt(COURTHOUSE_FEE)], ["wedding", "A church wedding and a party", "About %s for everything." % LTMoney.fmt(WEDDING_COST)]], {"who": int(o["id"])})
+	return {"ok": true, "message": "%s said yes!" % o["first_name"]}
+
+
+static func _wed(w: LTWorld, c: Dictionary, o: Dictionary, big: bool) -> Dictionary:
+	if not w.is_present(o) or int(o["spouse"]) >= 0 or int(c["spouse"]) >= 0:
+		return {"ok": false, "message": "That is no longer possible."}
+	var cost: int = WEDDING_COST if big else COURTHOUSE_FEE
+	var have: int = w.cash(c) + w.cash(o)
+	if have < cost:
+		return {"ok": false, "message": "Between you, you have %s. That is not enough for %s." % [LTMoney.fmt(have), LTMoney.fmt(cost)]}
+	var mine: int = mini(w.cash(c), cost / 2)
+	w.ledger.pay(w.acct_p(c), "outside", mine, "wedding")
+	w.ledger.pay(w.acct_p(o), "outside", cost - mine, "wedding")
+	L(w)["dating"] = -1
+	LTPeople._marry(w, c, o)
+	if big:
+		c["needs"]["fun"] = minf(100.0, float(c["needs"]["fun"]) + 20.0)
+		c["needs"]["social"] = minf(100.0, float(c["needs"]["social"]) + 20.0)
+	c["needs"]["family"] = minf(100.0, float(c["needs"]["family"]) + 20.0)
+	return {"ok": true, "message": "You married %s." % w.full_name(o)}
+
+
+## The couple's plan for children when the player is one of them.
+static func kids_plan(w: LTWorld, m: Dictionary, sp: Dictionary) -> String:
+	if not is_on(w):
+		return ""
+	if int(m["id"]) != cid(w) and int(sp.get("id", -1)) != cid(w):
+		return ""
+	return str(L(w).get("kids", ""))
+
+
+static func divorce(w: LTWorld, c: Dictionary) -> Dictionary:
+	var sp: Dictionary = w.cit(int(c["spouse"]))
+	if sp.is_empty() or int(c["spouse"]) < 0:
+		return {"ok": false, "message": "You are not married."}
+	var fee: int = mini(DIVORCE_FEE, w.cash(c))
+	w.ledger.pay(w.acct_p(c), "outside", fee, "legal")
+	if fee < DIVORCE_FEE:
+		LTFinance.card_draw(w, c, DIVORCE_FEE - fee, "legal")
+	L(w)["kids"] = ""
+	w.log_sim(c, "Filed for divorce from %s. The lawyer and court cost about %s." % [w.full_name(sp), LTMoney.fmt(DIVORCE_FEE)], true)
+	LTFamily.divorce(w, c, sp)
+	return {"ok": true, "message": "The divorce went through."}
+
+
+# ---------------------------------------------------------------- business
+
+## What it would take to start each kind of business today, looked at once
+## (a real look takes time, so the answers are kept until the player looks again).
+static func look_at_business(w: LTWorld, c: Dictionary) -> Dictionary:
+	if w.age_years(c) < 18:
+		return {"ok": false, "message": "You have to be 18 to sign a lease or a loan."}
+	if not c["owns"].is_empty() or str(c["job"]["kind"]) == "owner":
+		return {"ok": false, "message": "You run a business already."}
+	var plans: Array = []
+	for bt in LTEconomy.all_types():
+		if bt == "landlord":
+			continue
+		var plan: Dictionary = LTEconomy._evaluate(w, c, bt)
+		if plan.is_empty():
+			continue
+		plan["reason"] = LTEconomy.plan_reason(w, c, plan)
+		var fails: int = LTEconomy.recent_failures(w, bt)
+		if fails > 0:
+			plan["doubt"] = "%d %s closed here in the last three years" % [fails, "of them" if fails > 1 else "like it"]
+		plans.append(plan)
+	plans.sort_custom(func(a, b): return int(a["est_monthly"]) > int(b["est_monthly"]))
+	L(w)["plans"] = plans.slice(0, 8)
+	L(w)["plans_day"] = w.day
+	if plans.is_empty():
+		return {"ok": false, "message": "With your skills there is no kind of business you know well enough to start. Night classes can change that."}
+	return {"ok": true, "message": "You looked at %d kinds of business you could run." % mini(8, plans.size())}
+
+
+static func start_business(w: LTWorld, c: Dictionary, idx: int) -> Dictionary:
+	var plans: Array = L(w).get("plans", [])
+	if idx < 0 or idx >= plans.size() or w.day - int(L(w).get("plans_day", -999)) > 30:
+		return {"ok": false, "message": "Look at your options again first."}
+	var plan: Dictionary = plans[idx]
+	var before: int = c["owns"].size()
+	LTEconomy.found_business(w, c, plan)
+	L(w)["plans"] = []
+	if c["owns"].size() > before:
+		L(w)["searching"] = false
+		var b: Dictionary = w.biz(int(c["owns"][-1]))
+		return {"ok": true, "message": "You started %s." % b.get("name", "your business")}
+	var last: String = str(c["history"][-1]["text"]) if not c["history"].is_empty() else "It fell through."
+	return {"ok": false, "message": last}
+
+
+static func my_business(w: LTWorld, c: Dictionary) -> Dictionary:
+	for bid in c["owns"]:
+		var b: Dictionary = w.biz(int(bid))
+		if not b.is_empty() and ["open", "building"].has(str(b["status"])):
+			return b
+	return {}
+
+
+static func set_pay(w: LTWorld, c: Dictionary, up: bool) -> Dictionary:
+	var b: Dictionary = my_business(w, c)
+	if b.is_empty() or str(b["status"]) != "open":
+		return {"ok": false, "message": "You have no open business."}
+	var floor_w: int = LTCivic.min_daily_wage(w)
+	var nw: int = int(float(b["wage"]) * (1.05 if up else 0.95))
+	if not up and nw < floor_w:
+		return {"ok": false, "message": "Pay is already at the minimum wage."}
+	b["wage"] = maxi(nw, floor_w)
+	for sid in b["staff"]:
+		var s: Dictionary = w.cit(int(sid))
+		if not s.is_empty():
+			s["job"]["daily_wage"] = int(b["wage"])
+			LTPeople.relate_event(w, s, c, "coworker", 3.0 if up else -6.0, 4.0 if up else -8.0)
+			s["needs"]["money_security"] = float(s["needs"]["money_security"]) + (4.0 if up else -6.0)
+	w.log_biz(b, "%s %s pay to %s a day." % [c["first_name"], "raised" if up else "cut", LTMoney.fmt(int(b["wage"]))])
+	return {"ok": true, "message": "Pay is now %s a day. Your staff noticed." % LTMoney.fmt(int(b["wage"]))}
+
+
+## The monthly decision a played owner faces, in place of the AI's.
+static func owner_month(w: LTWorld, b: Dictionary, profit: int) -> void:
+	var losses: int = int(b["loss_months"])
+	var cash: int = w.biz_cash(b)
+	var waiting: int = int(b.get("stockout_days", 0))
+	b["stockout_days"] = 0
+	if losses >= 3 or (profit < 0 and cash < LTMoney.dollars(1500.0)):
+		var opts: Array = [["keep", "Keep going", "Ride it out."]]
+		if b["staff"].size() > 0:
+			opts.append(["layoff", "Lay someone off", "Lower costs; it hurts them and the others notice."])
+		opts.append(["loan", "Ask the bank for $5,000", "Working capital, three years."])
+		opts.append(["close", "Close for good", "Sell the stock, pay the debts in order."])
+		add_card(w, "biz_trouble", "%s is losing money" % b["name"], "%d losing months in a row. Last month: %s. In the account: %s." % [losses, LTMoney.fmt(profit), LTMoney.fmt(cash)], opts, {"biz": int(b["id"])})
+	elif profit > LTMoney.dollars(2500.0) and b["staff"].size() >= int(b["target_staff"]) and waiting > 4 and str(b["type"]) != "landlord" and int(b["target_staff"]) > 0:
+		add_card(w, "biz_hire", "%s is busy" % b["name"], "Last month made %s and customers were waiting. Hire one more person?" % LTMoney.fmt(profit), [["hire", "Hire one more", "Customers wait less."], ["no", "Not yet", ""]], {"biz": int(b["id"])})
+
+
+static func _biz_loan(w: LTWorld, c: Dictionary, b: Dictionary) -> String:
+	if w.day - int(c["credit"].get("last_biz_loan_day", -999)) < 120:
+		return "The bank lent to you less than four months ago."
+	c["credit"]["last_biz_loan_day"] = w.day
+	var amt: int = LTMoney.dollars(5000.0)
+	var dec: Dictionary = LTFinance.bank_decision(w, c, "business_loan", amt, maxi(1, LTFinance.monthly_income(w, c) + LTMoney.dollars(1500.0)))
+	if not bool(dec["ok"]):
+		w.log_sim(c, "Asked for a loan to keep %s afloat and was refused: %s." % [b["name"], dec["reason"]], true)
+		return "The bank said no: %s." % dec["reason"]
+	var d: Dictionary = LTFinance.new_debt(w, "b", int(b["id"]), "bank", -1, "business_loan", amt, float(dec["rate"]), 36, "", -1, [])
+	if str(b["legal_form"]) == "llc":
+		d["guarantor"] = int(c["id"])
+		w.debt_index_dirty = true
+	LTFinance.fund_loan(w, d, w.acct_b(b), amt)
+	w.bank["lent_12m"] = int(w.bank["lent_12m"]) + amt
+	w.counters["loans_made"] = int(w.counters["loans_made"]) + 1
+	w.log_biz(b, "Took a %s working capital loan." % LTMoney.fmt(amt))
+	return "The bank lent %s at %.1f%%." % [LTMoney.fmt(amt), float(dec["rate"]) * 100.0]
+
+
+static func _lay_off_one(w: LTWorld, b: Dictionary) -> String:
+	var worst: Dictionary = {}
+	var worst_s: float = 1e9
+	for sid in b["staff"]:
+		var s: Dictionary = w.cit(int(sid))
+		var sc: float = LTEconomy.applicant_score(w, b, s)
+		if sc < worst_s:
+			worst_s = sc
+			worst = s
+	if worst.is_empty():
+		return "No one to lay off."
+	LTEconomy.lay_off(w, b, worst, "the business lost money %d months running" % int(b["loss_months"]))
+	b["target_staff"] = maxi(0, int(b["target_staff"]) - 1)
+	return "You let %s go." % w.full_name(worst)
+
+
+# ---------------------------------------------------------------- running for office
+
+static func can_file_mayor(w: LTWorld, c: Dictionary) -> String:
+	if not bool(w.city.get("elections", false)) or not bool(w.city.get("mayor_in_office", true)):
+		return "The town has no mayoral elections."
+	if w.age_years(c) < 25:
+		return "You have to be 25 to run for mayor."
+	if LTGov.mayor_citizen(w) == int(c["id"]):
+		return "You are the mayor."
+	if LTJustice.in_jail(w, c):
+		return "Not from jail."
+	var eday: int = int(w.city.get("next_election_day", -1))
+	if eday >= 0 and w.day > eday - 60 and w.day <= eday:
+		return "The ballot for %s is set. You can file for the one after." % LTCalendar.short(eday)
+	return ""
+
+
+static func campaign_boost(w: LTWorld, cand: int) -> float:
+	if not is_on(w) or cand != cid(w):
+		return 0.0
+	return float(L(w).get("campaign", 0.0))
+
+
+static func knock_doors(w: LTWorld, c: Dictionary) -> Dictionary:
+	var lf: Dictionary = L(w)
+	if w.day - int(lf.get("knocked", -999)) < 7:
+		return {"ok": false, "message": "You already walked the neighborhoods this week."}
+	if float(c["needs"]["energy"]) < 25.0:
+		return {"ok": false, "message": "Too tired to walk door to door."}
+	lf["knocked"] = w.day
+	var met: Array = []
+	var pool: Array = []
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 18 and int(o["household"]) != int(c["household"]):
+			pool.append(o)
+	for i in mini(10, pool.size()):
+		var o: Dictionary = pool[w.rng.randi_range(0, pool.size() - 1)]
+		if met.has(o):
+			continue
+		met.append(o)
+		var liked: float = 3.0 + float(int(c["traits"]["sociability"]) - 50) / 12.0 + w.rng.randf_range(-3.0, 4.0)
+		LTPeople.relate_event(w, o, c, "acquaintance", liked * 0.6, liked)
+	c["needs"]["energy"] = float(c["needs"]["energy"]) - 15.0
+	c["needs"]["social"] = float(c["needs"]["social"]) + 8.0
+	lf["campaign"] = minf(6.0, float(lf.get("campaign", 0.0)) + 0.5)
+	return {"ok": true, "message": "You knocked on %d doors and talked to everyone who answered." % met.size()}
+
+
+static func campaign_ad(w: LTWorld, c: Dictionary) -> Dictionary:
+	var lf: Dictionary = L(w)
+	if bool(lf.get("ad_bought", false)):
+		return {"ok": false, "message": "Your yard signs and newspaper ad are already out."}
+	if w.cash(c) < CAMPAIGN_AD:
+		return {"ok": false, "message": "Signs and an ad cost %s." % LTMoney.fmt(CAMPAIGN_AD)}
+	w.ledger.pay(w.acct_p(c), "outside", CAMPAIGN_AD, "campaign")
+	lf["ad_bought"] = true
+	lf["campaign"] = float(lf.get("campaign", 0.0)) + 4.0
+	w.log_sim(c, "Paid %s for yard signs and a newspaper ad." % LTMoney.fmt(CAMPAIGN_AD), false)
+	return {"ok": true, "message": "Yard signs are up and the ad runs this week."}
+
+
+## After an election day the campaign is over.
+static func _campaign_month(w: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = L(w)
+	var eday: int = int(w.city.get("next_election_day", -1))
+	if int(lf.get("on_ballot", -1)) >= 0 and (eday < 0 or eday - w.day > 90):
+		lf["on_ballot"] = -1
+		lf["campaign"] = 0.0
+		lf["ad_bought"] = false
+
+
+static func is_mayor(w: LTWorld) -> bool:
+	return is_on(w) and LTGov.mayor_citizen(w) == cid(w) and bool(w.player.get("player_took_over", false))
+
+
+# ---------------------------------------------------------------- petitions, charity, volunteering
+
+## Kinds the player could start a petition for now.
+static func petition_kinds(w: LTWorld) -> Array:
+	var out: Array = []
+	for kind in LTCivic.PETITION_KINDS:
+		var open: bool = false
+		for p in w.petitions:
+			if str(p["kind"]) == kind and ["gathering", "submitted", "approved", "approved_moved", "approved_smaller", "published"].has(str(p["status"])):
+				open = true
+		if open or kind == "road":
+			continue
+		if not LTCivic._affected_for(w, kind).is_empty():
+			out.append(kind)
+	return out
+
+
+static func start_petition(w: LTWorld, c: Dictionary, kind: String) -> Dictionary:
+	if w.age_years(c) < 18:
+		return {"ok": false, "message": "Petitions need a grown up's name at the top."}
+	if not petition_kinds(w).has(kind):
+		return {"ok": false, "message": "That petition is already going, or nobody here needs it."}
+	var a: Dictionary = LTCivic._affected_for(w, kind)
+	if not a["affected"].has(c):
+		a["affected"].append(c)
+	LTCivic._start_petition(w, kind, c, a)
+	return {"ok": true, "message": "You started a petition: \"%s\"." % LTCivic.PETITION_KINDS[kind]["title"]}
+
+
+static func sign_petition(w: LTWorld, c: Dictionary, pid: int) -> Dictionary:
+	if pid < 0 or pid >= w.petitions.size():
+		return {"ok": false, "message": "No such petition."}
+	var p: Dictionary = w.petitions[pid]
+	if str(p["status"]) != "gathering":
+		return {"ok": false, "message": "That petition is no longer gathering names."}
+	if w.age_years(c) < 18:
+		return {"ok": false, "message": "You have to be 18 to sign."}
+	if p["signers"].has(int(c["id"])):
+		return {"ok": false, "message": "You already signed."}
+	p["signers"].append(int(c["id"]))
+	w.log_sim(c, "Signed the petition \"%s\"." % p["title"], false)
+	return {"ok": true, "message": "You signed. %d names so far, %d needed." % [p["signers"].size(), int(p["threshold"])]}
+
+
+static func charity_causes(w: LTWorld) -> Array:
+	var out: Array = []
+	for cause in LTFoundations.CAUSES:
+		var taken_c: bool = false
+		for f in LTFoundations.list(w):
+			if str(f["cause"]) == cause and LTFoundations.is_active(f):
+				taken_c = true
+		if not taken_c and LTFoundations.need_strength(w, cause) > 0.0:
+			out.append(cause)
+	return out
+
+
+static func start_charity(w: LTWorld, c: Dictionary, cause: String) -> Dictionary:
+	if w.age_years(c) < 18:
+		return {"ok": false, "message": "A charity needs an adult to sign its papers."}
+	if not c.get("founded", {}).is_empty() and LTFoundations.is_active(LTFoundations.get_f(w, int(c["founded"]["fid"]))):
+		return {"ok": false, "message": "You already run a charity."}
+	if not charity_causes(w).has(cause):
+		return {"ok": false, "message": "There is already a fund for that, or no need for one right now."}
+	var big: bool = int(LTFoundations.CAUSES[cause]["goal"]) >= LTMoney.dollars(50000.0)
+	var fees: int = LTFoundations.STATE_FILING_FEE + (LTFoundations.IRS_FULL_FEE if big else LTFoundations.IRS_EZ_FEE)
+	if w.cash(c) < fees + LTMoney.dollars(200.0):
+		return {"ok": false, "message": "The state and IRS filings cost %s and you have %s." % [LTMoney.fmt(fees), LTMoney.fmt(w.cash(c))]}
+	LTFoundations.found(w, c, cause)
+	var f: Dictionary = LTFoundations.list(w)[-1]
+	return {"ok": true, "message": "You started %s and filed the papers." % f["name"]}
+
+
+static func donate(w: LTWorld, c: Dictionary, fid: int, amount: int) -> Dictionary:
+	var f: Dictionary = LTFoundations.get_f(w, fid)
+	if f.is_empty() or not LTFoundations.is_active(f):
+		return {"ok": false, "message": "That charity is not taking gifts."}
+	if w.cash(c) < amount:
+		return {"ok": false, "message": "You have %s." % LTMoney.fmt(w.cash(c))}
+	var got: int = LTFoundations._donate(w, f, w.acct_p(c), amount, int(c["id"]))
+	c["needs"]["respect"] = minf(100.0, float(c["needs"]["respect"]) + 2.0)
+	w.log_sim(c, "Gave %s to %s." % [LTMoney.fmt(got), f["name"]], false)
+	return {"ok": true, "message": "You gave %s to %s." % [LTMoney.fmt(got), f["name"]]}
+
+
+static func volunteer(w: LTWorld, c: Dictionary, kind: String) -> Dictionary:
+	var cur: String = str(c.get("volunteer", ""))
+	if kind == "" or kind == "stop":
+		if cur == "":
+			return {"ok": false, "message": "You do not volunteer anywhere."}
+		c["volunteer"] = ""
+		w.log_sim(c, "Stepped back from %s." % LTChoices.VOLUNTEER_KINDS[cur], false)
+		return {"ok": true, "message": "You stepped back."}
+	if not LTChoices.VOLUNTEER_KINDS.has(kind):
+		return {"ok": false, "message": "No such place to help."}
+	if w.age_years(c) < (18 if kind == "fire" else 14):
+		return {"ok": false, "message": "You are too young for that one."}
+	if kind == "fire" and w.age_years(c) > 62:
+		return {"ok": false, "message": "The fire crew takes people up to 62."}
+	c["volunteer"] = kind
+	w.counters["volunteers_joined"] = int(w.counters.get("volunteers_joined", 0)) + 1
+	w.log_sim(c, "Joined %s." % LTChoices.VOLUNTEER_KINDS[kind], true)
+	return {"ok": true, "message": "You joined %s." % LTChoices.VOLUNTEER_KINDS[kind]}
+
+
+static func help_card(w: LTWorld, c: Dictionary, o: Dictionary, amount: int, kind: String) -> void:
+	var who: String = "your %s %s" % [kind.replace("_", " "), o["first_name"]] if ["spouse", "child", "parent", "sibling"].has(kind) else w.full_name(o)
+	add_card(w, "help", "%s is short this month" % o["first_name"], "%s cannot cover the bills this month. You could help with about %s." % [who.capitalize() if who.begins_with("your") else who, LTMoney.fmt(amount)],
+		[["give", "Give it", "No strings."], ["lend", "Lend it", "Paid back over two years."], ["no", "Not this time", ""]], {"who": int(o["id"]), "amount": amount, "kind": kind})
+
+
+# ---------------------------------------------------------------- the new cards and actions
+
+static func resolve_b(w: LTWorld, c: Dictionary, card: Dictionary, key: String) -> Dictionary:
+	var d: Dictionary = card.get("data", {})
+	match str(card["kind"]):
+		"study":
+			c["study_effort"] = key
+			return {"ok": true, "message": {"hard": "You will study hard this year.", "balanced": "You keep a balance.", "coast": "You will take it easy."}.get(key, "Done.")}
+		"activity":
+			c["activity"] = key if key != "none" else ""
+			if key != "none":
+				w.log_sim(c, "Joined %s." % ACTIVITIES[key], false)
+			return {"ok": true, "message": "This year: %s." % ACTIVITIES.get(key, "nothing after school")}
+		"teen_job":
+			L(w)["searching"] = key == "look"
+			return {"ok": true, "message": "You look for a part time job each week." if key == "look" else "School comes first."}
+		"grown":
+			match key:
+				"work":
+					L(w)["searching"] = true
+					return {"ok": true, "message": "You start looking for full time work each week."}
+				"college":
+					return start_college(w, c, str(c["job"].get("skill", "")) if str(c["job"].get("skill", "")) != "" else _best_skill(c))
+			return {"ok": true, "message": "You take some time."}
+		"asked_out":
+			var o: Dictionary = w.cit(int(d.get("who", -1)))
+			if key == "yes" and w.is_present(o) and int(L(w).get("dating", -1)) < 0 and int(o["spouse"]) < 0:
+				L(w)["dating"] = int(o["id"])
+				L(w)["dating_since"] = w.day
+				LTPeople.relate_event(w, c, o, "friend", 6.0, 12.0)
+				LTPeople.relate_event(w, o, c, "friend", 6.0, 12.0)
+				w.log_sim(c, "Started seeing %s." % w.full_name(o), true)
+				return {"ok": true, "message": "You are seeing %s." % o["first_name"]}
+			if not o.is_empty():
+				LTPeople.relate_event(w, o, c, "acquaintance", 0.0, -8.0)
+			return {"ok": true, "message": "You said no."}
+		"wedding":
+			return _wed(w, c, w.cit(int(d.get("who", -1))), key == "wedding")
+		"biz_trouble":
+			var b: Dictionary = w.biz(int(d.get("biz", -1)))
+			if b.is_empty() or str(b["status"]) != "open":
+				return {"ok": true, "message": "Done."}
+			match key:
+				"layoff":
+					return {"ok": true, "message": _lay_off_one(w, b)}
+				"loan":
+					return {"ok": true, "message": _biz_loan(w, c, b)}
+				"close":
+					LTEconomy.close_business(w, b, "%s decided to close after %d losing months" % [c["first_name"], int(b["loss_months"])])
+					w.log_sim(c, "Closed %s." % b["name"], true)
+					return {"ok": true, "message": "You closed %s." % b["name"]}
+			return {"ok": true, "message": "You keep going."}
+		"biz_hire":
+			var b2: Dictionary = w.biz(int(d.get("biz", -1)))
+			if key == "hire" and not b2.is_empty():
+				b2["target_staff"] = int(b2["target_staff"]) + 1
+				w.log_biz(b2, "%s decided to hire one more person." % c["first_name"])
+				return {"ok": true, "message": "You put up a help wanted sign."}
+			return {"ok": true, "message": "Not yet."}
+		"help":
+			var o2: Dictionary = w.cit(int(d.get("who", -1)))
+			var amt: int = mini(int(d.get("amount", 0)), w.cash(c))
+			if key == "no" or not w.is_present(o2) or amt <= 0:
+				return {"ok": true, "message": "You stayed out of it."}
+			var gift: bool = key == "give"
+			w.ledger.pay(w.acct_p(c), w.acct_p(o2), amt, "family_help" if gift else "family_loans")
+			if not gift:
+				LTFinance.new_debt(w, "p", int(o2["id"]), "person", int(c["id"]), "family_loan", amt, 0.0, 24, "", -1, [])
+			LTPeople.relate_event(w, o2, c, str(d.get("kind", "friend")), 12.0, 10.0)
+			w.remember(o2, "helped", int(c["id"]), 25.0)
+			w.log_sim(c, "%s %s %s to get through the month." % ["Gave" if gift else "Lent", w.full_name(o2), LTMoney.fmt(amt)], true)
+			w.log_sim(o2, "%s %s from %s to get through the month." % ["Got" if gift else "Borrowed", LTMoney.fmt(amt), w.full_name(c)], true)
+			return {"ok": true, "message": "You %s %s %s." % ["gave" if gift else "lent", o2["first_name"], LTMoney.fmt(amt)]}
+	return {"ok": true, "message": "Done."}
+
+
+static func _best_skill(c: Dictionary) -> String:
+	var best: String = "management"
+	var bv: float = -1.0
+	for k in LTPeople.SKILL_KEYS:
+		if float(c["skills"][k]) > bv:
+			bv = float(c["skills"][k])
+			best = k
+	return best
+
+
+static func act_b(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
+	match str(a.get("do", "")):
+		"college":
+			return start_college(w, c, str(a.get("skill", "")))
+		"drop_out":
+			return drop_out(w, c)
+		"ged":
+			return ged(w, c)
+		"activity":
+			var k: String = str(a.get("key", "none"))
+			if w.age_years(c) < 12 or w.age_years(c) >= 18:
+				return {"ok": false, "message": "After school activities are for 12 to 17."}
+			c["activity"] = k if k != "none" and ACTIVITIES.has(k) else ""
+			return {"ok": true, "message": "Now: %s." % ACTIVITIES.get(k, "nothing after school")}
+		"effort":
+			c["study_effort"] = str(a.get("key", "balanced"))
+			return {"ok": true, "message": "Study effort: %s." % c["study_effort"]}
+		"ask_out":
+			return ask_out(w, c, int(a["who"]))
+		"break_up":
+			if int(L(w).get("dating", -1)) < 0:
+				return {"ok": false, "message": "You are not seeing anyone."}
+			break_up(w, c, false)
+			return {"ok": true, "message": "You ended it."}
+		"propose":
+			return propose(w, c)
+		"kids":
+			var plan: String = str(a.get("plan", ""))
+			if int(c["spouse"]) < 0:
+				return {"ok": false, "message": "That is a decision for a married couple here."}
+			L(w)["kids"] = plan
+			return {"ok": true, "message": {"trying": "You are trying for a baby.", "not now": "No more children for now."}.get(plan, "You will see what happens.")}
+		"divorce":
+			return divorce(w, c)
+		"biz_look":
+			return look_at_business(w, c)
+		"biz_start":
+			return start_business(w, c, int(a.get("idx", -1)))
+		"biz_pay":
+			return set_pay(w, c, bool(a.get("up", true)))
+		"biz_close":
+			var b: Dictionary = my_business(w, c)
+			if b.is_empty():
+				return {"ok": false, "message": "You have no business."}
+			if str(b["status"]) != "open":
+				return {"ok": false, "message": "It is still being built."}
+			LTEconomy.close_business(w, b, "%s decided to close it" % c["first_name"])
+			w.log_sim(c, "Closed %s." % b["name"], true)
+			return {"ok": true, "message": "You closed %s." % b["name"]}
+		"biz_sell":
+			var b3: Dictionary = my_business(w, c)
+			if b3.is_empty() or str(b3["status"]) != "open":
+				return {"ok": false, "message": "You have no open business to sell."}
+			if LTEconomy.sell_business(w, b3, c, "wanted to move on"):
+				return {"ok": true, "message": "You sold %s." % b3["name"]}
+			return {"ok": false, "message": "No buyer: a business sells on three months of profit, and someone has to want it and afford it."}
+		"biz_loan":
+			var b4: Dictionary = my_business(w, c)
+			if b4.is_empty() or str(b4["status"]) != "open":
+				return {"ok": false, "message": "You have no open business."}
+			return {"ok": true, "message": _biz_loan(w, c, b4)}
+		"run_mayor":
+			var why: String = can_file_mayor(w, c)
+			if why != "":
+				return {"ok": false, "message": why}
+			L(w)["run_mayor"] = true
+			w.log_sim(c, "Filed to run for mayor.", true)
+			return {"ok": true, "message": "You filed. The race starts 60 days before the election, on %s." % LTCalendar.short(int(w.city["next_election_day"]) - 60)}
+		"run_board":
+			var gv: Dictionary = LTGov.g(w)
+			if not bool(w.city.get("elections", false)) or int(gv.get("board_next", -1)) < w.day:
+				return {"ok": false, "message": "No town board election is scheduled."}
+			if w.age_years(c) < 21:
+				return {"ok": false, "message": "You have to be 21 to serve on the board."}
+			L(w)["run_board"] = true
+			w.log_sim(c, "Filed to run for the town board.", true)
+			return {"ok": true, "message": "You are on the ballot for the town board on %s." % LTCalendar.short(int(gv["board_next"]))}
+		"knock":
+			return knock_doors(w, c)
+		"ad":
+			return campaign_ad(w, c)
+		"petition":
+			return start_petition(w, c, str(a.get("what", "")))
+		"sign":
+			return sign_petition(w, c, int(a.get("id", -1)))
+		"charity":
+			return start_charity(w, c, str(a.get("cause", "")))
+		"donate":
+			return donate(w, c, int(a.get("fid", -1)), int(a.get("amount", 0)))
+		"volunteer":
+			return volunteer(w, c, str(a.get("what", "")))
+	return {"ok": false, "message": "Unknown life action."}

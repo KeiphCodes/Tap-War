@@ -45,6 +45,7 @@ func _init() -> void:
 	_daily_paper()
 	_foundations()
 	_life_mode()
+	_life_mode_b()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1409,3 +1410,146 @@ func _life_mode() -> void:
 	w2.run_days(10)
 	var ok: bool = started and mayor_blocked and classes_ok and still_here and cards_ok and heir_ok and heir_card and not bool(rr["ok"]) and saved
 	_check("Life mode: live one Sim's life, decide, go on as family", ok, "started %s, mayor powers off %s, application: %s, classes %s, early raise refused (%s), still in town %s, rent: %s, card answered %s, heir %s (spouse was %d) card %s, save and load %s" % [started, mayor_blocked, applied, classes_ok, rr["message"], still_here, moved, cards_ok, w.full_name(heir) if not heir.is_empty() else "none", spouse_id, heir_card, saved], w)
+
+
+## Resolve whatever decision cards are waiting with their first choice.
+func _answer_cards(w: LTWorld, prefer: Dictionary = {}) -> Array:
+	var seen: Array = []
+	for i in 10:
+		var cards: Array = LTLife.L(w)["cards"]
+		if cards.is_empty():
+			break
+		var k: Dictionary = cards[0]
+		seen.append(str(k["kind"]))
+		w.apply_action({"kind": "life", "do": "card", "card": int(k["id"]), "key": str(prefer.get(str(k["kind"]), k["options"][0][0]))})
+	return seen
+
+
+func _life_mode_b() -> void:
+	# a whole life: born in town, school choices, dropping out and a GED, college;
+	# a newcomer of the player's making; love, marriage and divorce; a business;
+	# running for mayor; petitions, charity and volunteering
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var fams: Array = LTLife.baby_families(w, 5)
+	var born_ok: bool = false
+	var kid: Dictionary = {}
+	if not fams.is_empty():
+		var rb: Dictionary = w.apply_action({"kind": "life", "do": "baby", "mother": int(fams[0]["id"]), "first": "Juniper", "sex": "F"})
+		kid = LTLife.me(w)
+		born_ok = bool(rb["ok"]) and not kid.is_empty() and str(kid["first_name"]) == "Juniper" and str(kid["sex"]) == "F" and w.age_years(kid) == 0 and int(kid["mother"]) == int(fams[0]["id"])
+	# the parents still run the home for a child
+	var parents_decide: bool = not kid.is_empty() and not LTLife.in_house(w, w.hh(int(kid["household"]))) and LTLife.lives_in(w, w.hh(int(kid["household"])))
+	# grow up to 15 and live a year: school year, after school and first job cards
+	var kinds: Array = []
+	if not kid.is_empty():
+		kid["age_days"] = 15 * 365 + 10
+		kid["student"] = "town school" if LTCivic.has_service(w, "school") else "outside school"
+		for i in 53:
+			w.run_days(7)
+			kinds.append_array(_answer_cards(w, {"study": "hard", "activity": "team", "teen_job": "look"}))
+	var school_cards: bool = kinds.has("study") and kinds.has("activity") and kinds.has("teen_job")
+	var effort: String = str(kid.get("study_effort", ""))
+	# drop out at 16, then a GED
+	var dropped: bool = bool(w.apply_action({"kind": "life", "do": "drop_out"})["ok"]) and str(kid.get("student", "")) == "dropout"
+	if not kid.is_empty():
+		w.ledger.pay("outside", w.acct_p(kid), LTMoney.dollars(500.0), "test")
+	var rg: Dictionary = w.apply_action({"kind": "life", "do": "ged"})
+	for i in 20:
+		w.run_days(7)
+		_answer_cards(w)
+	var ged_ok: bool = bool(rg["ok"]) and str(kid.get("student", "")) == "graduated"
+	# 18: the grown card, then college
+	if not kid.is_empty():
+		kid["age_days"] = 18 * 365 - 2
+	w.run_days(10)
+	var grown_cards: Array = _answer_cards(w, {"grown": "college"})
+	var college_ok: bool = grown_cards.has("grown") and not kid.get("college", {}).is_empty()
+	# a newcomer of the player's own making, with a spouse and kids
+	var rn: Dictionary = w.apply_action({"kind": "life", "do": "newcomer", "first": "Rosa", "last": "Vance", "sex": "F", "age": 34, "opts": {"preset": "go_getter", "school": "degree", "focus": "finance", "family": "family", "work": "job"}})
+	var me: Dictionary = LTLife.me(w)
+	var kids_n: int = 0
+	for k in me.get("children", []):
+		if w.is_present(w.cit(int(k))):
+			kids_n += 1
+	var made_ok: bool = bool(rn["ok"]) and str(me["first_name"]) == "Rosa" and int(me["spouse"]) >= 0 and kids_n >= 1 and float(me["education"]) >= 65.0 and float(me["skills"]["finance"]) >= 40.0 and int(me["traits"]["ambition"]) >= 70
+	# children: the couple's plan is the player's
+	w.apply_action({"kind": "life", "do": "kids", "plan": "not now"})
+	var plan_ok: bool = LTLife.kids_plan(w, me, w.cit(int(me["spouse"]))) == "not now"
+	# divorce, then dating, a proposal and a courthouse wedding
+	w.ledger.pay("outside", w.acct_p(me), LTMoney.dollars(5000.0), "test")
+	var rd: Dictionary = w.apply_action({"kind": "life", "do": "divorce"})
+	var divorced: bool = bool(rd["ok"]) and int(me["spouse"]) < 0
+	var dating: bool = false
+	for o in LTLife.dating_pool(w, me, 20):
+		LTPeople.relate_event(w, o, me, "friend", 30.0, 100.0)
+		if bool(w.apply_action({"kind": "life", "do": "ask_out", "who": int(o["id"])})["ok"]):
+			dating = true
+			break
+	var married: bool = false
+	if dating:
+		var partner: Dictionary = w.cit(int(LTLife.L(w)["dating"]))
+		LTLife.L(w)["dating_since"] = w.day - 200
+		LTPeople.relate_event(w, partner, me, "friend", 30.0, 100.0)
+		for t in 6:
+			LTLife.L(w)["proposed"] = -9999
+			LTPeople.relate_event(w, partner, me, "friend", 30.0, 100.0)
+			if bool(w.apply_action({"kind": "life", "do": "propose"})["ok"]):
+				break
+		_answer_cards(w, {"wedding": "courthouse"})
+		married = int(me["spouse"]) == int(partner["id"])
+	# a business of the player's choosing
+	w.ledger.pay("outside", w.acct_p(me), LTMoney.dollars(250000.0), "test")
+	var rl: Dictionary = w.apply_action({"kind": "life", "do": "biz_look"})
+	var started: String = str(rl["message"])
+	var owns: bool = false
+	var plans: Array = LTLife.L(w).get("plans", [])
+	for i in plans.size():
+		var rs: Dictionary = w.apply_action({"kind": "life", "do": "biz_start", "idx": i})
+		started = str(rs["message"])
+		if bool(rs["ok"]):
+			owns = true
+			break
+		w.apply_action({"kind": "life", "do": "biz_look"})
+	var trouble_card: bool = true
+	if owns:
+		var b: Dictionary = LTLife.my_business(w, me)
+		b["status"] = "open"
+		b["loss_months"] = 4
+		LTEconomy._owner_monthly_decision(w, b, me, -LTMoney.dollars(800.0))
+		trouble_card = false
+		for k in LTLife.L(w)["cards"]:
+			if str(k["kind"]) == "biz_trouble":
+				trouble_card = true
+		_answer_cards(w)
+	# run for mayor and win
+	w.city["elections"] = true
+	w.city["mayor_in_office"] = true
+	w.city["next_election_day"] = w.day + 75
+	var rm: Dictionary = w.apply_action({"kind": "life", "do": "run_mayor"})
+	LTLife.L(w)["campaign"] = 500.0
+	w.run_days(16)
+	var on_ballot: bool = int(w.city.get("challenger", -1)) == int(me["id"])
+	w.run_days(62)
+	_answer_cards(w)
+	var won: bool = LTLife.is_mayor(w) and not LTMayorAI.is_on(w)
+	# petitions, charity, volunteering
+	var pk: Array = LTLife.petition_kinds(w)
+	var pet_ok: bool = true
+	if not pk.is_empty():
+		var n0: int = w.petitions.size()
+		var rp: Dictionary = w.apply_action({"kind": "life", "do": "petition", "what": str(pk[0])})
+		pet_ok = bool(rp["ok"]) and w.petitions.size() == n0 + 1 and int(w.petitions[-1]["starter"]) == int(me["id"])
+	var vol_ok: bool = bool(w.apply_action({"kind": "life", "do": "volunteer", "what": "pantry"})["ok"]) and str(me.get("volunteer", "")) == "pantry"
+	var causes: Array = LTLife.charity_causes(w)
+	var fund_ok: bool = true
+	if not causes.is_empty():
+		var rf: Dictionary = w.apply_action({"kind": "life", "do": "charity", "cause": str(causes[0])})
+		fund_ok = bool(rf["ok"]) and int(LTFoundations.list(w)[-1]["founder"]) == int(me["id"])
+	w.run_days(40)
+	var w2: LTWorld = LTWorld.new()
+	var saved: bool = w2.from_bytes(w.to_bytes()) == OK and LTLife.cid(w2) == LTLife.cid(w)
+	w2.run_days(10)
+	var ok: bool = born_ok and parents_decide and school_cards and effort == "hard" and dropped and ged_ok and college_ok and made_ok and plan_ok and divorced and dating and married and owns and trouble_card and bool(rm["ok"]) and on_ballot and won and pet_ok and vol_ok and fund_ok and saved
+	_check("Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life", ok, "born %s, parents decide %s, cards %s, effort %s, dropped %s, GED %s, college %s, newcomer %s, kids plan %s, divorced %s, dating %s, married %s, business %s (%s), trouble card %s, filed %s (%s), on ballot %s, won %s, petition %s, volunteer %s, charity %s, saved %s" % [born_ok, parents_decide, kinds, effort, dropped, ged_ok, college_ok, made_ok, plan_ok, divorced, dating, married, owns, started, trouble_card, rm["ok"], rm["message"], on_ballot, won, pet_ok, vol_ok, fund_ok, saved], w)

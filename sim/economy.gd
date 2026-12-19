@@ -1672,6 +1672,9 @@ static func _month_close(w: LTWorld, b: Dictionary) -> void:
 
 
 static func _owner_monthly_decision(w: LTWorld, b: Dictionary, owner: Dictionary, profit: int) -> void:
+	if LTLife.plays(w, owner):
+		LTLife.owner_month(w, b, profit)
+		return
 	var t: Dictionary = owner["traits"]
 	var cash: int = w.biz_cash(b)
 	var losses: int = int(b["loss_months"])

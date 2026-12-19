@@ -482,7 +482,7 @@ static func morning(w: LTWorld) -> void:
 			_work_day(w, c)
 		if LTJustice.in_jail(w, c):
 			continue
-		if age >= 16 and (int(c["id"]) % 7 == w.day % 7 or bool(c.get("trigger", false))):
+		if (age >= 16 or LTLife.plays(w, c)) and (int(c["id"]) % 7 == w.day % 7 or bool(c.get("trigger", false))):
 			c["trigger"] = false
 			decide_weekly(w, c, age)
 		_skills_fade(c)
@@ -500,6 +500,7 @@ static func _birthday(w: LTWorld, c: Dictionary, age: int) -> void:
 		w.log_sim(c, "Turned 18 with an education level of %d. Now an adult in the eyes of employers and lenders, with no credit history yet." % int(c["education"]), true)
 		cr["has_file"] = false
 		_roll_adult_skills(w, c)
+		LTLife.grown(w, c)
 	elif age == 5:
 		c["student"] = "town school" if LTCivic.has_service(w, "school") else "outside school"
 		w.log_sim(c, "Started school at the %s." % c["student"], true)
@@ -575,12 +576,21 @@ static func _school_day(w: LTWorld, c: Dictionary, age: int) -> void:
 		gain = 0.05 * (0.6 + 0.4 * LTCivic.school_quality(w))
 		c["needs"]["energy"] = float(c["needs"]["energy"]) - 4.0
 	gain *= 0.6 + float(c["traits"]["discipline"]) / 125.0
+	# the player's Sim studies as hard as the player chose
+	match str(c.get("study_effort", "")):
+		"hard":
+			gain *= 1.3
+			c["needs"]["fun"] = float(c["needs"]["fun"]) - 1.5
+			c["needs"]["energy"] = float(c["needs"]["energy"]) - 2.0
+		"coast":
+			gain *= 0.7
+			c["needs"]["fun"] = float(c["needs"]["fun"]) + 1.0
 	if float(c["needs"]["hunger"]) < 30.0:
 		gain *= 0.5
 	c["education"] = minf(100.0, float(c["education"]) + gain)
 	if w.rng.randf() < 0.004:
 		c["traits"]["intelligence"] = clampi(int(c["traits"]["intelligence"]) + (1 if local or w.rng.randf() < 0.5 else 0), 0, 100)
-	if age >= 15 and age <= 17 and str(c["student"]) != "dropout":
+	if age >= 15 and age <= 17 and str(c["student"]) != "dropout" and not LTLife.plays(w, c):
 		var hunger_push: float = maxf(0.0, 40.0 - float(c["needs"]["money_security"])) * 0.02
 		var p: float = (0.00008 + hunger_push * 0.0003) * (1.5 - float(c["traits"]["discipline"]) / 100.0)
 		if w.rng.randf() < p:
@@ -1176,6 +1186,10 @@ static func _maybe_birth(w: LTWorld, m: Dictionary) -> Dictionary:
 	var h: Dictionary = w.hh(int(m["household"]))
 	if int(h["lot"]) < 0 or not m.get("pregnant", {}).is_empty():
 		return {}
+	# when the player is one of the two, the couple's plan is the player's
+	var plan: String = LTLife.kids_plan(w, m, sp)
+	if plan == "not now":
+		return {}
 	var kids: int = 0
 	for kid in m["children"]:
 		if w.is_present(w.cit(int(kid))) and w.age_years(w.cit(int(kid))) < 18:
@@ -1190,20 +1204,26 @@ static func _maybe_birth(w: LTWorld, m: Dictionary) -> Dictionary:
 	score *= 0.6 + float(m["traits"]["kindness"] + sp["traits"]["kindness"]) / 250.0
 	score *= 0.8 + LTCivic.family_friendliness(w) * 0.4
 	# couples here have about as many children as couples in the US do
+	if plan == "trying":
+		# about one couple in five who try conceives each month at 30, fewer later
+		score = 10.0 * (1.0 if age < 35 else (0.6 if age < 40 else 0.25))
 	if w.rng.randf() >= 0.0006 * score:
 		return {}
-	var reason: String = "the couple had a home and enough money security to feel ready"
+	var reason: String = "they decided they were ready and tried for a baby" if plan == "trying" else "the couple had a home and enough money security to feel ready"
 	if float(n["money_security"]) < 45.0:
 		reason = "they wanted a child even though money was tight"
 	LTHealth.conceive(w, m, sp, reason)
 	return {}
 
 
-static func give_birth(w: LTWorld, m: Dictionary, sp: Dictionary) -> Dictionary:
+static func give_birth(w: LTWorld, m: Dictionary, sp: Dictionary, sex: String = "", first: String = "") -> Dictionary:
 	var h: Dictionary = w.hh(int(m["household"]))
 	var last: String = str(sp["last_name"]) if not sp.is_empty() else str(m["last_name"])
-	var baby: Dictionary = _blank_citizen(w, int(h["id"]), last, "F" if w.rng.randf() < 0.5 else "M", 0)
-	_unique_first_name(w, baby)
+	var baby: Dictionary = _blank_citizen(w, int(h["id"]), last, sex if sex == "F" or sex == "M" else ("F" if w.rng.randf() < 0.5 else "M"), 0)
+	if first != "":
+		baby["first_name"] = first
+	else:
+		_unique_first_name(w, baby)
 	baby["age_days"] = 0
 	inherit_traits(w, baby, m, sp)
 	_roll_skills(w, baby, 0)
@@ -1234,7 +1254,7 @@ const MARRY_MONTHLY: float = 0.0024
 static func _monthly_partners(w: LTWorld) -> void:
 	var singles: Array = []
 	for c in w.citizens:
-		if w.is_present(c) and int(c["spouse"]) < 0 and w.age_years(c) >= 20 and w.age_years(c) <= 70:
+		if w.is_present(c) and int(c["spouse"]) < 0 and w.age_years(c) >= 20 and w.age_years(c) <= 70 and not LTLife.taken(w, c):
 			singles.append(c)
 	for a in singles:
 		if int(a["spouse"]) >= 0:
@@ -1370,7 +1390,7 @@ static func _monthly_migration(w: LTWorld) -> void:
 	# departures, scored per household
 	for h in w.households:
 		var adults: Array = w.household_adults(h)
-		if adults.is_empty() or LTLife.in_house(w, h):
+		if adults.is_empty() or LTLife.lives_in(w, h):
 			continue
 		var push: float = 0.0
 		var ties: float = 0.0

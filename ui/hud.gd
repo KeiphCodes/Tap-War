@@ -1219,11 +1219,12 @@ func refresh_all() -> void:
 	if tab_btns.size() > 0:
 		(tab_btns[0] as Button).text = "My Life" if living else "Mayor"
 	# the mayor's map tools are not yours in a life
+	var tools_off: bool = living and not LTLife.is_mayor(w())
 	for k in ["road", "plot", "unplot"]:
 		if tool_btns.has(k):
-			(tool_btns[k] as Button).visible = not living
+			(tool_btns[k] as Button).visible = not tools_off
 	if road_opt != null:
-		road_opt.visible = not living and road_opt.visible
+		road_opt.visible = not tools_off and road_opt.visible
 	refresh_undo()
 	refresh_steps()
 	refresh_top()
@@ -3178,7 +3179,9 @@ Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W
 A lit shop with crates in the window is doing fine. A dim one with a SALE sign is struggling. Boards over the windows mean it closed. Roads turn brown as they wear. Construction sites rise in stages. Clothes show work: blue commutes out of town, green works in a local shop, red owns one, navy works for the city, gold marks someone you are watching.
 
 [b]Living as a Sim[/b]
-Start a New town with "Live as a Sim" to live one life in a town a Sim mayor runs. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child. You have no mayor powers.
+Start a New town with "Live as a Sim" to live one life in a town a Sim mayor runs. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
+You can start as someone who lives here, be born into a family in town, or move in as someone you make: personality, schooling, what you are good at, and whether a spouse and kids come with you. A child's parents run the home; you choose how hard to study, what to do after school, a first job at 16, dropping out or a GED, and what comes at 18, including two years at the county college.
+Grown, you can date, propose, marry at the courthouse or with a wedding, decide when to try for children, and divorce. You can look at what business you could start and start it, then set pay, borrow, sell or close; when it loses money the hard calls come to you. The Town page lets you sign or start petitions, give to or start a charity, volunteer, and run for the town board or for mayor: file, knock on doors, buy signs. You have no mayor powers unless you win; then the Mayor's desk is yours.
 
 [b]Charities[/b]
 When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group or a historical society for the old schoolhouse. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status.
@@ -4223,7 +4226,7 @@ func show_life_pick() -> void:
 	outer.add_theme_constant_override("separation", 8)
 	life_pick_card.add_child(outer)
 	outer.add_child(_h("Who will you be in %s?" % ww.city["name"]))
-	outer.add_child(_lbl("Pick someone who lives here, or move to town as someone new. Your day runs on its own; the big decisions are yours. Mayor %s runs the town." % ww.player["name"], 14, Color("93a1b5")))
+	outer.add_child(_lbl("Pick someone who lives here, be born into a family in town, or move to town as someone new. Your day runs on its own; the big decisions are yours. Mayor %s runs the town." % ww.player["name"], 14, Color("93a1b5")))
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4245,6 +4248,45 @@ func show_life_pick() -> void:
 		var pid: int = int(c["id"])
 		row.add_child(_btn("Be this person", func(): _life_begin({"do": "pick", "cid": pid})))
 		vb.add_child(row)
+	_life_pick_baby(vb, ww)
+	_life_pick_new(vb)
+
+
+## Be born into a family in town.
+func _life_pick_baby(vb: VBoxContainer, ww: LTWorld) -> void:
+	vb.add_child(_h("Or be born here"))
+	vb.add_child(_lbl("Start as a newborn. Your parents raise you; you decide how hard to study, what to do after school, your first job, and what comes at 18.", 13, Color("93a1b5")))
+	var nr: HBoxContainer = HBoxContainer.new()
+	nr.add_theme_constant_override("separation", 6)
+	nr.add_child(_lbl("Name"))
+	var first: LineEdit = LineEdit.new()
+	first.placeholder_text = "parents pick"
+	first.custom_minimum_size = Vector2(130, 0)
+	nr.add_child(first)
+	var sex: OptionButton = _opt(["girl", "boy"], 0, func(_i): pass)
+	nr.add_child(sex)
+	vb.add_child(nr)
+	for m in LTLife.baby_families(ww, 6):
+		var h: Dictionary = ww.hh(int(m["household"]))
+		var sp: Dictionary = ww.cit(int(m["spouse"]))
+		var kids: int = 0
+		for k in m["children"]:
+			if ww.is_present(ww.cit(int(k))) and ww.age_years(ww.cit(int(k))) < 18:
+				kids += 1
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var who: String = ww.full_name(m) + (" and " + ww.full_name(sp) if ww.is_present(sp) else ", not married")
+		var info: Label = _lbl("%s. %s, %s. %s." % [who, "Owns a house" if str(h["tenure"]) == "own" else "Rents", _sim_doing(m).to_lower(), "No other children" if kids == 0 else "%d %s at home" % [kids, "child" if kids == 1 else "children"]], 14)
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		var mid: int = int(m["id"])
+		row.add_child(_btn("Be born here", func(): _life_begin({"do": "baby", "mother": mid, "first": first.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M"})))
+		vb.add_child(row)
+
+
+## Make someone new who moves to town.
+func _life_pick_new(vb: VBoxContainer) -> void:
 	vb.add_child(_h("Or move to town as someone new"))
 	var nr: HBoxContainer = HBoxContainer.new()
 	nr.add_theme_constant_override("separation", 6)
@@ -4265,8 +4307,38 @@ func show_life_pick() -> void:
 	nr.add_child(_lbl("Age"))
 	nr.add_child(age)
 	vb.add_child(nr)
-	vb.add_child(_lbl("A newcomer arrives with the savings and credit history usual for that age, a job in the next town, and rents whatever is free.", 13, Color("93a1b5")))
-	vb.add_child(_btn("Move to town", func(): _life_begin({"do": "newcomer", "first": first.text.strip_edges(), "last": last.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M", "age": int(age.value)})))
+	var g: GridContainer = GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 6)
+	vb.add_child(g)
+	var pre_keys: Array = LTLife.PRESETS.keys()
+	g.add_child(_lbl("Personality"))
+	var pre: OptionButton = _opt(pre_keys.map(func(k): return str(LTLife.PRESETS[k]["label"])), 0, func(_i): pass)
+	pre.custom_minimum_size = Vector2(300, 0)
+	g.add_child(pre)
+	var sch_keys: Array = LTLife.SCHOOLING.keys()
+	g.add_child(_lbl("Schooling"))
+	var sch: OptionButton = _opt(sch_keys.map(func(k): return str(LTLife.SCHOOLING[k]["label"])), 1, func(_i): pass)
+	sch.custom_minimum_size = Vector2(300, 0)
+	g.add_child(sch)
+	var skills: Array = ["none"] + LTPeople.SKILL_KEYS
+	g.add_child(_lbl("Good at"))
+	var focus: OptionButton = _opt(skills.map(func(k): return "nothing in particular" if k == "none" else str(k)), 0, func(_i): pass)
+	focus.custom_minimum_size = Vector2(300, 0)
+	g.add_child(focus)
+	var fams: Array = ["single", "couple", "family"]
+	g.add_child(_lbl("Moving with"))
+	var fam: OptionButton = _opt(["nobody", "a spouse", "a spouse and kids"], 0, func(_i): pass)
+	fam.custom_minimum_size = Vector2(300, 0)
+	g.add_child(fam)
+	g.add_child(_lbl("Work"))
+	var work: OptionButton = _opt(["keep a job in the next town", "look for work here"], 0, func(_i): pass)
+	work.custom_minimum_size = Vector2(300, 0)
+	g.add_child(work)
+	vb.add_child(_lbl("Savings, credit and debts are what is usual for that age and schooling; a degree often comes with a student loan. You rent whatever is free.", 13, Color("93a1b5")))
+	vb.add_child(_btn("Move to town", func(): _life_begin({"do": "newcomer", "first": first.text.strip_edges(), "last": last.text.strip_edges(), "sex": "F" if sex.selected == 0 else "M", "age": int(age.value),
+		"opts": {"preset": str(pre_keys[pre.selected]), "school": str(sch_keys[sch.selected]), "focus": str(skills[focus.selected]), "family": str(fams[fam.selected]), "work": "looking" if work.selected == 1 else "job"}})))
 
 
 func _life_begin(a: Dictionary) -> void:
@@ -4382,16 +4454,23 @@ func _tab_life() -> void:
 	var owed: int = 0
 	for d in LTFinance.debts_of(ww, "p", int(c["id"])):
 		owed += int(d["balance"])
-	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", "%s a day" % _money(int(c["job"]["daily_wage"])) if int(c["job"]["daily_wage"]) > 0 else "-"]]:
+	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", "%s a day" % _money(int(c["job"]["daily_wage"])) if int(c["job"]["daily_wage"]) > 0 else "-"]]:
 		var tc: VBoxContainer = _card(tiles, "", "")
 		tc.add_child(_lbl(str(kv[0]), 12, Color("93a1b5")))
 		tc.add_child(_lbl(str(kv[1]), 17, Color("e8edf4")))
 	if not lf["cards"].is_empty():
 		box.add_child(_btn("A decision is waiting: %s" % lf["cards"][0]["title"], func(): _life_cards()))
 	# sections
-	var nav: HBoxContainer = HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 6)
-	for s in [["work", "Work"], ["money", "Money"], ["home", "Home"], ["people", "People"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]]:
+	var nav: HFlowContainer = HFlowContainer.new()
+	nav.add_theme_constant_override("h_separation", 6)
+	nav.add_theme_constant_override("v_separation", 6)
+	var subs: Array = [["work", "School" if ww.age_years(c) < 18 else "Work"], ["money", "Money"], ["home", "Home"], ["people", "Love and family"]]
+	if ww.age_years(c) >= 18:
+		subs.append(["business", "Business"])
+	subs.append_array([["town", "Town"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]])
+	if LTLife.is_mayor(ww):
+		subs.append(["mayor", "Mayor's desk"])
+	for s in subs:
 		var key: String = str(s[0])
 		var b: Button = _btn(str(s[1]), func():
 			life_sub = key
@@ -4408,7 +4487,20 @@ func _tab_life() -> void:
 		"home":
 			_life_home(box, ww, c)
 		"people":
+			_life_family(box, ww, c)
 			_life_people(box, ww, c)
+		"business":
+			_life_business(box, ww, c)
+		"town":
+			_life_town(box, ww, c)
+		"mayor":
+			if LTLife.is_mayor(ww):
+				_tab_mayor()
+				var back: Button = _btn("Back to My Life", func():
+					life_sub = "work"
+					refresh_tab())
+				box.add_child(back)
+				box.move_child(back, 0)
 		"needs":
 			var nb: VBoxContainer = _card(box, "Needs", "Low bars pull your mood down. Most fill on their own as the day goes.")
 			for k in LTPeople.NEED_KEYS:
@@ -4440,12 +4532,22 @@ func _sim_doing(c: Dictionary) -> String:
 			return "%s for the city" % _cap(str(job["title"]))
 		"owner":
 			return "Owns %s" % ww.biz(int(job["employer"])).get("name", "a business")
+	var age: int = ww.age_years(c)
+	if age < 18:
+		if ["town school", "outside school"].has(str(c["student"])):
+			return "In school"
+		return "At home" if age < 16 else "Out of school"
+	if not c.get("college", {}).is_empty():
+		return "In college"
 	return "Retired" if bool(c["retired"]) else "Out of work"
 
 
 func _life_work(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	var lf: Dictionary = ww.mode["life"]
 	var kind: String = str(c["job"]["kind"])
+	_life_school(box, ww, c)
+	if ww.age_years(c) < 16:
+		return
 	var cb: VBoxContainer = _card(box, "Your work", _sim_doing(c) + (", since %s" % LTCalendar.short(int(c["job"]["since"])) if kind != "none" else ""))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -4485,6 +4587,8 @@ func _life_work(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			_life_act({"do": "apply", "employer_kind": ek, "id": oid})
 			refresh_tab()))
 		jb.add_child(hb)
+	if ww.age_years(c) < 18:
+		return
 	var sb: VBoxContainer = _card(box, "Night classes at the county college", "%s a term, %d days, two nights a week. Paid from savings, a local scholarship if one is open, or a student loan." % [_money(LTChoices.CLASS_TUITION), LTChoices.CLASS_DAYS])
 	if not c.get("study", {}).is_empty():
 		sb.add_child(_lbl("In class: %s until %s." % [c["study"]["skill"], LTCalendar.short(int(c["study"]["until"]))], 14))
@@ -4656,3 +4760,277 @@ func _life_goals(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		gg.add_child(_btn(("Drop: " if have.has(kk) else "Add: ") + str(LTLife.GOALS[k]), func():
 			_life_act({"do": "goal", "goal": kk})
 			refresh_tab()))
+
+
+func _life_school(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var age: int = ww.age_years(c)
+	var st: String = str(c["student"])
+	if age < 5:
+		_card(box, "Too young for school", "School starts at 5. Until then, home with family.")
+		return
+	if age < 18 and st != "dropout":
+		var cb: VBoxContainer = _card(box, "School", "%s. Education %d." % [_cap(st), int(c["education"])])
+		var row: HFlowContainer = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 6)
+		var eff: String = str(c.get("study_effort", "balanced"))
+		for e in [["hard", "Study hard"], ["balanced", "Keep a balance"], ["coast", "Coast"]]:
+			var ek: String = str(e[0])
+			var b: Button = _btn(str(e[1]), func():
+				_life_act({"do": "effort", "key": ek})
+				refresh_tab())
+			b.toggle_mode = true
+			b.button_pressed = eff == ek
+			row.add_child(b)
+		cb.add_child(row)
+		if age >= 12:
+			var act: String = str(c.get("activity", ""))
+			cb.add_child(_lbl("After school: %s." % LTLife.ACTIVITIES.get(act if act != "" else "none", "nothing"), 14))
+			var ar: HFlowContainer = HFlowContainer.new()
+			ar.add_theme_constant_override("h_separation", 6)
+			for k in LTLife.ACTIVITIES:
+				var kk: String = str(k)
+				ar.add_child(_btn(_cap(str(LTLife.ACTIVITIES[k])), func():
+					_life_act({"do": "activity", "key": kk})
+					refresh_tab()))
+			cb.add_child(ar)
+		if age >= 16:
+			cb.add_child(_btn("Drop out of school", func():
+				_life_act({"do": "drop_out"})
+				refresh_tab(), "You can work full time. Many jobs and the county college want a diploma or a GED."))
+	if st == "dropout" and age >= 16:
+		var gb: VBoxContainer = _card(box, "No diploma", "A GED takes about three months of classes at the library and %s for the tests." % _money(LTLife.GED_FEE))
+		if not c.get("ged", {}).is_empty():
+			gb.add_child(_lbl("Studying for the GED. Tests on %s." % LTCalendar.short(int(c["ged"]["until"])), 14))
+		else:
+			gb.add_child(_btn("Study for the GED", func():
+				_life_act({"do": "ged"})
+				refresh_tab()))
+	if age >= 18:
+		var col: Dictionary = c.get("college", {})
+		var kb: VBoxContainer = _card(box, "County college", "An associate degree in two years, about %s a year. Savings first, then family, a local scholarship, or a federal student loan." % _money(LTLife.COLLEGE_TERM * 2))
+		if not col.is_empty():
+			kb.add_child(_lbl("Studying %s. Finishes %s." % [col["skill"], LTCalendar.short(int(col["until"]))], 14))
+		elif st == "graduated":
+			var g: GridContainer = _cols(kb, 4)
+			for k in LTPeople.SKILL_KEYS:
+				var kk: String = str(k)
+				g.add_child(_btn(_cap(kk), func():
+					_life_act({"do": "college", "skill": kk})
+					refresh_tab()))
+		else:
+			kb.add_child(_lbl("Needs a diploma or a GED.", 14))
+
+
+func _life_family(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = ww.mode["life"]
+	if ww.age_years(c) < 18:
+		return
+	var sp: Dictionary = ww.cit(int(c["spouse"]))
+	if int(c["spouse"]) >= 0 and not sp.is_empty():
+		var mb: VBoxContainer = _card(box, "Married to %s" % ww.full_name(sp), "")
+		var aff: float = float(c["rel"].get(int(sp["id"]), {}).get("affection", 0.0))
+		mb.add_child(_lbl("How close you are: %d." % int(aff), 14))
+		var plan: String = str(lf.get("kids", ""))
+		mb.add_child(_lbl("Children: %s." % {"trying": "trying for a baby", "not now": "not now"}.get(plan, "whatever happens"), 14))
+		var row: HFlowContainer = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 6)
+		for k in [["trying", "Try for a baby"], ["not now", "Not now"], ["", "Let it happen"]]:
+			var kk: String = str(k[0])
+			var b: Button = _btn(str(k[1]), func():
+				_life_act({"do": "kids", "plan": kk})
+				refresh_tab())
+			b.toggle_mode = true
+			b.button_pressed = plan == kk
+			row.add_child(b)
+		row.add_child(_btn("File for divorce", func():
+			_life_act({"do": "divorce"})
+			refresh_tab(), "A lawyer and the court cost about %s. The house and the children are settled by the court." % _money(LTLife.DIVORCE_FEE)))
+		mb.add_child(row)
+		return
+	var dt: Dictionary = ww.cit(int(lf.get("dating", -1)))
+	if not dt.is_empty() and int(lf.get("dating", -1)) >= 0:
+		var db: VBoxContainer = _card(box, "Seeing %s" % ww.full_name(dt), "Since %s. Dates run about %s a month." % [LTCalendar.short(int(lf.get("dating_since", ww.day))), _money(LTLife.DATE_MONTHLY)])
+		var theirs: float = float(dt["rel"].get(int(c["id"]), {}).get("affection", 0.0))
+		db.add_child(_lbl("How %s feels about you: %d." % [dt["first_name"], int(theirs)], 14))
+		var r2: HFlowContainer = HFlowContainer.new()
+		r2.add_theme_constant_override("h_separation", 6)
+		r2.add_child(_btn("Propose", func():
+			_life_act({"do": "propose"})
+			refresh_all(), "Wait a few months. The answer depends on how they feel."))
+		r2.add_child(_btn("Break up", func():
+			_life_act({"do": "break_up"})
+			refresh_tab()))
+		db.add_child(r2)
+		return
+	var pb: VBoxContainer = _card(box, "Single", "Ask someone out. People who already like you say yes more often.")
+	var pool: Array = LTLife.dating_pool(ww, c, 6)
+	if pool.is_empty():
+		pb.add_child(_lbl("Nobody single near your age in town right now.", 14))
+	for o in pool:
+		var row3: HBoxContainer = HBoxContainer.new()
+		var aff2: float = float(c["rel"].get(int(o["id"]), {}).get("affection", 0.0))
+		var l: Label = _lbl("%s, %d, %s.%s" % [ww.full_name(o), ww.age_years(o), _sim_doing(o).to_lower(), " You like each other." if aff2 >= 60.0 else (" You know each other." if aff2 > 0.0 else "")], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row3.add_child(l)
+		var oid: int = int(o["id"])
+		row3.add_child(_btn("Ask out", func():
+			_life_act({"do": "ask_out", "who": oid})
+			refresh_tab()))
+		pb.add_child(row3)
+
+
+func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = ww.mode["life"]
+	var b: Dictionary = LTLife.my_business(ww, c)
+	if not b.is_empty():
+		var hist: Array = b.get("month_profit_hist", [])
+		var last: String = _money(int(hist[-1])) if not hist.is_empty() else "no month yet"
+		var bb: VBoxContainer = _card(box, str(b["name"]), "%s. Last month: %s. In the account: %s. Staff %d of %d, paid %s a day." % [_cap(str(b["status"])), last, _money(ww.biz_cash(b)), b["staff"].size(), int(b["target_staff"]), _money(int(b["wage"]))])
+		var row: HFlowContainer = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 6)
+		row.add_child(_btn("Raise pay 5%", func():
+			_life_act({"do": "biz_pay", "up": true})
+			refresh_tab(), "Your staff are happier and stay."))
+		row.add_child(_btn("Cut pay 5%", func():
+			_life_act({"do": "biz_pay", "up": false})
+			refresh_tab(), "Saves money; staff notice. Never below the minimum wage."))
+		row.add_child(_btn("Borrow $5,000", func():
+			_life_act({"do": "biz_loan"})
+			refresh_tab()))
+		row.add_child(_btn("Sell it", func():
+			_life_act({"do": "biz_sell"})
+			refresh_all(), "Buyers pay about two and a half years of profit."))
+		row.add_child(_btn("Close it", func():
+			_life_act({"do": "biz_close"})
+			refresh_all()))
+		bb.add_child(row)
+		bb.add_child(_rtl("Its page: %s" % biz_link(int(b["id"]))))
+		return
+	var sb: VBoxContainer = _card(box, "Start a business", "You look at what you could run with your skills, what it costs to start, and what the bank would think. About half of new businesses close within five years.")
+	sb.add_child(_btn("Look at my options", func():
+		_life_act({"do": "biz_look"})
+		refresh_tab()))
+	var plans: Array = lf.get("plans", [])
+	if plans.is_empty() or ww.day - int(lf.get("plans_day", -999)) > 30:
+		return
+	for i in plans.size():
+		var p: Dictionary = plans[i]
+		var cfg: Dictionary = LTEconomy.tcfg(str(p["type"]))
+		var row2: HBoxContainer = HBoxContainer.new()
+		var where: String = "from home" if bool(p.get("home", false)) else LTGeography.lot_label(ww, int(p["lot"]))
+		var txt: String = "%s, %s. Start up %s; you expect about %s a month. Paid with %s.%s" % [str(cfg["display"]), where, _money(int(p["startup"])), _money(int(p["est_monthly"])), p["funding"], (" The worry: %s." % p["doubt"]) if str(p["doubt"]) != "" else ""]
+		var l: Label = _lbl(txt, 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row2.add_child(l)
+		var idx: int = i
+		row2.add_child(_btn("Start it", func():
+			_life_act({"do": "biz_start", "idx": idx})
+			refresh_all(), "The bank and family decide on money the same as for anyone."))
+		sb.add_child(row2)
+
+
+func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var lf: Dictionary = ww.mode["life"]
+	var adult: bool = ww.age_years(c) >= 18
+	# elections
+	var eb: VBoxContainer = _card(box, "Elections", "")
+	if bool(ww.city.get("elections", false)):
+		var eday: int = int(ww.city.get("next_election_day", -1))
+		eb.add_child(_lbl("Mayor %s. Next election %s." % [ww.player["name"], LTCalendar.short(eday) if eday >= 0 else "not set"], 14))
+		if LTLife.is_mayor(ww):
+			eb.add_child(_lbl("You are the mayor. The Mayor's desk is in the list above.", 14))
+		elif int(lf.get("on_ballot", -1)) >= 0:
+			eb.add_child(_lbl("You are on the ballot. Campaign: %d." % int(float(lf.get("campaign", 0.0))), 14))
+		elif bool(lf.get("run_mayor", false)):
+			eb.add_child(_lbl("You filed to run for mayor. The race starts 60 days before the election.", 14))
+		var row: HFlowContainer = HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 6)
+		if adult and not LTLife.is_mayor(ww) and not bool(lf.get("run_mayor", false)) and int(lf.get("on_ballot", -1)) < 0:
+			row.add_child(_btn("Run for mayor", func():
+				_life_act({"do": "run_mayor"})
+				refresh_tab(), "25 or older. Neighbors vote for people they know and like."))
+		if int(lf.get("on_ballot", -1)) >= 0 or bool(lf.get("run_mayor", false)):
+			row.add_child(_btn("Knock on doors", func():
+				_life_act({"do": "knock"})
+				refresh_tab(), "Once a week: meet about ten neighbors."))
+			row.add_child(_btn("Yard signs and an ad (%s)" % _money(LTLife.CAMPAIGN_AD), func():
+				_life_act({"do": "ad"})
+				refresh_tab()))
+		var gv: Dictionary = LTGov.g(ww)
+		if adult and int(gv.get("board_next", -1)) >= ww.day and not bool(lf.get("run_board", false)):
+			row.add_child(_btn("Run for the town board", func():
+				_life_act({"do": "run_board"})
+				refresh_tab(), "Election on %s." % LTCalendar.short(int(gv["board_next"]))))
+		eb.add_child(row)
+	else:
+		eb.add_child(_lbl("The town does not hold elections yet.", 14))
+	# petitions
+	var pb: VBoxContainer = _card(box, "Petitions", "Enough names and the mayor has to answer.")
+	var any: bool = false
+	for p in ww.petitions:
+		if str(p["status"]) != "gathering":
+			continue
+		any = true
+		var row2: HBoxContainer = HBoxContainer.new()
+		var l: Label = _lbl("\"%s\": %d of %d names." % [p["title"], p["signers"].size(), int(p["threshold"])], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row2.add_child(l)
+		if adult and not p["signers"].has(int(c["id"])):
+			var pid: int = int(p["id"])
+			row2.add_child(_btn("Sign", func():
+				_life_act({"do": "sign", "id": pid})
+				refresh_tab()))
+		pb.add_child(row2)
+	if not any:
+		pb.add_child(_lbl("None gathering names.", 14))
+	if adult:
+		var kinds: Array = LTLife.petition_kinds(ww)
+		if not kinds.is_empty():
+			var g: HFlowContainer = HFlowContainer.new()
+			g.add_theme_constant_override("h_separation", 6)
+			for k in kinds:
+				var kk: String = str(k)
+				g.add_child(_btn("Start: %s" % LTCivic.PETITION_KINDS[kk]["title"], func():
+					_life_act({"do": "petition", "what": kk})
+					refresh_tab()))
+			pb.add_child(g)
+	# charity
+	var cb: VBoxContainer = _card(box, "Charity", "Give to a local fund, or start one for a need you see.")
+	for f in LTFoundations.list(ww):
+		if not LTFoundations.is_active(f):
+			continue
+		var row3: HBoxContainer = HBoxContainer.new()
+		var l3: Label = _lbl("%s (%s): raised %s." % [f["name"], LTFoundations.status_text(f), _money(int(f["raised"]))], 14)
+		l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l3.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row3.add_child(l3)
+		var fid: int = int(f["id"])
+		for amt in [25, 100, 500]:
+			var cents: int = LTMoney.dollars(float(amt))
+			row3.add_child(_btn("$%d" % amt, func():
+				_life_act({"do": "donate", "fid": fid, "amount": cents})
+				refresh_tab()))
+		cb.add_child(row3)
+	if adult:
+		for cause in LTLife.charity_causes(ww):
+			var cs: String = str(cause)
+			cb.add_child(_btn("Start a fund: %s" % str(LTFoundations.CAUSES[cs].get("label", cs)), func():
+				_life_act({"do": "charity", "cause": cs})
+				refresh_tab(), "State and IRS filing fees come first, then you raise money and give it out."))
+	# volunteering
+	var vb: VBoxContainer = _card(box, "Volunteering", "Now: %s." % LTChoices.VOLUNTEER_KINDS.get(str(c.get("volunteer", "")), "nothing"))
+	var vr: HFlowContainer = HFlowContainer.new()
+	vr.add_theme_constant_override("h_separation", 6)
+	for k in LTChoices.VOLUNTEER_KINDS:
+		var kk2: String = str(k)
+		vr.add_child(_btn(_cap(str(LTChoices.VOLUNTEER_KINDS[k])), func():
+			_life_act({"do": "volunteer", "what": kk2})
+			refresh_tab()))
+	if str(c.get("volunteer", "")) != "":
+		vr.add_child(_btn("Stop volunteering", func():
+			_life_act({"do": "volunteer", "what": "stop"})
+			refresh_tab()))
+	vb.add_child(vr)

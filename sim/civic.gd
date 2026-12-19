@@ -1697,6 +1697,17 @@ static func _find_challenger(w: LTWorld) -> void:
 			if sc > bs:
 				bs = sc
 				best = c
+	# the player's Sim filed to run
+	var me: Dictionary = LTLife.me(w)
+	if LTLife.is_on(w) and bool(LTLife.L(w).get("run_mayor", false)) and w.is_present(me) and int(me["id"]) != LTGov.mayor_citizen(w) and w.age_years(me) >= 25:
+		LTLife.L(w)["run_mayor"] = false
+		LTLife.L(w)["on_ballot"] = w.day
+		if open:
+			if int(best.get("id", -1)) != int(me["id"]):
+				second = best
+			best = me
+		else:
+			best = me
 	if best.is_empty():
 		return
 	var platform: String = "lower taxes and less waste"
@@ -1729,8 +1740,8 @@ static func _open_race(w: LTWorld) -> void:
 	for c in w.citizens:
 		if not w.is_present(c) or w.age_years(c) < 18 or w.rng.randf() < 0.35:
 			continue
-		var sa: float = w.rng.randf_range(0.0, 30.0) + float(a["traits"]["sociability"]) * 0.2
-		var sb: float = w.rng.randf_range(0.0, 30.0) + (float(b["traits"]["sociability"]) * 0.2 if not b.is_empty() else -999.0)
+		var sa: float = w.rng.randf_range(0.0, 30.0) + float(a["traits"]["sociability"]) * 0.2 + LTLife.campaign_boost(w, int(a["id"]))
+		var sb: float = w.rng.randf_range(0.0, 30.0) + (float(b["traits"]["sociability"]) * 0.2 + LTLife.campaign_boost(w, int(b["id"])) if not b.is_empty() else -999.0)
 		if c["rel"].has(int(a["id"])):
 			sa += float(c["rel"][int(a["id"])]["affection"]) * 0.4
 		if not b.is_empty() and c["rel"].has(int(b["id"])):
@@ -1761,6 +1772,8 @@ static func _hold_election(w: LTWorld) -> void:
 		var v: float = float(c["trust_city"]) * 0.6 + LTPeople.happiness(c) * 0.3
 		if not ch.is_empty() and c["rel"].has(int(ch["id"])):
 			v -= float(c["rel"][int(ch["id"])]["affection"]) * 0.2
+		if not ch.is_empty():
+			v -= LTLife.campaign_boost(w, int(ch["id"]))
 		v += w.rng.randf_range(-12.0, 12.0)
 		if w.rng.randf() < 0.35:
 			continue

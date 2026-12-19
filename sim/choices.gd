@@ -155,6 +155,8 @@ static func _volunteer(w: LTWorld, c: Dictionary) -> void:
 		n["social"] = float(n["social"]) + 6.0
 		n["respect"] = float(n["respect"]) + 4.0
 		n["energy"] = float(n["energy"]) - 3.0
+		if LTLife.plays(w, c):
+			return
 		# people drop out when life gets heavy
 		if (not c.get("side_job", {}).is_empty() or float(n["energy"]) < 20.0) and w.rng.randf() < 0.3:
 			c["volunteer"] = ""
@@ -163,7 +165,7 @@ static func _volunteer(w: LTWorld, c: Dictionary) -> void:
 			c["volunteer"] = ""
 			w.log_sim(c, "Retired from the volunteer fire department after years on the crew.", true)
 		return
-	if not c.get("side_job", {}).is_empty() or not c.get("study", {}).is_empty():
+	if not c.get("side_job", {}).is_empty() or not c.get("study", {}).is_empty() or LTLife.plays(w, c):
 		return
 	var pull: float = (float(t["kindness"]) + float(t["sociability"])) / 2.0 - 50.0 + (100.0 - float(n["social"])) * 0.1
 	if pull <= 0.0 or w.rng.randf() >= pull / 600.0:
@@ -196,7 +198,8 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	var h: Dictionary = w.hh(int(c["household"]))
 	var bills: int = maxi(LTMoney.dollars(800.0), LTPeople.monthly_bills(w, h))
 	var spare: int = w.cash(c) - bills * 3
-	if spare < LTMoney.dollars(300.0) or float(t["kindness"]) < 45.0:
+	var mine: bool = LTLife.plays(w, c)
+	if spare < LTMoney.dollars(300.0) or (float(t["kindness"]) < 45.0 and not mine):
 		return
 	var best: Dictionary = {}
 	var best_need: float = 0.0
@@ -218,10 +221,16 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	var r2: Dictionary = c["rel"][int(best["id"])]
 	var family: bool = ["spouse", "child", "parent", "sibling"].has(str(r2["kind"]))
 	var chance: float = (float(t["kindness"]) - 40.0) / 100.0 * (float(r2["affection"]) / 100.0) * (1.5 if family else 0.7)
+	if mine:
+		# the player hears about it about as often as a caring Sim would
+		chance = 0.35 * (float(r2["affection"]) / 100.0) * (1.5 if family else 0.7)
 	if w.rng.randf() >= chance:
 		return
 	var amount: int = mini(int(best_need * 100.0), int(float(spare) * (0.25 if family else 0.12)))
 	if amount < LTMoney.dollars(100.0):
+		return
+	if LTLife.plays(w, c):
+		LTLife.help_card(w, c, best, amount, str(r2["kind"]))
 		return
 	var gift: bool = family and (float(t["kindness"]) > 65.0 or float(t["greed"]) < 35.0)
 	w.ledger.pay(w.acct_p(c), w.acct_p(best), amount, "family_help" if gift else "family_loans")

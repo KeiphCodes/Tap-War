@@ -155,6 +155,14 @@ static func _candidates(w: LTWorld, n: int, skip: Array) -> Array:
 	var out: Array = []
 	for i in mini(n, pool.size()):
 		out.append(pool[i][1])
+	# the player's Sim filed for a seat
+	var me: Dictionary = LTLife.me(w)
+	if LTLife.is_on(w) and bool(LTLife.L(w).get("run_board", false)) and w.is_present(me) and w.age_years(me) >= 21 and n > 1 and not skip.has(int(me["id"])) and int(me["id"]) != mc:
+		LTLife.L(w)["run_board"] = false
+		if not out.has(me):
+			if out.size() >= n and not out.is_empty():
+				out.pop_back()
+			out.append(me)
 	return out
 
 
@@ -523,3 +531,8 @@ static func new_mayor(w: LTWorld, c: Dictionary, why: String) -> void:
 	_note(w, txt)
 	w.log_sim(c, "Sworn in as mayor. Reason: %s." % why, true)
 	w.chronicle_add(txt, "election", true, [c["id"]])
+	# the player's own Sim won: the mayor's desk is the player's now
+	if LTLife.plays(w, c):
+		w.player["player_took_over"] = true
+		w.city["player_out"] = false
+		w.chronicle_add("You are the mayor of %s now. The mayor's desk is in My Life." % w.city["name"], "life", true, [c["id"]])
