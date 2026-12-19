@@ -1,11 +1,11 @@
 LIVING TOWN V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-18T03:41:27 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 7387 ms.
+Generated 2026-12-19T15:46:20 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 10569 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
-  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 121, "transfers": 18385 }.
+  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 120, "transfers": 18157 }.
 
 [PASS] At least one business was started by a Sim decision, with its start reason readable
-  10 businesses started by Sims. First: Anderson Child Care, opened day 27 by Beth Anderson. Reason in its history: "Opened by Beth Anderson from home on Lot 22 (Prairie Street, residential). Reason: people here need child care and nobody local offers it, teaching skill is 41, expects about $2,900 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $4,356 of savings, a $2,113 bank loan at 9.3%. Run from home: a licensed home daycare."
+  9 businesses started by Sims. First: Anderson Child Care, opened day 27 by Beth Anderson. Reason in its history: "Opened by Beth Anderson from home on Lot 22 (Prairie Street, residential). Reason: people here need child care and nobody local offers it, teaching skill is 41, expects about $2,900 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $4,356 of savings, a $2,113 bank loan at 9.3%. Run from home: a licensed home daycare."
 
 [PASS] At least one debt spiral reached a realistic resolution (repaying the arrears, bankruptcy, charge off, or estate) with its paper trail
   Debt #32: credit card owed by Ryan Taylor to Prairie State Bank. Status: discharged in bankruptcy.
@@ -18,11 +18,11 @@ Generated 2026-12-18T03:41:27 by tests/acceptance.gd. Seed 20261120, 365 days. M
 
 [PASS] A petition came from real unmet need data, and the mayor's response measurably changed what happened next
   Petition: "We need a grocery store in town". Why: 30 of 30 households drive to the next town for groceries, about 73 minutes round trip, and the gas money leaves town. Started by Ryan Taylor, 16 signatures, suggested site Lot 26 (Main Street, commercial).
-    With the response (run A): groceries: none. Petition status: published. Signers' trust in the city: 63.6.
+    With the response (run A): groceries: none. Petition status: published. Signers' trust in the city: 63.8.
     Without a response (run B, same seed): groceries: none. Petition status: submitted. Signers' trust in the city: 60.0.
 
 [PASS] A contract was bid, awarded, and built in stages, and its quality persists and sets the next repair need
-  Run A awarded the cheapest bid: Riverbend Contractors, quality 21, finished day 84, expected to need repair about 179 days later; it actually needed repair on day 275.
+  Run A awarded the cheapest bid: Riverbend Contractors, quality 21, finished day 84, expected to need repair about 179 days later; it actually needed repair on day 272.
     Run C awarded the best record instead: Prairie Road Builders, quality 73, finished day 79, expected to need repair about 1189 days later.
     The street segments store the finished quality (0.22) and wear at a rate set by it. Paper trail of run A:
       Day 3: The mayor sent it out to bid for 14 days on these terms: Standard. Budget ceiling $130,500.
@@ -36,15 +36,15 @@ Generated 2026-12-18T03:41:27 by tests/acceptance.gd. Seed 20261120, 365 days. M
       Day 84: Inspection found defects: cracked base and thin asphalt.
       Day 84: Finished. Quality 21 of 100 (grade F). Finished 12 days late. Cost $22,968 over the bid in change orders.
       Day 84: At this quality the street should need repair again in about 179 days.
-      Day 275: County Road 12 needs repair again, 191 days after Riverbend Contractors finished it at quality 21. It is still under warranty, so Riverbend Contractors must fix it at its own cost.
-      Day 275: Warranty repair done by Riverbend Contractors at its own cost.
+      Day 272: County Road 12 needs repair again, 188 days after Riverbend Contractors finished it at quality 21. It is still under warranty, so Riverbend Contractors must fix it at its own cost.
+      Day 272: Warranty repair done by Riverbend Contractors at its own cost.
   
 
 [PASS] Replaying the seed plus the logged mayor actions gives the same town
-  Run A hash 3436155115, replay hash 3436155115, 3 actions replayed.
+  Run A hash 796081437, replay hash 796081437, 3 actions replayed.
 
 [PASS] Saving on day 180 and loading the save reaches the same day 365 town
-  Save OK, load OK, loaded run hash 3436155115, straight run hash 3436155115.
+  Save OK, load OK, loaded run hash 796081437, straight run hash 796081437.
 
 [PASS] No em dashes in generated player facing text
   0 lines checked problems: []
@@ -65,44 +65,42 @@ Town: Prairie Hollow. Seed 20261120. Day 365 (Monday, December 31, Year 1).
 
 PEOPLE
   Population: 73 at start, 92 now.
-  Births 0, deaths 1, moved in 20, moved out 0, marriages 0.
-  Working age adults 57, employed 55, unemployment 3%, local jobs 17 (was 0).
-  Hires 177, layoffs 10, quits 182. Homeless now: 0. Evictions: 0.
-  Average happiness 82.5, approval of the city 69.4.
+  Births 0, deaths 2, moved in 21, moved out 0, marriages 0.
+  Working age adults 55, employed 50, unemployment 9%, local jobs 16 (was 0).
+  Hires 181, layoffs 12, quits 190. Homeless now: 0. Evictions: 0.
+  Average happiness 82.8, approval of the city 69.6.
 
 BUSINESSES
-  Opened 10, closed 2, open now 10. Founding attempts that could not raise money: 8. Times a Sim looked and said no: 178.
+  Opened 9, closed 2, open now 9. Founding attempts that could not raise money: 7. Times a Sim looked and said no: 183.
   - Anderson Child Care (childcare, sole), opened day 27 by Beth Anderson. Closed day 274: Beth decided to cut losses after 4 losing months.
       Start reason: people here need child care and nobody local offers it, teaching skill is 41, expects about $2,900 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $4,356 of savings, a $2,113 bank loan at 9.3%. Run from home: a licensed home daycare.
   - Taylor Contracting (construction, sole), opened day 43 by Ryan Taylor. Closed day 232: the owner's bankruptcy. The trustee sold what it had.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 50, expects about $1,539 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $10,139 of savings, a $38,430 bank loan at 10.1%. Run from home: a used truck, a trailer and tools, run from home.
-  - The Prairie Hollow Times (newspaper, sole), opened day 45 by Linda Martinez. Open, 0 staff, cash $1,611, reputation 60.
+  - The Prairie Hollow Times (newspaper, sole), opened day 45 by Linda Martinez. Open, 0 staff, cash $1,537, reputation 60.
       Start reason: the town has 30 households and 4 businesses and no paper of its own; the county paper barely covers it, teaching skill is 71, expects about $270 a month after costs. It cost $8,370 in all: equipment $8,000, three months of cash to get started $270, license $100. Funded with $8,370 of savings. Run from home: a newsroom at the kitchen table, printed by a press in the next county.
-  - Thompson Fix It Shop (repair_shop, sole), opened day 85 by Gary Thompson. Open, 0 staff, cash $6,170, reputation 58.
+  - Thompson Fix It Shop (repair_shop, sole), opened day 85 by Gary Thompson. Open, 0 staff, cash $5,189, reputation 58.
       Start reason: the town spent $2,512 last month on car and home repairs out of town, repair skill is 73, expects about $799 a month after costs. It cost $24,470 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $270, license $200. Funded with $11,095 of savings, a $13,374 SBA 7(a) loan at 11.2%. Run from home: tools and a lift in the home garage.
-  - Harris Motel (hotel, llc), opened day 249 by William Harris. Open, 1 staff, cash $20,479, reputation 56.
+  - Harris Motel (hotel, llc), opened day 249 by William Harris. Open, 1 staff, cash $20,368, reputation 59.
       Start reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 76, expects about $7,619 a month after costs. It cost $483,220 in all: a 2100 square foot building $381,150, equipment $81,000, opening stock $1,750, three months of cash to get started $19,020, license $300. Funded with $17,429 of savings, $465,790 from outside investors for a 96% share.
-  - Brown Little Ones (childcare, sole), opened day 156 by Donald Brown. Open, 2 staff, cash $4,331, reputation 57.
+  - Brown Little Ones (childcare, sole), opened day 156 by Donald Brown. Open, 2 staff, cash $0, reputation 58.
       Start reason: the town spent $2,566 last month on child care out of town, teaching skill is 39, expects about $2,371 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $6,470 of savings. Run from home: a licensed home daycare.
   - Smith Contracting (construction, sole), opened day 195 by Robert Smith. Open, 2 staff, cash $0, reputation 55.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 39, expects about $1,663 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $5,527 of savings, $43,042 from outside investors for a 88% share. Run from home: a used truck, a trailer and tools, run from home.
-  - Joshua's Child Care (childcare, sole), opened day 287 by Joshua Anderson. Open, 1 staff, cash $0, reputation 56.
-      Start reason: the town spent $1,217 last month on child care out of town, teaching skill is 45, expects about $1,968 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $5,144 of savings, a $1,325 bank loan at 8.7%. Run from home: a licensed home daycare.
-  - Clark Construction (construction, sole), opened day 348 by John Clark. Open, 2 staff, cash $0, reputation 55.
-      Start reason: the city and landlords hire outside builders for everything, construction skill is 24, expects about $3,545 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $9,861 of savings, a $38,708 SBA 7(a) loan at 11.1%. Run from home: a used truck, a trailer and tools, run from home.
-  - Perez Hunting and Fishing Guides (guide_service, sole), opened day 357 by Diane Perez. Open, 0 staff, cash $271, reputation 55.
-      Start reason: people here need hunting and fishing guides and nobody local offers it, farming skill is 65, expects about $1,014 a month after costs. It cost $16,420 in all: equipment $15,000, opening stock $1,000, three months of cash to get started $270, license $150. Funded with $13,829 of savings. Run from home: a truck, a boat and gear, run from home.
+  - Martin Child Care (childcare, sole), opened day 277 by Sara Martin. Open, 1 staff, cash $0, reputation 56.
+      Start reason: the town spent $1,217 last month on child care out of town, teaching skill is 74, expects about $2,899 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $6,470 of savings. Run from home: a licensed home daycare.
+  - Clark Construction (construction, sole), opened day 347 by Diane Clark. Open, 2 staff, cash $0, reputation 55.
+      Start reason: the city and landlords hire outside builders for everything, construction skill is 33, expects about $2,075 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $10,345 of savings, a $38,224 bank loan at 9.0%. Run from home: a used truck, a trailer and tools, run from home.
 
 DEBT AND CREDIT
-  Debt records: 95 total, 90 active, $4,873,217 owed now.
-  By status: current 73, 60 days late 7, discharged in bankruptcy 3, 90 days late 3, under a court judgment 1, in collections 1, paid off 1, charged off 1, 30 days late 5.
-  Loans made 5, denied 23. Paid off 0. Charged off 1. Repossessions 3. Foreclosures 1.
-  Bankruptcies 1 (liquidation 1, repayment plan 0). Estates settled 1.
+  Debt records: 88 total, 84 active, $4,386,853 owed now.
+  By status: current 78, 60 days late 2, 30 days late 2, discharged in bankruptcy 3, 90 days late 1, in collections 1, paid off 1.
+  Loans made 4, denied 15. Paid off 0. Charged off 0. Repossessions 3. Foreclosures 1.
+  Bankruptcies 1 (liquidation 1, repayment plan 0). Estates settled 2.
   Prairie State Bank: lending tightness 0.26, losses in the last year about $23,597.
 
 CITY
-  City cash $173,153 (was $150,000). Income last 12 months $232,673, spending $225,943. Credit standing A.
-  Petitions 6. Projects finished 13. Protests 0. Thefts 0.
+  City cash $178,574 (was $150,000). Income last 12 months $210,056, spending $224,241. Credit standing A.
+  Petitions 6. Projects finished 11. Protests 0. Thefts 0.
   - Petition "We need a grocery store in town": 16 signers, status published.
   - Petition "Build a school here so our kids stop riding the bus for an hour": 11 signers, status submitted.
   - Petition "We need a clinic close to home": 10 signers, status submitted.
@@ -117,34 +115,22 @@ CITY
   - Project "The Robinson family's house": done, quality 41.
   - Project "The Johnson family's house": done, quality 21.
   - Project "The Nelson family's house": done, quality 18.
-  - Project "The Lewis family's house": done, quality 46.
-  - Project "The Harris family: put in central air": done, quality 74.
-  - Project "The Smith family: add a home office": done, quality 71.
-  - Project "The White family's house": done, quality 24.
-  - Project "The Ramirez family's house": done, quality 20.
+  - Project "The Lewis family's house": done, quality 39.
+  - Project "The Harris family: put in central air": done, quality 70.
+  - Project "The Lee family's house": done, quality 22.
+  - Project "The Robinson family: build a back deck": building.
+  - Project "The Gonzalez family's house": building.
   - Project "The Jackson family's house": building.
-  - Project "The Weber family's house": building.
+  - Project "The Harris family's house": building.
 
 MONEY CHECK
-  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 18385.
-  Across the town line this run: $1,486,458 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
+  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 18157.
+  Across the town line this run: $1,142,633 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
 
 SAMPLE LIVES (last entries of their history logs)
-Diane Perez, adult ordinary, 50. alive.
-  Day 322: Hired at Joshua's Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 322: Got a deer in the Elk Ridge State Forest. The freezer is full for a while.
-  Day 327: Paycheck from Joshua's Child Care came up short: $0 of $550.
-  Day 327: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 329: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 44, expects about $1,376 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 334: Started getting $400 a week in state unemployment insurance.
-  Day 336: Hired at Joshua's Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 341: Paycheck from Joshua's Child Care came up short: $0 of $550.
-  Day 341: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 343: Started planning to open a guides. Reason: people here need hunting and fishing guides and nobody local offers it, farming skill is 65, expects about $1,293 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 348: Started getting $400 a week in state unemployment insurance.
-  Day 357: Opened Perez Hunting and Fishing Guides. people here need hunting and fishing guides and nobody local offers it, farming skill is 65, expects about $1,014 a month after costs. It cost $16,420 in all: equipment $15,000, opening stock $1,000, three months of cash to get started $270, license $150. Funded with $13,829 of savings. Run from home: a truck, a boat and gear, run from home.
-
 Linda Martinez, adult pillar, 56. alive.
+  Day 159: Missed the home equity payment to Prairie State Bank (paid $0 of $410). The debt is now 90 days late.
+  Day 166: Missed the credit card payment to Prairie State Bank (paid $0 of $203). The debt is now in collections.
   Day 178: The builders finished: add a home office. It cost $45,353.
   Day 189: Missed the home equity payment to Prairie State Bank (paid $0 of $410). The debt is now in collections.
   Day 196: Missed the credit card payment to Prairie State Bank (paid $0 of $209). The debt is now in collections.
@@ -155,22 +141,34 @@ Linda Martinez, adult pillar, 56. alive.
   Day 220: Stayed in the house as a renter of the new owner.
   Day 227: Caught up on the credit card. It is current again.
   Day 230: Hiked to the top of Iron Hill.
-  Day 261: Hiked to the top of Iron Hill.
-  Day 319: A fire damaged their home on Lot 5 (Main Street, residential).
 
 Ryan Taylor, adult pillar, 62. alive.
-  Day 330: Hired at Joshua's Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 334: Paycheck from Joshua's Child Care came up short: $0 of $550.
-  Day 334: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 337: Applied for work again with no luck. Unemployed for 3 days.
-  Day 341: Started getting $400 a week in state unemployment insurance.
-  Day 351: Hired at Joshua's Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 355: Paycheck from Joshua's Child Care came up short: $0 of $550.
-  Day 355: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 358: Hired at Joshua's Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 362: Paycheck from Joshua's Child Care came up short: $0 of $550.
-  Day 362: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 365: Applied for work again with no luck. Unemployed for 3 days.
+  Day 257: Left the job as child care worker. Reason: the paychecks stopped coming in full.
+  Day 260: Applied for work again with no luck. Unemployed for 3 days.
+  Day 264: Started getting $400 a week in state unemployment insurance.
+  Day 274: Found work outside town as a store clerk after 17 days of looking. Reason: no local opening fit, so took the commute.
+  Day 291: Lost the job as a store clerk. Reason: the outside employer cut staff.
+  Day 295: Applied for work again with no luck. Unemployed for 4 days.
+  Day 299: Started getting $400 a week in state unemployment insurance.
+  Day 323: Applied for work again with no luck. Unemployed for 32 days.
+  Day 329: Started mentoring Hannah Brown in retail. Reason: kindness, and a lifetime of skill to pass on.
+  Day 337: Found work outside town as a store clerk after 46 days of looking. Reason: no local opening fit, so took the commute.
+  Day 352: Joined the church food pantry. Reason: wants to help neighbors who are short this month.
+  Day 352: Hiked to the top of Iron Hill.
+
+Sara Martin, adult ordinary, 29. alive.
+  Day 0: Works outside town as a office clerk and drives 37 minutes each way. Reason: there are no local jobs yet.
+  Day 25: Started planning to open a child care. Reason: people here need child care and nobody local offers it, teaching skill is 75, expects about $1,945 a month after costs. Will look at the numbers again for a few weeks before deciding.
+  Day 32: Looked at starting a newspaper and decided against it. Reason: too few readers and advertisers to keep a paper going.
+  Day 46: Looked at starting a cafe and decided against it. Reason: the start up cost of $150,714 is more than savings, family money, and what the bank would lend.
+  Day 95: Looked at starting a trucking and decided against it. Reason: the start up cost of $122,570 is more than savings, family money, and what the bank would lend.
+  Day 102: Looked at starting a trucking and decided against it. Reason: the start up cost of $122,570 is more than savings, family money, and what the bank would lend.
+  Day 186: Looked at starting a newspaper and decided against it. Reason: too few readers and advertisers to keep a paper going.
+  Day 195: Wanted to finish the basement (a playroom for the kids and a spare bath) but cannot afford $44,000 right now.
+  Day 242: Looked at starting a newspaper and decided against it. Reason: too few readers and advertisers to keep a paper going.
+  Day 277: Left the job as office clerk. Reason: started a business.
+  Day 277: Opened Martin Child Care. the town spent $1,217 last month on child care out of town, teaching skill is 74, expects about $2,899 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $6,470 of savings. Run from home: a licensed home daycare.
+  Day 305: Asked for a loan to keep Martin Child Care afloat and was refused: payments would take 69% of income, the bank allows 40%.
 
 June Smith, adult ordinary, 48. alive.
   Day 0: Owns Smith Rentals, an apartment building on Lot 37 (Main Street, residential), with a commercial mortgage of $228,473.
@@ -181,7 +179,5 @@ June Smith, adult ordinary, 48. alive.
   Day 110: Applied for work again with no luck. Unemployed for 227 days.
   Day 127: Started a petition: "Bring jobs to town". Reason: 7 of 44 working age adults have been out of work more than a month.
   Day 131: Found work outside town as a warehouse worker after 248 days of looking. Reason: no local opening fit, so took the commute.
-  Day 257: Hired builders to add a home office, about $33,120 on a home equity loan. Reason: the business they run from home needs a desk and a door.
-  Day 322: The builders finished: add a home office. It cost $62,342.
 
 RESULT: ALL GATES PASS
