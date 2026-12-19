@@ -299,7 +299,7 @@ static func make_child(w: LTWorld, hid: int, last_name: String, age: int, pa: Di
 	var c: Dictionary = _blank_citizen(w, hid, last_name, sex, age)
 	_unique_first_name(w, c)
 	inherit_traits(w, c, pa, pb)
-	c["education"] = clampf(child_education(age, int(c["traits"]["intelligence"]), int(c["traits"]["discipline"])) + w.rng.randf_range(-3.0, 3.0), 0.0, 80.0)
+	c["education"] = clampf(child_education(age, int(c["traits"]["intelligence"]), int(c["traits"]["discipline"])), 0.0, 80.0)
 	_roll_skills(w, c, age)
 	if str(pa.get("sex", "F")) == "F":
 		c["mother"] = int(pa["id"])
