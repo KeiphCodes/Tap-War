@@ -898,7 +898,7 @@ static func _childhood(w: LTWorld, c: Dictionary) -> void:
 	if age >= 6 and st != "dropout" and st != "graduated" and LTCalendar.month_index(w.day) == 7 and int(lf.get("study_year", -1)) != yr:
 		lf["study_year"] = yr
 		add_card(w, "study", "A new school year", "You start %s. Your education is %d. How hard will you study this year?" % [_grade(age), int(c["education"])],
-			[["hard", "Study hard", "About 30% more learned. Less fun, more tired."], ["balanced", "Keep a balance", "Do the work and still have a life."], ["coast", "Coast", "Learn less and have more fun."]])
+			[["hard", "Study hard", "About a quarter more learned. Less fun, more tired."], ["balanced", "Keep a balance", "Do the work and still have a life."], ["coast", "Coast", "Learn less and have more fun."]])
 	# at 12 and each fall after, something after school
 	if age >= 12 and st != "dropout" and LTCalendar.month_index(w.day) == 8 and int(lf.get("activity_year", -1)) != yr:
 		lf["activity_year"] = yr

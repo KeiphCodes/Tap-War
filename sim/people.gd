@@ -299,7 +299,7 @@ static func make_child(w: LTWorld, hid: int, last_name: String, age: int, pa: Di
 	var c: Dictionary = _blank_citizen(w, hid, last_name, sex, age)
 	_unique_first_name(w, c)
 	inherit_traits(w, c, pa, pb)
-	c["education"] = clampf(float(age) * 3.6 + float(c["traits"]["intelligence"] - 50) * 0.2, 0.0, 70.0)
+	c["education"] = clampf(child_education(age, int(c["traits"]["intelligence"]), int(c["traits"]["discipline"])) + w.rng.randf_range(-3.0, 3.0), 0.0, 80.0)
 	_roll_skills(w, c, age)
 	if str(pa.get("sex", "F")) == "F":
 		c["mother"] = int(pa["id"])
@@ -495,6 +495,10 @@ static func _summer_break(day: int) -> bool:
 
 static func _birthday(w: LTWorld, c: Dictionary, age: int) -> void:
 	if age == 18:
+		if str(c["student"]) != "dropout" and float(c["education"]) < 28.0:
+			# too far behind to earn a diploma on time
+			c["student"] = "dropout"
+			w.log_sim(c, "Did not earn enough credits to graduate from high school. A GED is still open.", true)
 		c["student"] = "graduated" if str(c["student"]) != "dropout" else "dropout"
 		var cr: Dictionary = c["credit"]
 		w.log_sim(c, "Turned 18 with an education level of %d. Now an adult in the eyes of employers and lenders, with no credit history yet." % int(c["education"]), true)
@@ -564,26 +568,38 @@ static func _illness(w: LTWorld, c: Dictionary, age: int) -> void:
 		LTCivic.seek_care(w, c, serious)
 
 
+## About 214 school days a year from 5 to 17. An average student in an average
+## school ends high school near 54, about where most adults in town stand; the
+## best students reach the 70s and a few who struggle finish in the 30s.
+const SCHOOL_DAY_GAIN: float = 0.018
+
+
 static func _school_day(w: LTWorld, c: Dictionary, age: int) -> void:
-	var gain: float = 0.05
 	var local: bool = LTCivic.has_service(w, "school")
+	var q: float = LTCivic.school_quality(w)
+	var gain: float = SCHOOL_DAY_GAIN
 	if local:
 		if str(c["student"]) == "outside school":
 			c["student"] = "town school"
 			w.log_sim(c, "Moved to the new town school. No more long bus ride.", true)
-		gain = 0.045 + 0.05 * LTCivic.school_quality(w)
+		gain *= 0.8 + 0.4 * q
 	else:
-		gain = 0.05 * (0.6 + 0.4 * LTCivic.school_quality(w))
+		# the long bus ride to the next town's school wears kids out
+		gain *= 0.75 + 0.3 * q
 		c["needs"]["energy"] = float(c["needs"]["energy"]) - 4.0
-	gain *= 0.6 + float(c["traits"]["discipline"]) / 125.0
+	# the student: work habits and how quickly they pick things up
+	gain *= 0.7 + float(c["traits"]["discipline"]) * 0.006
+	gain *= 0.7 + float(c["traits"]["intelligence"]) * 0.006
+	# home: parents who read and help with homework, and a house not worried about money
+	gain *= _home_learning(w, c)
 	# the player's Sim studies as hard as the player chose
 	match str(c.get("study_effort", "")):
 		"hard":
-			gain *= 1.3
+			gain *= 1.25
 			c["needs"]["fun"] = float(c["needs"]["fun"]) - 1.5
 			c["needs"]["energy"] = float(c["needs"]["energy"]) - 2.0
 		"coast":
-			gain *= 0.7
+			gain *= 0.75
 			c["needs"]["fun"] = float(c["needs"]["fun"]) + 1.0
 	if float(c["needs"]["hunger"]) < 30.0:
 		gain *= 0.5
@@ -597,6 +613,27 @@ static func _school_day(w: LTWorld, c: Dictionary, age: int) -> void:
 			c["student"] = "dropout"
 			w.log_sim(c, "Dropped out of school. Reason: low discipline and the family needs money now.", true)
 			w.chronicle_add("%s dropped out of school at %d." % [w.full_name(c), age], "family", w.involves_watched([c["id"]]), [c["id"]])
+
+
+static func _home_learning(w: LTWorld, c: Dictionary) -> float:
+	var best: float = -1.0
+	for pid in [int(c["mother"]), int(c["father"])]:
+		var p: Dictionary = w.cit(pid)
+		if w.is_present(p) and int(p["household"]) == int(c["household"]):
+			best = maxf(best, float(p["education"]))
+	var f: float = 0.85 + (best if best >= 0.0 else 45.0) * 0.0027
+	if float(c["needs"]["money_security"]) < 30.0:
+		f *= 0.92
+	return f
+
+
+## What a child knows at a given age when the town is first made, on the same
+## curve the school days follow.
+static func child_education(age: int, intelligence: int, discipline: int) -> float:
+	if age < 5:
+		return float(age) * 0.8
+	var per_year: float = SCHOOL_DAY_GAIN * 214.0 * (0.7 + float(intelligence) * 0.006) * (0.7 + float(discipline) * 0.006)
+	return 4.0 + float(age - 5) * per_year
 
 
 static func _work_day(w: LTWorld, c: Dictionary) -> void:
