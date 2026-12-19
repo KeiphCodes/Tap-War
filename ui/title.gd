@@ -168,6 +168,8 @@ func _town_center() -> Vector3:
 func _process(delta: float) -> void:
 	if not is_open:
 		return
+	if _hist != null:
+		_hist_step()
 	_t += delta
 	# a slow drone's circle around the town
 	main.view.g_yaw += delta * 0.045
@@ -247,7 +249,7 @@ func _page_main() -> void:
 	t.add_theme_constant_override("outline_size", 10)
 	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
 	body.add_child(t)
-	body.add_child(_label("Found a town. Every Sim has a life, and a reason for everything they do.", 18, TEXT_2))
+	body.add_child(_label("Found a town, run it, or live in one. Every Sim has a life, and a reason for everything they do.", 18, TEXT_2))
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(0, 18)
 	body.add_child(gap)
@@ -256,7 +258,8 @@ func _page_main() -> void:
 		body.add_child(_menu_btn("Continue", "%s, %s, %d people" % [main.world.city["name"], LTCalendar.short(main.world.day), main.world.residents()], func(): _enter(func(): close()), true))
 	elif not auto.is_empty():
 		body.add_child(_menu_btn("Continue", "%s, %s" % [auto.get("town", "your town"), auto.get("date", "")], func(): _enter(func(): main.load_game(0)), true))
-	body.add_child(_menu_btn("New game", "", func(): _page_new(), main.demo and auto.is_empty()))
+	body.add_child(_menu_btn("New game", "Found a town, or watch a Sim found one", func(): _page_new(), main.demo and auto.is_empty()))
+	body.add_child(_menu_btn("Live a life", "Be one person in a town that is already going", func(): _page_life()))
 	body.add_child(_menu_btn("Load game", "", _page_load))
 	body.add_child(_menu_btn("Settings", "", _page_settings))
 	body.add_child(_menu_btn("How to play", "", _page_help))
@@ -957,3 +960,125 @@ Godot Engine 4.4, made by Juan Linietsky, Ariel Manzur and contributors. godoten
 [b]Thanks[/b]
 To small towns everywhere, whose ways this game tries to get right: the co-op elevators, the town boards, the county roads and the people who show up."""))
 	body.add_child(_back())
+
+
+# ---------------------------------------------------------------- live a life
+
+## How long a life town has been going when the player arrives.
+const LIFE_YEARS: int = 3
+
+var _hist: LTWorld = null
+var _hist_target: int = 0
+var _hist_seen: int = 0
+var _hist_lines: Array = []
+var _hist_bar: ProgressBar
+var _hist_status: Label
+var _hist_text: RichTextLabel
+var _hist_cal: Dictionary = {}
+
+
+func _page_life() -> void:
+	_clear()
+	_heading("Live a life")
+	body.add_child(_label("Be one person in a small town that has been going for %d years: people with jobs, families, debts and history, businesses that opened and closed, a Sim mayor at city hall. You can be someone who lives there, be born into a family, or move in as someone you make." % LIFE_YEARS, 18, TEXT_2))
+	body.add_child(_menu_btn("Find a town", "A new town each time", func(): start_life({}), true))
+	body.add_child(_back())
+
+
+## Make the town and run its first years while the player watches the headlines.
+func start_life(extra: Dictionary) -> void:
+	var mode: Dictionary = {"start": "classic", "autonomous": true, "mayor_seed": randi() % 999999 + 1, "real_calendar": true,
+		"life": {"cid": -1, "cards": [], "lives": []}, "stop_level": int(main.settings.get("stop_level", 1))}
+	for k in extra:
+		mode[k] = extra[k]
+	mode["start"] = "classic"
+	mode["autonomous"] = true
+	var cfg: Dictionary = {}
+	if bool(mode.get("real_calendar", false)):
+		# the town was founded years ago, so the player arrives on today's date
+		var cal: Dictionary = LTCalendar.from_today()
+		cal["start_year"] = int(cal["start_year"]) - LIFE_YEARS
+		cfg["calendar"] = cal
+	_hist_cal = main.world.config.get("calendar", {}) if main.world != null else {}
+	_hist = LTWorld.new()
+	_hist.new_town(randi() % 1000000, cfg, mode)
+	# day 1 is the founding; the player arrives on today's date
+	_hist_target = LIFE_YEARS * 365 + 1
+	_hist_seen = _hist.chronicle.size()
+	_hist_lines = []
+	# the old town behind the menu is not drawn while the new one runs: all the time goes to the years
+	main.view.visible = false
+	_hist_bg(true)
+	_clear()
+	_heading(str(_hist.city["name"]))
+	body.add_child(_label("The years before you arrive. Mayor %s runs the town." % _hist.player["name"], 18, TEXT_2))
+	_hist_bar = ProgressBar.new()
+	_hist_bar.min_value = 0
+	_hist_bar.max_value = _hist_target
+	_hist_bar.show_percentage = false
+	_hist_bar.custom_minimum_size = Vector2(0, 12)
+	body.add_child(_hist_bar)
+	_hist_status = _label("", 16, TEXT)
+	body.add_child(_hist_status)
+	_hist_text = _rich("")
+	_hist_text.custom_minimum_size = Vector2(0, 300)
+	body.add_child(_hist_text)
+	body.add_child(_menu_btn("Arrive now", "Start with the town as it is today", func(): _finish_life(), true))
+	body.add_child(_menu_btn("Cancel", "", func():
+		_hist = null
+		main.view.visible = true
+		_hist_bg(false)
+		if not _hist_cal.is_empty():
+			LTCalendar.apply(_hist_cal)
+		_page_main()))
+	_hist_step()
+
+
+func _hist_step() -> void:
+	var t0: int = Time.get_ticks_msec()
+	while _hist.day < _hist_target and Time.get_ticks_msec() - t0 < 70:
+		_hist.run_days(1)
+	var ch: Array = _hist.chronicle
+	for i in range(mini(_hist_seen, ch.size()), ch.size()):
+		var e: Dictionary = ch[i]
+		if not bool(e["important"]) or ["life", "weather"].has(str(e["kind"])):
+			continue
+		_hist_lines.append("[color=#93a1b5]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+	_hist_seen = ch.size()
+	if _hist_lines.size() > 9:
+		_hist_lines = _hist_lines.slice(_hist_lines.size() - 9)
+	var open: int = 0
+	for b in _hist.businesses:
+		if str(b["status"]) == "open" and str(b["type"]) != "landlord":
+			open += 1
+	if _hist_bar != null and is_instance_valid(_hist_bar):
+		_hist_bar.value = _hist.day
+		_hist_status.text = "Year %d of %d: %d people, %d %s." % [mini(LIFE_YEARS, _hist.day / 365 + 1), LIFE_YEARS, _hist.residents(), open, "business" if open == 1 else "businesses"]
+		_hist_text.text = "\n".join(_hist_lines)
+	if _hist.day >= _hist_target:
+		_finish_life()
+
+
+func _finish_life() -> void:
+	if _hist == null:
+		return
+	var w: LTWorld = _hist
+	_hist = null
+	_enter(func():
+		main.view.visible = true
+		_hist_bg(false)
+		main.adopt_world(w))
+
+
+var _bg: ColorRect
+
+
+func _hist_bg(on: bool) -> void:
+	if _bg == null:
+		_bg = ColorRect.new()
+		_bg.color = NAVY
+		_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(_bg)
+		root.move_child(_bg, 0)
+	_bg.visible = on

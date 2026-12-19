@@ -1174,6 +1174,10 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 		if runner.selected == 2:
 			mode["life"] = {"cid": -1, "cards": [], "lives": []}
 		card.queue_free()
+		if runner.selected == 2:
+			# a life starts in a town that has already been going a few years
+			main.start_life_town(mode)
+			return
 		main.new_town(randi() % 1000000, mode)))
 	vb.add_child(hb3)
 
@@ -3179,7 +3183,7 @@ Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W
 A lit shop with crates in the window is doing fine. A dim one with a SALE sign is struggling. Boards over the windows mean it closed. Roads turn brown as they wear. Construction sites rise in stages. Clothes show work: blue commutes out of town, green works in a local shop, red owns one, navy works for the city, gold marks someone you are watching.
 
 [b]Living as a Sim[/b]
-Start a New town with "Live as a Sim" to live one life in a town a Sim mayor runs. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
+Choose "Live a life" on the title screen to live one life in a town a Sim mayor runs. The town is made fresh and runs through its first three years while you watch the headlines (or press Arrive now), so you arrive to people with jobs, families and history, and businesses already open. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
 You can start as someone who lives here, be born into a family in town, or move in as someone you make: personality, schooling, what you are good at, and whether a spouse and kids come with you. A child's parents run the home; you choose how hard to study, what to do after school, a first job at 16, dropping out or a GED, and what comes at 18, including two years at the county college.
 Grown, you can date, propose, marry at the courthouse or with a wedding, decide when to try for children, and divorce. You can look at what business you could start and start it, then set pay, borrow, sell or close; when it loses money the hard calls come to you. The Town page lets you sign or start petitions, give to or start a charity, volunteer, and run for the town board or for mayor: file, knock on doors, buy signs. You have no mayor powers unless you win; then the Mayor's desk is yours.
 
@@ -4226,6 +4230,13 @@ func show_life_pick() -> void:
 	outer.add_theme_constant_override("separation", 8)
 	life_pick_card.add_child(outer)
 	outer.add_child(_h("Who will you be in %s?" % ww.city["name"]))
+	var yrs: int = ww.day / 365
+	if yrs >= 1:
+		var nb: int = 0
+		for b in ww.businesses:
+			if str(b["status"]) == "open" and str(b["type"]) != "landlord":
+				nb += 1
+		outer.add_child(_lbl("%s has been going for %d %s: %d people, %d %s. The News tab has its story so far." % [ww.city["name"], yrs, "year" if yrs == 1 else "years", ww.residents(), nb, "business" if nb == 1 else "businesses"], 14, Color("e8c35a")))
 	outer.add_child(_lbl("Pick someone who lives here, be born into a family in town, or move to town as someone new. Your day runs on its own; the big decisions are yours. Mayor %s runs the town." % ww.player["name"], 14, Color("93a1b5")))
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL

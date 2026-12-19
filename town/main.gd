@@ -164,6 +164,32 @@ func new_town(seed_value: int, mode: Dictionary = {}) -> void:
 	autosave()
 
 
+## Live a life: the title screen runs a new town through its first years, then
+## hands it over here.
+func start_life_town(extra: Dictionary = {}) -> void:
+	if title == null:
+		return
+	if not title.is_open:
+		title.open(false)
+	title.start_life(extra)
+
+
+## Take a world made elsewhere (the life start's history run) as the game's world.
+func adopt_world(w: LTWorld) -> void:
+	demo = false
+	if title != null:
+		title.close()
+	world = w
+	LTCalendar.apply(world.config["calendar"])
+	catch_up_to = -1
+	speed = 0
+	hour = 9.0
+	undo_stack.clear()
+	view.rebuild()
+	hud.on_new_world()
+	autosave()
+
+
 ## Writes to a temporary file first, so a save cut off half way never ruins the last good one.
 func _write_save(path: String) -> Error:
 	var tmp: String = path + ".tmp"

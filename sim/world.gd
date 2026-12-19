@@ -233,7 +233,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 	if str(mode["start"]) == "founder":
 		chronicle_add("%s bought a stretch of prairie on the county road with %s to build a town on, and parked a camper on it. Population: 1." % [player["name"], LTMoney.fmt(int(mode["lottery"]))], "town", true, [])
 	else:
-		chronicle_add("The town of %s begins. %d people in %d households, and you, the mayor. Most adults with jobs drive to work outside town. There is no grocery, no school, and no clinic." % [city["name"], alive_count(), households.size()], "town", true, [])
+		chronicle_add("The town of %s begins. %d people in %d households, and %s. Most adults with jobs drive to work outside town. There is no grocery, no school, and no clinic." % [city["name"], alive_count(), households.size(), "Mayor %s" % player["name"] if bool(mode.get("autonomous", false)) else "you, the mayor"], "town", true, [])
 
 
 # ---------------------------------------------------------------- the daily tick

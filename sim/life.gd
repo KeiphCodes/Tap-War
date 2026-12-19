@@ -75,7 +75,7 @@ static func lives_in(w: LTWorld, h: Dictionary) -> bool:
 static func candidates(w: LTWorld, n: int = 10) -> Array:
 	var pool: Array = []
 	for c in w.citizens:
-		if w.is_present(c) and w.age_years(c) >= 18 and not LTJustice.in_jail(w, c):
+		if w.is_present(c) and w.age_years(c) >= 18 and not LTJustice.in_jail(w, c) and int(c["id"]) != LTGov.mayor_citizen(w):
 			pool.append(c)
 	var out: Array = []
 	var seen: Dictionary = {}
