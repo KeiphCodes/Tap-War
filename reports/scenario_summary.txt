@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-19T15:49:21 by tests/scenarios.gd.
+Generated 2026-12-19T16:25:03 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 77 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 77 days in the county jail.
@@ -105,6 +105,9 @@ Generated 2026-12-19T15:49:21 by tests/scenarios.gd.
 
 [PASS] Foundations: a Sim's charity raises, gives, files, and can fail
   board true, exempt true, raised $2,981 gave $336 to 1, medical bill cleared true, city grant true, embezzlement caught true ($560), revoked true after 53 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund
+
+[PASS] Life mode: live one Sim's life, decide, go on as family
+  started true, mayor powers off true, application: no openings, classes true, early raise refused (You have been there 20 days. Most bosses will not talk raises before six months.), still in town true, rent: owner, card answered true, heir George Martin (spouse was 19) card true, save and load true
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 21% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 11.7%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.

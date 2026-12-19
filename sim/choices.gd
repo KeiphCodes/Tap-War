@@ -19,8 +19,13 @@ static func monthly(w: LTWorld) -> void:
 	for c in w.citizens:
 		if not w.is_present(c) or w.age_years(c) < 18 or LTJustice.in_jail(w, c):
 			continue
-		_extra_work(w, c)
-		_night_classes(w, c)
+		if LTLife.plays(w, c):
+			# the player decides on extra work and classes; shifts already taken still pay
+			if not c.get("side_job", {}).is_empty():
+				_extra_work(w, c)
+		else:
+			_extra_work(w, c)
+			_night_classes(w, c)
 		_volunteer(w, c)
 		_help_someone(w, c)
 		_care_for_parent(w, c)
@@ -129,6 +134,7 @@ static func _finish_classes(w: LTWorld, c: Dictionary) -> void:
 	c["study"] = {}
 	c["needs"]["respect"] = float(c["needs"]["respect"]) + 10.0
 	w.log_sim(c, "Finished night classes in %s. Skill up %d points, to %d." % [skill, int(gain), int(c["skills"][skill])], true)
+	LTLife.finished_classes(w, c)
 
 
 # ---------------------------------------------------------------- volunteering

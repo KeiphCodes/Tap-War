@@ -240,7 +240,7 @@ static func _home_buying(w: LTWorld) -> void:
 	for h in w.households:
 		if for_sale.is_empty():
 			return
-		if str(h["tenure"]) != "rent":
+		if str(h["tenure"]) != "rent" or LTLife.in_house(w, h):
 			continue
 		var adults: Array = w.household_adults(h)
 		if adults.is_empty():
@@ -258,44 +258,55 @@ static func _home_buying(w: LTWorld) -> void:
 		var want: float = float(w.household_members(h).size()) * 8.0 + float(head["traits"]["ambition"]) * 0.3 + float(head["traits"]["discipline"]) * 0.2 - 30.0
 		if want + w.rng.randf_range(-10.0, 10.0) < 20.0:
 			continue
-		var offer: Dictionary = LTFinance.mortgage_offer(w, h, head, price)
-		if not bool(offer["ok"]):
-			w.log_sim(head, "Tried to buy the house on %s and the bank said no: %s. The banker's advice: %s." % [LTGeography.lot_label(w, int(l["id"])), offer["reason"], offer["advice"]], true)
-			head["bank_advice"] = {"day": w.day, "text": str(offer["advice"]), "for": "home"}
-			continue
-		var down: int = int(offer["down"])
-		var dec: Dictionary = {"rate": float(offer["rate"])}
-		# the loan officer lays out the products this program allows; the family picks
-		var products: Array = LTLoans.mortgage_offers(w, offer, int(offer["income"]), float(offer["max_dti"]), int(offer["dues"]))
-		if products.is_empty():
-			continue
-		var pick: Dictionary = LTLoans.choose(head, products, {"income": int(offer["income"]), "cash": w.household_cash(h) - down, "years": 7.0 + float(head["traits"]["discipline"]) / 10.0})
-		var chosen: Dictionary = pick["offer"]
-		var paid: int = w.household_pay(h, seller, down, "house_purchases")
-		var d: Dictionary = LTLoans.book(w, "p", int(head["id"]), "mortgage", int(offer["loan"]), chosen, "house", int(l["id"]), products, str(pick["why"]))
-		d["terms"]["home_value"] = price
-		d["program"] = str(offer["program"])
-		LTFinance._dhist(w, d, "%s." % offer["reason"])
-		LTLoans.pay_closing(w, w.acct_p(head), chosen)
-		LTFinance.fund_loan(w, d, seller, price - down)
-		if int(offer["loan"]) > price - down:
-			# the FHA upfront premium is part of the loan
-			w.ledger.pay(LTFinance.creditor_acct(w, d), "outside", int(offer["loan"]) - (price - down), "fha_premiums")
-		LTCivic.transfer_tax(w, seller, paid + price - down, int(l["id"]))
-		w.bank["lent_12m"] = int(w.bank["lent_12m"]) + price - down
-		LTServices.spend(w, "outside", "real_estate", int(float(price) * 0.05), int(l["id"]))
-		LTServices.spend(w, w.acct_p(head), "legal", LTMoney.dollars(800.0), int(l["id"]), head)
-		var old_lot: int = int(h["lot"])
-		LTPeople.vacate(w, h)
-		LTPeople.move_household_into(w, h, int(l["id"]), 0)
-		h["tenure"] = "own"
-		h["rent"] = 0
-		h["mortgage"] = int(d["id"])
-		l["owner_kind"] = "sim"
-		l["owner_id"] = int(head["id"])
-		for_sale.erase(l)
-		w.log_sim(head, "Bought the house on %s for %s with %s down: a %s %s at %.2f%%, %s a month. %s. Reason: the family wanted a place of its own." % [LTGeography.lot_label(w, int(l["id"])), LTMoney.fmt(price), LTMoney.fmt(paid), offer["program"], chosen["name"], float(chosen["rate"]) * 100.0, LTMoney.fmt(int(chosen["payment"])), str(pick["why"]).substr(0, 1).to_upper() + str(pick["why"]).substr(1)], true)
-		w.chronicle_add("The %s household bought a house on %s." % [head["last_name"], LTGeography.lot_street(w, int(l["id"]))["name"]], "housing", w.involves_watched(h["members"]), h["members"].duplicate())
+		var r: Dictionary = buy(w, h, head, l, -1)
+		if bool(r["ok"]):
+			for_sale.erase(l)
+
+
+## Buys a listed house: the bank's offer, the loan the family picks (or product
+## index pick from the life screen), the down payment, closing, the move.
+static func buy(w: LTWorld, h: Dictionary, head: Dictionary, l: Dictionary, pick_idx: int) -> Dictionary:
+	var price: int = int(l.get("for_sale", l["value"]))
+	var seller: String = LTCivic.owner_acct(w, l)
+	var offer: Dictionary = LTFinance.mortgage_offer(w, h, head, price)
+	if not bool(offer["ok"]):
+		w.log_sim(head, "Tried to buy the house on %s and the bank said no: %s. The banker's advice: %s." % [LTGeography.lot_label(w, int(l["id"])), offer["reason"], offer["advice"]], true)
+		head["bank_advice"] = {"day": w.day, "text": str(offer["advice"]), "for": "home"}
+		return {"ok": false, "message": "The bank said no: %s. Advice: %s." % [offer["reason"], offer["advice"]]}
+	var down: int = int(offer["down"])
+	# the loan officer lays out the products this program allows; the family picks
+	var products: Array = LTLoans.mortgage_offers(w, offer, int(offer["income"]), float(offer["max_dti"]), int(offer["dues"]))
+	if products.is_empty():
+		return {"ok": false, "message": "The bank had no loan that fits this income."}
+	var pick: Dictionary = LTLoans.choose(head, products, {"income": int(offer["income"]), "cash": w.household_cash(h) - down, "years": 7.0 + float(head["traits"]["discipline"]) / 10.0})
+	if pick_idx >= 0 and pick_idx < products.size():
+		pick = {"offer": products[pick_idx], "why": "picked it after reading every offer"}
+	var chosen: Dictionary = pick["offer"]
+	var paid: int = w.household_pay(h, seller, down, "house_purchases")
+	var d: Dictionary = LTLoans.book(w, "p", int(head["id"]), "mortgage", int(offer["loan"]), chosen, "house", int(l["id"]), products, str(pick["why"]))
+	d["terms"]["home_value"] = price
+	d["program"] = str(offer["program"])
+	LTFinance._dhist(w, d, "%s." % offer["reason"])
+	LTLoans.pay_closing(w, w.acct_p(head), chosen)
+	LTFinance.fund_loan(w, d, seller, price - down)
+	if int(offer["loan"]) > price - down:
+		# the FHA upfront premium is part of the loan
+		w.ledger.pay(LTFinance.creditor_acct(w, d), "outside", int(offer["loan"]) - (price - down), "fha_premiums")
+	LTCivic.transfer_tax(w, seller, paid + price - down, int(l["id"]))
+	w.bank["lent_12m"] = int(w.bank["lent_12m"]) + price - down
+	LTServices.spend(w, "outside", "real_estate", int(float(price) * 0.05), int(l["id"]))
+	LTServices.spend(w, w.acct_p(head), "legal", LTMoney.dollars(800.0), int(l["id"]), head)
+	var old_lot: int = int(h["lot"])
+	LTPeople.vacate(w, h)
+	LTPeople.move_household_into(w, h, int(l["id"]), 0)
+	h["tenure"] = "own"
+	h["rent"] = 0
+	h["mortgage"] = int(d["id"])
+	l["owner_kind"] = "sim"
+	l["owner_id"] = int(head["id"])
+	w.log_sim(head, "Bought the house on %s for %s with %s down: a %s %s at %.2f%%, %s a month. %s. Reason: the family wanted a place of its own." % [LTGeography.lot_label(w, int(l["id"])), LTMoney.fmt(price), LTMoney.fmt(paid), offer["program"], chosen["name"], float(chosen["rate"]) * 100.0, LTMoney.fmt(int(chosen["payment"])), str(pick["why"]).substr(0, 1).to_upper() + str(pick["why"]).substr(1)], true)
+	w.chronicle_add("The %s household bought a house on %s." % [head["last_name"], LTGeography.lot_street(w, int(l["id"]))["name"]], "housing", w.involves_watched(h["members"]), h["members"].duplicate())
+	return {"ok": true, "message": "Bought the house on %s." % LTGeography.lot_label(w, int(l["id"]))}
 
 
 # ---------------------------------------------------------------- leaving at night
@@ -303,7 +314,7 @@ static func _home_buying(w: LTWorld) -> void:
 static func _night_flight(w: LTWorld) -> void:
 	for h in w.households:
 		var adults: Array = w.household_adults(h)
-		if adults.is_empty():
+		if adults.is_empty() or LTLife.in_house(w, h):
 			continue
 		var head: Dictionary = adults[0]
 		var stress: float = 0.0

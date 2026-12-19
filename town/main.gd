@@ -280,12 +280,14 @@ func match_real_time() -> String:
 	return "Fast forwarding %d %s to today. Press Pause to stop." % [target - world.day, "day" if target - world.day == 1 else "days"]
 
 
-const _NO_UNDO: Array = ["watch"]
+const _NO_UNDO: Array = ["watch", "life"]
 
 
 func act(a: Dictionary) -> Dictionary:
-	if LTMayorAI.is_on(world) and not ["watch", "take_over"].has(str(a["kind"])):
+	if LTMayorAI.is_on(world) and not ["watch", "take_over", "life"].has(str(a["kind"])):
 		var no: Dictionary = {"ok": false, "message": "Mayor %s runs this town. Take over from the Menu to decide for yourself." % world.player["name"]}
+		if world.mode.has("life"):
+			no["message"] = "Only the mayor can do that. Mayor %s runs this town; you live your own life in it." % world.player["name"]
 		hud.show_toast(no["message"])
 		return no
 	var snap: PackedByteArray = PackedByteArray() if _NO_UNDO.has(str(a["kind"])) else world.to_bytes()
@@ -449,6 +451,9 @@ func _should_interrupt(events: Array) -> bool:
 		var k: String = str(e["kind"])
 		var t: String = str(e["text"])
 		var watched: bool = world.involves_watched(e["refs"])
+		# a decision in your own life always waits for you
+		if k == "life" and (t.begins_with("Decision for you") or t.begins_with("Your life as")):
+			return true
 		if deciding:
 			if k == "petition" and t.contains("on the mayor's desk"):
 				return true

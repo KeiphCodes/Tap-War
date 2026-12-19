@@ -503,6 +503,8 @@ static func _birthday(w: LTWorld, c: Dictionary, age: int) -> void:
 	elif age == 5:
 		c["student"] = "town school" if LTCivic.has_service(w, "school") else "outside school"
 		w.log_sim(c, "Started school at the %s." % c["student"], true)
+	elif LTLife.plays(w, c):
+		pass
 	elif age == 65 and not bool(c["retired"]):
 		_consider_retirement(w, c)
 	elif age > 65 and not bool(c["retired"]) and w.rng.randf() < 0.4:
@@ -970,6 +972,9 @@ static func choose(w: LTWorld, c: Dictionary, options: Array) -> Dictionary:
 
 
 static func decide_weekly(w: LTWorld, c: Dictionary, age: int) -> void:
+	if LTLife.plays(w, c):
+		LTLife.weekly(w, c)
+		return
 	var t: Dictionary = c["traits"]
 	var n: Dictionary = c["needs"]
 	var kind: String = str(c["job"]["kind"])
@@ -1145,6 +1150,7 @@ static func die(w: LTWorld, c: Dictionary, cause: String) -> void:
 	LTFinance.settle_estate(w, c)
 	if w.household_members(h).is_empty():
 		vacate(w, h)
+	LTLife.on_gone(w, c, "died of %s at %d" % [cause, w.age_years(c)])
 
 
 static func _rel_word(kind: String) -> String:
@@ -1291,7 +1297,7 @@ static func _young_adults_move_out(w: LTWorld) -> void:
 		if not w.is_present(c):
 			continue
 		var age: int = w.age_years(c)
-		if age < 19 or age > 34 or int(c["spouse"]) >= 0 or str(c["job"]["kind"]) == "none":
+		if age < 19 or age > 34 or int(c["spouse"]) >= 0 or str(c["job"]["kind"]) == "none" or LTLife.plays(w, c):
 			continue
 		var h: Dictionary = w.hh(int(c["household"]))
 		if w.household_members(h).size() <= 2:
@@ -1364,7 +1370,7 @@ static func _monthly_migration(w: LTWorld) -> void:
 	# departures, scored per household
 	for h in w.households:
 		var adults: Array = w.household_adults(h)
-		if adults.is_empty():
+		if adults.is_empty() or LTLife.in_house(w, h):
 			continue
 		var push: float = 0.0
 		var ties: float = 0.0
@@ -1434,6 +1440,8 @@ static func _household_leaves(w: LTWorld, h: Dictionary, score: float) -> void:
 		LTFinance.debtor_left_town(w, m)
 	vacate(w, h)
 	w.chronicle_add("The %s household left town. Reason: %s." % [_hh_name(w, h), why], "move", w.involves_watched(h["members"]), h["members"].duplicate())
+	for mid in h["members"]:
+		LTLife.on_gone(w, w.cit(int(mid)), "moved away")
 
 
 static func happiness(c: Dictionary) -> float:

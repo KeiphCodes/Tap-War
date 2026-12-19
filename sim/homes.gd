@@ -778,7 +778,7 @@ static func evening(w: LTWorld, h: Dictionary, members: Array) -> void:
 static func monthly(w: LTWorld) -> void:
 	var m: int = LTCalendar.month_index(w.day)
 	for h in w.households:
-		if str(h.get("tenure", "")) != "own" or int(h["lot"]) < 0 or h["members"].is_empty():
+		if str(h.get("tenure", "")) != "own" or int(h["lot"]) < 0 or h["members"].is_empty() or LTLife.in_house(w, h):
 			continue
 		if (int(h["id"]) * 7 + 3) % 12 != m:
 			continue

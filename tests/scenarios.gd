@@ -44,6 +44,7 @@ func _init() -> void:
 	_farm_roads()
 	_daily_paper()
 	_foundations()
+	_life_mode()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -1343,3 +1344,68 @@ func _foundations() -> void:
 			break
 	var ok: bool = board_ok and exempt and fed and med_ok and grant_ok and caught_ok and revoked and refused and close_ok and formed
 	_check("Foundations: a Sim's charity raises, gives, files, and can fail", ok, "board %s, exempt %s, raised %s gave %s to %d, medical bill cleared %s, city grant %s, embezzlement caught %s (%s), revoked %s after %d tries, grant refused %s, closed %s, disaster fund formed %s %s" % [board_ok, exempt, LTMoney.fmt(int(f["raised"])), LTMoney.fmt(int(f["given"])), f["helped"].size(), med_ok, grant_ok, caught_ok, LTMoney.fmt(took), revoked, tries, refused, close_ok, formed, LTFoundations.list(w2)[0]["name"] if formed else ""], w)
+
+
+func _life_mode() -> void:
+	# the player lives as one Sim in a town the Sim mayor runs: big choices are the
+	# player's and go through the same rules as anyone's; when the Sim dies the
+	# player goes on as family
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var cands: Array = LTLife.candidates(w, 10)
+	var pick: Dictionary = {}
+	for c in cands:
+		if int(c["spouse"]) >= 0 and str(c["job"]["kind"]) != "owner":
+			pick = c
+			break
+	if pick.is_empty():
+		pick = cands[0]
+	var r0: Dictionary = w.apply_action({"kind": "life", "do": "pick", "cid": int(pick["id"])})
+	var started: bool = bool(r0["ok"]) and LTLife.cid(w) == int(pick["id"])
+	# mayor powers are off
+	var mayor_blocked: bool = LTMayorAI.is_on(w)
+	# a goal, a job application, classes
+	w.apply_action({"kind": "life", "do": "goal", "goal": "save10"})
+	var ops: Array = LTLife.openings(w, pick)
+	var applied: String = "no openings"
+	if not ops.is_empty():
+		var ra: Dictionary = w.apply_action({"kind": "life", "do": "apply", "employer_kind": ops[0]["employer_kind"], "id": ops[0]["id"]})
+		applied = str(ra["message"])
+	w.ledger.pay("outside", w.acct_p(pick), LTMoney.dollars(3000.0), "test")
+	var rc: Dictionary = w.apply_action({"kind": "life", "do": "classes", "skill": "finance"})
+	var classes_ok: bool = bool(rc["ok"]) and not pick.get("study", {}).is_empty()
+	# a raise needs six months on the job
+	var rr: Dictionary = w.apply_action({"kind": "life", "do": "raise"})
+	# the AI does not buy or move this household
+	w.run_days(120)
+	var still_here: bool = w.is_present(pick)
+	# housing: rent elsewhere if renting
+	var h: Dictionary = w.hh(int(pick["household"]))
+	var moved: String = "owner"
+	if str(h["tenure"]) == "rent":
+		var rl: Array = LTLife.rentals(w, pick)
+		if not rl.is_empty():
+			w.ledger.pay("outside", w.acct_p(pick), int(rl[0]["rent"]) * 3, "test")
+			moved = str(w.apply_action({"kind": "life", "do": "rent", "lot": rl[0]["lot"], "unit": rl[0]["unit"]})["message"])
+	# a short month brings a decision card, and answering clears it
+	var cards_ok: bool = true
+	LTLife.add_card(w, "short", "Money is short this month", "test", [["tough", "Cut back", ""]])
+	var card: Dictionary = LTLife.L(w)["cards"][0]
+	w.apply_action({"kind": "life", "do": "card", "card": int(card["id"]), "key": "tough"})
+	cards_ok = LTLife.L(w)["cards"].is_empty()
+	# the Sim dies; the player goes on as the spouse or a grown child
+	var spouse_id: int = int(pick["spouse"])
+	LTPeople.die(w, pick, "a heart attack")
+	var heir: Dictionary = LTLife.me(w)
+	var heir_ok: bool = not heir.is_empty() and int(heir["id"]) != int(pick["id"]) and w.is_present(heir)
+	var heir_card: bool = false
+	for k in LTLife.L(w)["cards"]:
+		if str(k["kind"]) == "heir":
+			heir_card = true
+	w.run_days(30)
+	var w2: LTWorld = LTWorld.new()
+	var saved: bool = w2.from_bytes(w.to_bytes()) == OK and LTLife.cid(w2) == LTLife.cid(w) and LTLife.is_on(w2)
+	w2.run_days(10)
+	var ok: bool = started and mayor_blocked and classes_ok and still_here and cards_ok and heir_ok and heir_card and not bool(rr["ok"]) and saved
+	_check("Life mode: live one Sim's life, decide, go on as family", ok, "started %s, mayor powers off %s, application: %s, classes %s, early raise refused (%s), still in town %s, rent: %s, card answered %s, heir %s (spouse was %d) card %s, save and load %s" % [started, mayor_blocked, applied, classes_ok, rr["message"], still_here, moved, cards_ok, w.full_name(heir) if not heir.is_empty() else "none", spouse_id, heir_card, saved], w)
