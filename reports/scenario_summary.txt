@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-19T22:06:39 by tests/scenarios.gd.
+Generated 2026-12-19T23:39:57 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 77 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 77 days in the county jail.
@@ -111,6 +111,9 @@ Generated 2026-12-19T22:06:39 by tests/scenarios.gd.
 
 [PASS] Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life
   born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Market.), trouble card true, filed true (You filed. The race starts 60 days before the election, on Jul 10, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
+
+[PASS] Life start of your own making: a child of any age in a town family, points under 10
+  over budget refused true (That spends 440 points; you have 400.), child true, parent link true, points at 12 refused true (By 10 a child's nature is set; it rolls from the family.)
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 21% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 11.7%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
