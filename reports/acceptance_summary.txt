@@ -1,5 +1,5 @@
 LIVING TOWN V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-20T02:34:20 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 9120 ms.
+Generated 2026-12-20T17:19:33 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 8248 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
   Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 120, "transfers": 18157 }.
@@ -19,7 +19,7 @@ Generated 2026-12-20T02:34:20 by tests/acceptance.gd. Seed 20261120, 365 days. M
 [PASS] A petition came from real unmet need data, and the mayor's response measurably changed what happened next
   Petition: "We need a grocery store in town". Why: 30 of 30 households drive to the next town for groceries, about 73 minutes round trip, and the gas money leaves town. Started by Ryan Taylor, 16 signatures, suggested site Lot 26 (Main Street, commercial).
     With the response (run A): groceries: none. Petition status: published. Signers' trust in the city: 63.8.
-    Without a response (run B, same seed): groceries: none. Petition status: submitted. Signers' trust in the city: 60.0.
+    Without a response (run B, same seed): groceries: none. Petition status: submitted. Signers' trust in the city: 59.9.
 
 [PASS] A contract was bid, awarded, and built in stages, and its quality persists and sets the next repair need
   Run A awarded the cheapest bid: Riverbend Contractors, quality 21, finished day 84, expected to need repair about 179 days later; it actually needed repair on day 272.

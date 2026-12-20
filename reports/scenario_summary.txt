@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-20T02:38:10 by tests/scenarios.gd.
+Generated 2026-12-20T17:22:58 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 77 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 77 days in the county jail.
@@ -114,6 +114,9 @@ Generated 2026-12-20T02:38:10 by tests/scenarios.gd.
 
 [PASS] Life start of your own making: a child of any age in a town family, points under 10
   over budget refused true (That spends 440 points; you have 400.), child true, parent link true, points at 12 refused true (By 10 a child's nature is set; it rolls from the family.)
+
+[PASS] Life part c: buy land, build your own house, lay out your own business, run a charity by hand
+  traits hidden for a baby true, 3 of 8 for a child of 8; land true (You own Lot 56 (Mill Street, residential) now.); house true (Your plans are out to bid. Builders have until Feb 3, Y1; you pick the one you want., price list $294,125, bid Riverbend Contractors will build it for $313,232, about 54 days., moved in true, 8 guide lines); business true (bakery at Lot 12 (Main Street, commercial), leased from the city: preview true, You started Perez Bakery.); charity You started Open Door Test Fund and filed the papers. named true, board joined true after 1 asks, treasurer Sara keeps the books now. The board can read the statements; an honest treasurer matters., supper 10 came. Raised $61 after costs., second refused The last one was 0 days ago. People need a breather; wait until May 20, Y1., rehoused true (Open Door Test Fund gave $1,330.), policy Giving policy: up to $800 a month to the people who need it most.
 
 [PASS] City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size
   $5M asked: Prairie State Bank will lend at most $105,898 now. State law caps city debt at 5% of the taxable property in town ($4,629,835), and lenders keep payments under a quarter of regular income ($3,342 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $105,654. Sim mayor town after 2 years: 124 people, owes $0 of a $599,185 limit, cash $82,449, doctor on payroll false.
