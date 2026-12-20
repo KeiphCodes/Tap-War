@@ -209,7 +209,8 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 		var cash: int = w.ledger.bal("city")
 		for i in p["bids"].size():
 			var b: Dictionary = p["bids"][i]
-			if int(b["price"]) > int(p["ceiling"]) or int(b["price"]) > cash + LTMoney.dollars(5000.0):
+			# the state pays its share of schools and clinics; the city needs only the rest
+			if int(b["price"]) > int(p["ceiling"]) or LTProjects.city_share(str(p["ptype"]), int(b["price"])) > cash + LTMoney.dollars(5000.0):
 				continue
 			var grade: float = {"A": 1.0, "B": 0.8, "C": 0.6, "D": 0.4, "F": 0.2, "new": 0.55}.get(str(b["grade"]), 0.5)
 			var s: float = -float(b["price"]) / float(maxi(1, int(p["ceiling"]))) + grade * maxf(0.0, quality_w) + (0.1 if bool(b["local"]) and float(t["kindness"]) > 50.0 else 0.0)
@@ -217,8 +218,16 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 				best_s = s
 				best = i
 		if best < 0:
-			if cash < int(p["ceiling"]) / 2 and float(t["risk"]) > 45.0 and w.day - int(p.get("bid_close_day", 0)) > 20:
-				var r0: Dictionary = _act(w, {"kind": "city_borrow", "amount": int(p["ceiling"]), "purpose": str(p["title"])})
+			# borrow what the cheapest good bid leaves the city short, plus a tenth for
+			# change orders, never the whole ceiling
+			var low: int = -1
+			for b in p["bids"]:
+				if int(b["price"]) <= int(p["ceiling"]) and (low < 0 or int(b["price"]) < low):
+					low = int(b["price"])
+			var short: int = int(float(LTProjects.city_share(str(p["ptype"]), low)) * 1.1) - cash
+			var room: int = LTFinance.city_borrow_room(w, 0.06, 180)
+			if low > 0 and short > 0 and short <= room and float(t["risk"]) > 45.0 and w.day - int(p.get("bid_close_day", 0)) > 20:
+				var r0: Dictionary = _act(w, {"kind": "city_borrow", "amount": short, "purpose": str(p["title"])})
 				if bool(r0.get("ok", false)):
 					_say(w, "borrowed for \"%s\". Reason: the town needs it and waiting costs more." % p["title"])
 			continue
@@ -350,6 +359,10 @@ static func _city_hall(w: LTWorld, t: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the people
 
+const FULL_SCHOOL_KIDS: int = 60
+const FULL_CLINIC_PEOPLE: int = 600
+
+
 static func _answer_petitions(w: LTWorld, t: Dictionary) -> void:
 	for p in w.petitions:
 		if str(p["status"]) != "submitted":
@@ -363,7 +376,14 @@ static func _answer_petitions(w: LTWorld, t: Dictionary) -> void:
 			yes -= 30.0 if float(t["risk"]) < 60.0 else 10.0
 		var r: Dictionary = {}
 		if yes >= 25.0 and civic:
-			for resp in (["approve", "approve_smaller"] if cost <= cash or float(t["risk"]) > 55.0 else ["approve_smaller"]):
+			# a full school needs enough children to fill it, a full clinic with a doctor
+			# enough people to keep one busy; a small town gets the small one
+			var big_enough: bool = true
+			if kind == "school":
+				big_enough = LTCivic.school_age_count(w) >= FULL_SCHOOL_KIDS
+			elif kind == "clinic":
+				big_enough = w.residents() >= FULL_CLINIC_PEOPLE
+			for resp in (["approve", "approve_smaller"] if big_enough and (cost <= cash or float(t["risk"]) > 55.0) else ["approve_smaller"]):
 				r = _act(w, {"kind": "respond_petition", "petition_id": int(p["id"]), "response": resp})
 				if not bool(r.get("ok", false)) and kind != "road":
 					# the signers' spot is not zoned for it: rezone an empty city lot and build there
@@ -373,7 +393,7 @@ static func _answer_petitions(w: LTWorld, t: Dictionary) -> void:
 						r = _act(w, {"kind": "respond_petition", "petition_id": int(p["id"]), "response": resp})
 					var site: int = -1 if bool(r.get("ok", false)) else _civic_site(w, zone)
 					if site >= 0:
-						r = _act(w, {"kind": "respond_petition", "petition_id": int(p["id"]), "response": "approve_moved", "lot": site})
+						r = _act(w, {"kind": "respond_petition", "petition_id": int(p["id"]), "response": "approve_moved", "lot": site, "smaller": resp == "approve_smaller"})
 				if bool(r.get("ok", false)):
 					_say(w, "said yes to \"%s\"%s." % [p["title"], "" if resp == "approve" else ", smaller than asked"])
 					break
@@ -440,14 +460,19 @@ static func _budget(w: LTWorld, t: Dictionary) -> void:
 	if not bool(w.city.get("incorporated", false)):
 		return
 	var laws: Dictionary = w.city["laws"]
-	var gap: int = int(w.city["income_12m"]) - int(w.city["spend_12m"])
-	if gap < 0 and w.ledger.bal("city") < LTMoney.dollars(100000.0):
+	# regular money in against regular money out: land sales and building jobs come once
+	var gap: int = (LTFinance.city_regular_income(w) - LTFinance.city_regular_spend(w)) * 12
+	if gap < 0 and w.ledger.bal("city") < LTMoney.dollars(100000.0) + -gap:
+		# a hard mayor cuts support first; if the board says no, or there is
+		# nothing left to cut, the levy goes up like anywhere else
+		var done: bool = false
 		if float(t["kindness"]) < 45.0 and float(laws["welfare"]) > 0.2:
-			_act(w, {"kind": "set_law", "law": "welfare", "value": float(laws["welfare"]) - 0.1})
-			_say(w, "cut unemployment and food support. Reason: the budget is short and %s thinks people should stand on their own." % w.player_pronoun("subject"))
-		elif float(laws["property_tax"]) < 0.009:
-			_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) + 0.0005})
-			_say(w, "raised the property tax. Reason: the town spends more than it takes in.")
+			done = bool(_act(w, {"kind": "set_law", "law": "welfare", "value": float(laws["welfare"]) - 0.1}).get("ok", false))
+			if done:
+				_say(w, "cut unemployment and food support. Reason: the budget is short and %s thinks people should stand on their own." % w.player_pronoun("subject"))
+		if not done and float(laws["property_tax"]) < 0.009:
+			if bool(_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) + 0.0005}).get("ok", false)):
+				_say(w, "raised the property tax. Reason: the town spends more than it takes in.")
 	elif gap > LTMoney.dollars(40000.0):
 		if float(t["kindness"]) > 55.0 and float(laws["school_funding"]) < 1.5:
 			_act(w, {"kind": "set_law", "law": "school_funding", "value": float(laws["school_funding"]) + 0.1})

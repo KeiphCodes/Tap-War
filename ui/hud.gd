@@ -1657,7 +1657,8 @@ func _tab_budget() -> void:
 	loan.add_child(loan_note)
 	var loan_rate: float = 0.045 + (0.0 if rating == "A" else 0.015) + float(ww.bank["tightness"]) * 0.02
 	var upd_loan: Callable = func(_v = 0.0):
-		loan_note.text = "Will not lend: credit standing C." if rating == "C" else "About %.1f%%: %s a month for 15 years." % [loan_rate * 100.0, _money(LTFinance.amortized_payment(int(amt.value) * 100, loan_rate, 180))]
+		var room: int = LTFinance.city_borrow_room(ww, loan_rate, 180)
+		loan_note.text = "Will not lend: credit standing C." if rating == "C" else "About %.1f%%: %s a month for 15 years. Most it will lend now: %s (city debt is capped at %d%% of taxable property, and payments at a quarter of regular income)." % [loan_rate * 100.0, _money(LTFinance.amortized_payment(int(amt.value) * 100, loan_rate, 180)), _money(room), int(LTFinance.CITY_DEBT_LIMIT * 100.0)]
 	upd_loan.call()
 	amt.value_changed.connect(upd_loan)
 	loan.add_child(_btn("Borrow", func():
@@ -1987,7 +1988,7 @@ func _civic_record(lot_id: int) -> void:
 		t += "Grant: %s\n" % g
 	for nt in rp.get("notes", []):
 		t += "%s\n" % nt
-	t += "\n[b]Staff on the city payroll[/b]\n"
+	t += "\n[b]%s[/b]\n" % {"school": "Staff, paid by the school district", "clinic": "Staff, paid by the regional health system"}.get(str(rp.get("kind", "")), "Staff on the city payroll")
 	if (rp["staff"] as Array).is_empty():
 		t += "None: the town contracts the work out.\n"
 	for st in rp["staff"]:
@@ -1995,7 +1996,7 @@ func _civic_record(lot_id: int) -> void:
 		t += "- %s: %s, %s a day (%s a year)\n" % [str(st["title"]).capitalize(), who, _money(int(st["wage"])), _money(int(st["wage"]) * 5 * 52)]
 	var fees: Array = rp["fees_hist"]
 	if not fees.is_empty() and int(fees[-1]) > 0:
-		t += "\nFees it brought in last month: %s.\n" % _money(int(fees[-1]))
+		t += "\n%s last month: %s.\n" % ["Billed for visits" if str(rp.get("kind", "")) == "clinic" else "Fees it brought in", _money(int(fees[-1]))]
 	inspect_form.add_child(_rtl(t))
 
 

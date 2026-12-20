@@ -1366,11 +1366,87 @@ static func settle_estate(w: LTWorld, c: Dictionary) -> void:
 
 # ================================================================ city borrowing
 
-static func city_credit_rating(w: LTWorld) -> String:
-	var debt_service: int = 0
+## A city may owe at most this share of the taxable property in town, the usual
+## state debt limit for towns, and lenders keep all debt payments under a
+## quarter of the city's regular income.
+const CITY_DEBT_LIMIT: float = 0.05
+const CITY_SERVICE_LIMIT: float = 0.25
+## One time money that is not regular income: borrowing, bonds, and land the city sold.
+const ONE_OFF_INCOME: Array = ["city_borrowing", "bond_sales", "property_sales", "state_rail_grant", "pledges", "city_start_reserve", "insurance_payout"]
+
+
+## The city's regular income a month, from the last 12 months of books.
+static func city_regular_income(w: LTWorld) -> int:
+	var months: Array = w.city.get("budget_months", [])
+	var n: int = mini(12, months.size())
+	if n == 0:
+		return maxi(1, int(w.city.get("income_12m", 0)) / 12)
+	var t: int = 0
+	for i in n:
+		var m: Dictionary = months[months.size() - 1 - i]
+		t += int(m.get("total_income", 0))
+		for k in ONE_OFF_INCOME:
+			t -= int(m.get("income", {}).get(k, 0))
+	return maxi(1, t / n)
+
+
+## Spending that comes back every month: everything but paying builders for city projects.
+static func city_regular_spend(w: LTWorld) -> int:
+	var months: Array = w.city.get("budget_months", [])
+	var n: int = mini(12, months.size())
+	if n == 0:
+		return int(w.city.get("spend_12m", 0)) / 12
+	var t: int = 0
+	for i in n:
+		var m: Dictionary = months[months.size() - 1 - i]
+		t += int(m.get("total_spend", 0)) - int(m.get("spend", {}).get("contract_payments", 0))
+	return t / n
+
+
+## Taxable value of every built lot in town that is not the city's own.
+static func taxable_value(w: LTWorld) -> int:
+	var t: int = 0
+	for l in w.lots:
+		if str(l["use"]) != "empty" and str(l["owner_kind"]) != "city" and not bool(l.get("removed", false)):
+			t += int(l["value"])
+	return t
+
+
+static func city_debt_owed(w: LTWorld) -> int:
+	var t: int = 0
 	for d in debts_of(w, "city", 0):
-		debt_service += int(d["payment"])
-	var income: int = maxi(1, int(w.city["income_12m"]) / 12)
+		t += int(d["balance"])
+	return t
+
+
+static func city_debt_service(w: LTWorld) -> int:
+	var t: int = 0
+	for d in debts_of(w, "city", 0):
+		t += int(d["payment"])
+	return t
+
+
+## The most the city can borrow now at this rate and term, under both limits.
+static func city_borrow_room(w: LTWorld, rate: float, months: int) -> int:
+	var by_law: int = int(float(taxable_value(w)) * CITY_DEBT_LIMIT) - city_debt_owed(w)
+	var pay_room: int = int(float(city_regular_income(w)) * CITY_SERVICE_LIMIT) - city_debt_service(w)
+	if pay_room <= 0 or by_law <= 0:
+		return 0
+	var r: float = rate / 12.0
+	var by_income: int = int(float(pay_room) * (1.0 - pow(1.0 + r, -months)) / r)
+	return maxi(0, mini(by_law, by_income))
+
+
+static func borrow_limit_text(w: LTWorld, most: int, who: String) -> String:
+	var why: String = "State law caps city debt at %d%% of the taxable property in town (%s), and lenders keep payments under a quarter of regular income (%s a month)." % [int(CITY_DEBT_LIMIT * 100.0), LTMoney.fmt(taxable_value(w)), LTMoney.fmt(city_regular_income(w))]
+	if most < LTMoney.dollars(5000.0):
+		return "%s will not lend the city more now. %s" % [who, why]
+	return "%s will lend at most %s now. %s" % [who, LTMoney.fmt(most), why]
+
+
+static func city_credit_rating(w: LTWorld) -> String:
+	var debt_service: int = city_debt_service(w)
+	var income: int = city_regular_income(w)
 	var ratio: float = float(debt_service) / float(income)
 	var late: bool = false
 	for d in debts_of(w, "city", 0):
@@ -1392,6 +1468,9 @@ static func city_borrow(w: LTWorld, amount: int, purpose: String) -> Dictionary:
 	if rating == "C":
 		return {"ok": false, "message": "%s will not lend. The city's credit standing is C (debt service too high or payments late)." % BANK_NAME}
 	var rate: float = 0.045 + (0.0 if rating == "A" else 0.015) + float(w.bank["tightness"]) * 0.02
+	var most: int = city_borrow_room(w, rate, 180)
+	if amount > most:
+		return {"ok": false, "message": borrow_limit_text(w, most, BANK_NAME)}
 	var d: Dictionary = new_debt(w, "city", 0, "bank", -1, "city_loan", amount, rate, 180, "", -1, [])
 	w.ledger.pay("bank", "city", amount, "city_borrowing")
 	w.chronicle_add("The city borrowed %s from %s at %.1f%% over 15 years for %s. Payments are %s a month." % [LTMoney.fmt(amount), BANK_NAME, rate * 100.0, purpose, LTMoney.fmt(int(d["payment"]))], "city", true, [])

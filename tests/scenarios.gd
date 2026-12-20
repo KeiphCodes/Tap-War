@@ -47,6 +47,7 @@ func _init() -> void:
 	_life_mode()
 	_life_mode_b()
 	_life_made_start()
+	_city_debt_limits()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
@@ -266,7 +267,7 @@ func _annex_and_pave() -> void:
 func _bonds_bus_and_laws() -> void:
 	var w: LTWorld = _town()
 	var cash0: int = w.ledger.bal("city")
-	var b: Dictionary = w.apply_action({"kind": "issue_bond", "amount": LTMoney.dollars(200000.0), "purpose": "a test"})
+	var b: Dictionary = w.apply_action({"kind": "issue_bond", "amount": LTMoney.dollars(100000.0), "purpose": "a test"})
 	var bus: Dictionary = w.apply_action({"kind": "set_law", "law": "bus_service", "value": 1})
 	var hc: Dictionary = w.apply_action({"kind": "set_law", "law": "health_code", "value": 2})
 	var rc: Dictionary = w.apply_action({"kind": "set_law", "law": "rent_cap", "value": 0.02})
@@ -1582,3 +1583,24 @@ func _life_made_start() -> void:
 	w.run_days(60)
 	var ok: bool = not bool(r_over["ok"]) and ok_kid and parent_link and not bool(r12["ok"]) and w.is_present(kid)
 	_check("Life start of your own making: a child of any age in a town family, points under 10", ok, "over budget refused %s (%s), child %s, parent link %s, points at 12 refused %s (%s)" % [not bool(r_over["ok"]), r_over["message"], ok_kid, parent_link, not bool(r12["ok"]), r12["message"]], w)
+
+
+func _city_debt_limits() -> void:
+	# the bank and bond buyers lend a town only what its property and regular
+	# income can carry, and a Sim mayor borrows only the city's share of the job
+	var w: LTWorld = _town()
+	var most: int = LTFinance.city_borrow_room(w, 0.05, 180)
+	var big: Dictionary = w.apply_action({"kind": "city_borrow", "amount": LTMoney.dollars(5000000.0), "purpose": "a test"})
+	var small: Dictionary = w.apply_action({"kind": "city_borrow", "amount": mini(LTMoney.dollars(20000.0), most / 2), "purpose": "a test"})
+	var by_law: bool = most <= int(float(LTFinance.taxable_value(w)) * LTFinance.CITY_DEBT_LIMIT)
+	var a: LTWorld = LTWorld.new()
+	a.new_town(SEED, {}, {"start": "classic", "autonomous": true, "real_calendar": false})
+	a.run_days(730)
+	var owed: int = LTFinance.city_debt_owed(a)
+	var cap: int = int(float(LTFinance.taxable_value(a)) * LTFinance.CITY_DEBT_LIMIT)
+	var doctor: bool = false
+	for j in a.city["jobs"]:
+		if str(j["title"]) == "clinic doctor" and a.residents() < LTMayorAI.FULL_CLINIC_PEOPLE:
+			doctor = true
+	var ok: bool = not bool(big["ok"]) and bool(small["ok"]) and by_law and owed <= cap + LTMoney.dollars(1000.0) and not doctor and a.ledger.bal("city") < LTMoney.dollars(1500000.0)
+	_check("City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size", ok, "$5M asked: %s Small loan: %s Room now %s. Sim mayor town after 2 years: %d people, owes %s of a %s limit, cash %s, doctor on payroll %s." % [big["message"], small["message"], LTMoney.fmt(most), a.residents(), LTMoney.fmt(owed), LTMoney.fmt(cap), LTMoney.fmt(a.ledger.bal("city")), doctor], w)
