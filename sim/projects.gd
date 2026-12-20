@@ -875,6 +875,8 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 			l2["home"] = p["home"]
 		if str(p["developer"].get("kind", "")) == "spec":
 			LTDevelopers.list_spec_house(w, p, l2)
+		elif str(p["developer"].get("kind", "")) == "life":
+			LTLifeC.home_done(w, p, l2)
 		else:
 			LTFounder.settler_moves_in(w, p, l2)
 	elif ptype == "shop":
@@ -1023,6 +1025,10 @@ static func _developers(w: LTWorld) -> void:
 
 
 static func _developer_award(w: LTWorld, p: Dictionary) -> void:
+	if str(p["developer"].get("kind", "")) == "life":
+		# the player picks their own builder
+		LTLifeC.bids_in(w, p)
+		return
 	var best: int = -1
 	var best_s: float = -1e18
 	for i in p["bids"].size():

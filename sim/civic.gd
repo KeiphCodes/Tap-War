@@ -1426,6 +1426,8 @@ static func bus_rider(w: LTWorld, c: Dictionary) -> bool:
 
 ## The welfare law funds shelter beds; a kind Sim may also open their church hall.
 static func shelter_bed(w: LTWorld, c: Dictionary) -> bool:
+	if w.day < int(w.hh(int(c["household"])).get("shelter_until", -1)):
+		return true
 	if law(w, "welfare") >= 0.5:
 		w.city["shelter_nights"] = int(w.city.get("shelter_nights", 0)) + 1
 		return true

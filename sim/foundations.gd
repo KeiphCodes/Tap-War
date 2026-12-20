@@ -32,7 +32,29 @@ const CAUSES: Dictionary = {
 	"scholarship": {"label": "college tuition for young people and workers", "goal": 0},
 	"park": {"label": "a park for the town's children", "goal": 3000000},
 	"schoolhouse": {"label": "restoring the old one room schoolhouse", "goal": 7500000},
+	"homeless": {"label": "shelter and a way back into a home for people with nowhere to live", "goal": 0},
 }
+
+
+## The founder the player is living as runs the fund by hand: who sits on the
+## board, who keeps the books, when to hold a fundraiser, who to ask, and every
+## gift that goes out. The town's own giving still comes in on its own.
+static func played(w: LTWorld, f: Dictionary) -> bool:
+	return LTLife.is_on(w) and int(f["founder"]) == LTLife.cid(w)
+
+
+## Households with no home at all, and who is in them.
+static func homeless_households(w: LTWorld) -> Array:
+	var out: Array = []
+	for h in w.households:
+		if int(h["lot"]) < 0 and not w.household_members(h).is_empty():
+			var here: bool = false
+			for m in w.household_members(h):
+				if w.is_present(m):
+					here = true
+			if here:
+				out.append(h)
+	return out
 
 
 static func list(w: LTWorld) -> Array:
@@ -169,6 +191,8 @@ static func need_strength(w: LTWorld, cause: String) -> float:
 			if _schoolhouse(w).is_empty() or w.citizens.size() < 120:
 				return 0.0
 			return 2.0
+		"homeless":
+			return float(homeless_households(w).size()) * 3.0
 	return 0.0
 
 
@@ -215,7 +239,7 @@ static func _maybe_found(w: LTWorld) -> void:
 		if s < 3.0:
 			continue
 		# a disaster draws people together in weeks; other needs take years to find a champion
-		var chance: float = {"disaster": 0.3, "food": 0.04, "medical": 0.03, "scholarship": 0.012, "park": 0.03, "schoolhouse": 0.01}[cause]
+		var chance: float = {"disaster": 0.3, "food": 0.04, "medical": 0.03, "scholarship": 0.012, "park": 0.03, "schoolhouse": 0.01, "homeless": 0.03}[cause]
 		chance *= clampf(s / 8.0, 0.4, 1.5)
 		if w.rng.randf() >= chance:
 			continue
@@ -249,6 +273,8 @@ static func _lived(w: LTWorld, c: Dictionary, cause: String) -> bool:
 						return true
 		"schoolhouse":
 			return w.age_years(c) >= 60
+		"homeless":
+			return bool(c["homeless"]) or c.has("was_homeless")
 	return false
 
 
@@ -302,14 +328,16 @@ static func _name_for(w: LTWorld, c: Dictionary, cause: String) -> String:
 			return "Friends of %s Park" % town
 		"schoolhouse":
 			return "%s Historical Society" % town
+		"homeless":
+			return "Open Door %s" % town
 	return "%s Fund" % town
 
 
-static func found(w: LTWorld, c: Dictionary, cause: String) -> Dictionary:
+static func found(w: LTWorld, c: Dictionary, cause: String, fname: String = "") -> Dictionary:
 	var fl: Array = list(w)
 	var big: bool = int(CAUSES[cause]["goal"]) >= LTMoney.dollars(50000.0)
 	var f: Dictionary = {
-		"id": fl.size(), "name": _name_for(w, c, cause), "cause": cause, "founder": int(c["id"]),
+		"id": fl.size(), "name": fname if fname.length() >= 3 else _name_for(w, c, cause), "cause": cause, "founder": int(c["id"]),
 		"board": [int(c["id"])], "treasurer": -1, "status": "filing", "founded_day": w.day,
 		"irs_form": "1023" if big else "1023-EZ", "irs_due": -1, "exempt_day": -1, "closed_day": -1,
 		"raised": 0, "given": 0, "helped": [], "donors": {}, "biz_gifts": {}, "log": [],
@@ -403,6 +431,12 @@ static func _board_upkeep(w: LTWorld, f: Dictionary) -> void:
 		elif not b.is_empty():
 			_log(w, f, "%s left the board%s." % [w.full_name(b), " after they died" if not bool(b["alive"]) else ""])
 	f["board"] = kept
+	if played(w, f):
+		if not f["board"].has(int(f["founder"])):
+			f["board"].push_front(int(f["founder"]))
+		if not f["board"].has(int(f["treasurer"])):
+			f["treasurer"] = int(f["founder"])
+		return
 	if kept.size() < 3:
 		_fill_board(w, f)
 	if f["board"].size() < 2:
@@ -502,7 +536,7 @@ static func _raise(w: LTWorld, f: Dictionary) -> void:
 			total += bg
 	if count > 0:
 		_log(w, f, "%d %s from neighbors this month, %s in all." % [count, "gift" if count == 1 else "gifts", LTMoney.fmt(total)])
-	if still < 1.0:
+	if still < 1.0 or played(w, f):
 		return
 	if exempt:
 		_business_gifts(w, f, good)
@@ -629,6 +663,9 @@ static func _helped(w: LTWorld, f: Dictionary, c: Dictionary, amount: int, what:
 
 static func _give(w: LTWorld, f: Dictionary) -> void:
 	w.ledger.pay(acct(f), "outside", MONTHLY_OVERHEAD, "charity_costs")
+	if played(w, f):
+		LTLifeC.fdn_month(w, f)
+		return
 	match str(f["cause"]):
 		"food":
 			_give_food(w, f)
@@ -642,6 +679,77 @@ static func _give(w: LTWorld, f: Dictionary) -> void:
 			_give_park(w, f)
 		"schoolhouse":
 			_give_schoolhouse(w, f)
+		"homeless":
+			_give_homeless(w, f, _spendable(w, f))
+
+
+## Rapid rehousing, the way it is done now: pay a landlord the first month and
+## the deposit so a family gets a lease of its own, and pay for shelter nights
+## while there is nothing free.
+const SHELTER_NIGHT: int = 1800      # a cot and a meal at the church hall, per person
+static func rehouse_cost(w: LTWorld, h: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	for l in w.lots:
+		if not ["apartment", "house"].has(str(l["use"])) or (str(l["use"]) == "house" and str(l["owner_kind"]) == "sim"):
+			continue
+		for i in l["units"].size():
+			if int(l["units"][i]) == -1:
+				var r: int = LTApartments.rent_for(w, l, i)
+				if best.is_empty() or r < int(best["rent"]):
+					best = {"lot": int(l["id"]), "unit": i, "rent": r, "cost": r * 2 + LTMoney.dollars(150.0)}
+	return best
+
+
+static func rehouse(w: LTWorld, f: Dictionary, h: Dictionary) -> int:
+	var spot: Dictionary = rehouse_cost(w, h)
+	if spot.is_empty() or _spendable(w, f) < int(spot["cost"]) or int(h["lot"]) >= 0:
+		return 0
+	var l: Dictionary = w.lot(int(spot["lot"]))
+	var paid: int = w.ledger.pay(acct(f), LTCivic.owner_acct(w, l), int(spot["rent"]) * 2, "charity_aid")
+	paid += w.ledger.pay(acct(f), "outside", LTMoney.dollars(150.0), "charity_aid")
+	LTPeople.move_household_into(w, h, int(spot["lot"]), int(spot["unit"]))
+	h["tenure"] = "rent"
+	h["rent"] = int(spot["rent"])
+	h["rent_late"] = 0
+	for m in w.household_members(h):
+		m["was_homeless"] = w.day
+		m["needs"]["shelter"] = minf(100.0, float(m["needs"]["shelter"]) + 30.0)
+	var adults: Array = w.household_adults(h)
+	var who: Dictionary = adults[0] if not adults.is_empty() else w.household_members(h)[0]
+	_helped(w, f, who, paid, "paid the first month and deposit on a place on %s (%s), so the family has a home again" % [LTGeography.lot_label(w, int(spot["lot"])), LTMoney.fmt(paid)])
+	return paid
+
+
+static func shelter_month(w: LTWorld, f: Dictionary, h: Dictionary) -> int:
+	var n: int = 0
+	for m in w.household_members(h):
+		if w.is_present(m):
+			n += 1
+	var cost: int = n * 30 * SHELTER_NIGHT
+	if _spendable(w, f) < cost:
+		return 0
+	var paid: int = w.ledger.pay(acct(f), "outside", cost, "charity_aid")
+	h["shelter_until"] = w.day + 30
+	var adults: Array = w.household_adults(h)
+	var who: Dictionary = adults[0] if not adults.is_empty() else w.household_members(h)[0]
+	_helped(w, f, who, paid, "paid for a month of beds and meals at the shelter (%s)" % LTMoney.fmt(paid))
+	return paid
+
+
+static func _give_homeless(w: LTWorld, f: Dictionary, budget: int) -> int:
+	var spent: int = 0
+	var n: int = 0
+	for h in homeless_households(w):
+		if spent >= budget:
+			break
+		var got: int = rehouse(w, f, h)
+		if got == 0 and w.day >= int(h.get("shelter_until", -1)):
+			got = shelter_month(w, f, h)
+		spent += got
+		n += 1 if got > 0 else 0
+	if n > 0:
+		_log(w, f, "Helped %d %s with nowhere to live: %s." % [n, "household" if n == 1 else "households", LTMoney.fmt(spent)])
+	return spent
 
 
 static func _give_food(w: LTWorld, f: Dictionary) -> void:
@@ -849,7 +957,7 @@ static func _give_schoolhouse(w: LTWorld, f: Dictionary) -> void:
 ## Rare, but real: a treasurer under money pressure with weak honesty skims the account.
 static func _treasurer(w: LTWorld, f: Dictionary) -> void:
 	var t: Dictionary = w.cit(int(f["treasurer"]))
-	if not w.is_present(t):
+	if not w.is_present(t) or (played(w, f) and int(t["id"]) == LTLife.cid(w)):
 		return
 	if int(f["skim"]) > 0:
 		# the other board members read the bank statements
@@ -918,6 +1026,11 @@ static func _annual_filing(w: LTWorld, f: Dictionary) -> void:
 			_log(w, f, "Applied again for tax exempt status (Form 1023, %s)." % LTMoney.fmt(IRS_FULL_FEE))
 		return
 	if str(f["status"]) != "exempt":
+		return
+	if played(w, f):
+		# the founder files it, or does not
+		f["filing_due"] = {"form": form, "year_in": year_in, "by": w.day + 120}
+		LTLife.add_card(w, "c_filing", "The yearly IRS filing for %s" % f["name"], "%s came in this year, so %s is due: %s. Three years missed in a row and the IRS takes away the tax exempt status." % [LTMoney.fmt(year_in), "the 990-N postcard, free online" if form == "990-N" else "Form 990-EZ, a few evenings of work", "file it now"], [["file", "File it", "Takes an evening."], ["later", "Not now", "It will still be due."]], {"fid": int(f["id"])})
 		return
 	if w.rng.randf() < miss:
 		f["filings_missed"] = int(f["filings_missed"]) + 1

@@ -47,6 +47,7 @@ func _init() -> void:
 	_life_mode()
 	_life_mode_b()
 	_life_made_start()
+	_life_build()
 	_city_debt_limits()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
@@ -1583,6 +1584,127 @@ func _life_made_start() -> void:
 	w.run_days(60)
 	var ok: bool = not bool(r_over["ok"]) and ok_kid and parent_link and not bool(r12["ok"]) and w.is_present(kid)
 	_check("Life start of your own making: a child of any age in a town family, points under 10", ok, "over budget refused %s (%s), child %s, parent link %s, points at 12 refused %s (%s)" % [not bool(r_over["ok"]), r_over["message"], ok_kid, parent_link, not bool(r12["ok"]), r12["message"]], w)
+
+
+func _life_card(w: LTWorld, kind: String) -> Dictionary:
+	for k in LTLife.L(w)["cards"]:
+		if str(k["kind"]) == kind:
+			return k
+	return {}
+
+
+func _life_build() -> void:
+	# a grown Sim buys a lot, draws their own house and picks the builder; lays
+	# out their own business; runs a homeless charity by hand. A baby shows no
+	# personality yet and a child only some of it.
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var c: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 30 and w.age_years(o) <= 50 and int(o["household"]) >= 0 and o["owns"].is_empty():
+			c = o
+			break
+	LTLife.start(w, c)
+	var age0: int = int(c["age_days"])
+	var lf: Dictionary = LTLife.L(w)
+	lf.erase("seen_all")
+	c["age_days"] = 365
+	var baby_none: bool = LTLife.known_traits(w, c).is_empty()
+	c["age_days"] = 8 * 365
+	var kid_some: int = LTLife.known_traits(w, c).size()
+	lf["seen_all"] = true
+	c["age_days"] = age0
+	var traits_ok: bool = baby_none and kid_some > 0 and kid_some < LTPeople.TRAIT_KEYS.size()
+	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(900000.0), "inheritance")
+	# land
+	var lots: Array = []
+	for s in LTLifeC.land_for_sale(w, c):
+		if str(s["zone"]) == "residential":
+			lots.append(s)
+	var lot_id: int = int(lots[0]["lot"]) if not lots.is_empty() else -1
+	var rb: Dictionary = w.apply_action({"kind": "life", "do": "buy_land", "lot": lot_id, "loan": false})
+	var land_ok: bool = bool(rb["ok"]) and str(w.lot(lot_id).get("owner_kind", "")) == "sim" and int(w.lot(lot_id)["owner_id"]) == int(c["id"])
+	# a house of their own drawing
+	var spec: Dictionary = LTLifeC.home_start(w, c)
+	spec["outside"] = ["porch", "shelter"]
+	spec["kitchen"] = "chef"
+	var guide: Array = LTLifeC.home_guide(w, c, LTLifeC.clean_home(spec))
+	var rh: Dictionary = w.apply_action({"kind": "life", "do": "build_home", "lot": lot_id, "spec": spec, "loan": false})
+	var picked: Dictionary = {}
+	var moved: bool = false
+	for i in 400:
+		w.run_days(1)
+		var card: Dictionary = _life_card(w, "c_bids")
+		if not card.is_empty():
+			picked = LTLife.resolve(w, int(card["id"]), str(card["options"][0][0]))
+		var h: Dictionary = w.hh(int(c["household"]))
+		if int(h["lot"]) == lot_id:
+			moved = str(h["tenure"]) == "own" and str(w.lot(lot_id)["use"]) == "house" and str(w.lot(lot_id).get("home", {}).get("kitchen", "")) == "chef"
+			break
+	var home_ok: bool = bool(rh["ok"]) and not picked.is_empty() and moved and guide.size() >= 5
+	# a business laid out by the owner
+	var biz_ok: bool = false
+	var biz_msg: String = "no site"
+	for k in LTLifeC.biz_kinds(w, c):
+		var sites: Array = LTLifeC.biz_sites(w, c, str(k["type"]))
+		var site: Dictionary = {}
+		for st in sites:
+			if str(st["site"]) == "city" or str(st["site"]) == "lease":
+				site = st
+				break
+		if site.is_empty() or str(k["type"]) != "cafe" and str(k["type"]) != "bakery" and str(k["type"]) != "repair_shop":
+			continue
+		var d: Dictionary = LTLifeC.biz_start_draft(w, c, str(k["type"]))
+		d["lot"] = int(site["lot"])
+		d["site"] = str(site["site"])
+		d["parking"] = 12
+		var pv: Dictionary = LTLifeC.biz_preview(w, c, d)
+		var rs: Dictionary = w.apply_action({"kind": "life", "do": "plan_biz", "plan": d})
+		biz_msg = "%s at %s: preview %s, %s" % [k["type"], site["label"], pv.get("ok", false), rs["message"]]
+		biz_ok = bool(pv["ok"]) and bool(rs["ok"]) and not LTLife.my_business(w, c).is_empty()
+		if bool(LTBuildings.REQUIRED.has(str(k["type"]))) and pv.has("bplan"):
+			biz_ok = biz_ok and pv["bplan"]["features"].has(LTBuildings.REQUIRED[str(k["type"])][0]) if bool(pv["build"]) else biz_ok
+		break
+	# a charity run by hand
+	var rc: Dictionary = w.apply_action({"kind": "life", "do": "charity", "cause": "homeless", "name": "Open Door Test Fund"})
+	var f: Dictionary = LTLifeC.my_fund(w, c)
+	var named: bool = not f.is_empty() and str(f["name"]) == "Open Door Test Fund"
+	var friend: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 30 and int(o["id"]) != int(c["id"]) and LTJustice.record_count(o) == 0 and not f.get("board", []).has(int(o["id"])):
+			o["traits"]["kindness"] = 95
+			friend = o
+			break
+	var tries: int = 0
+	var joined: bool = false
+	while tries < 30 and not joined:
+		tries += 1
+		joined = bool(w.apply_action({"kind": "life", "do": "fdn", "what": "invite", "cid": int(friend["id"])})["ok"])
+	var tr2: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "treasurer", "cid": int(friend["id"])})
+	var ev: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "event", "event": "pancake"})
+	var ev2: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "event", "event": "pancake"})
+	w.apply_action({"kind": "life", "do": "donate", "fid": int(f.get("id", -1)), "amount": LTMoney.dollars(20000.0)})
+	# a family with nowhere to live
+	var hl: Dictionary = {}
+	for h in w.households:
+		if int(h["lot"]) >= 0 and int(h["id"]) != int(c["household"]) and str(h.get("tenure", "")) == "rent" and not w.household_members(h).is_empty():
+			hl = h
+			break
+	var given: Dictionary = {"ok": false, "message": "no one homeless"}
+	if not hl.is_empty():
+		LTPeople.vacate(w, hl)
+		for cs in LTLifeC.fdn_cases(w, f):
+			if str(cs["key"]).begins_with("house:") or str(cs["key"]).begins_with("shelter:"):
+				given = w.apply_action({"kind": "life", "do": "fdn", "what": "give", "key": str(cs["key"])})
+				break
+	var housed: bool = not hl.is_empty() and (int(hl["lot"]) >= 0 or w.day < int(hl.get("shelter_until", -1)))
+	var pol: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "policy", "amount": LTMoney.dollars(800.0)})
+	w.run_days(40)
+	var fdn_ok: bool = bool(rc["ok"]) and named and joined and bool(tr2["ok"]) and int(f["treasurer"]) == int(friend["id"]) and str(ev["message"]).contains("came") and not bool(ev2["ok"]) and bool(given["ok"]) and housed and bool(pol["ok"]) and LTFoundations.is_active(f)
+	var ok: bool = traits_ok and land_ok and home_ok and biz_ok and fdn_ok
+	_check("Life part c: buy land, build your own house, lay out your own business, run a charity by hand", ok,
+		"traits hidden for a baby %s, %d of %d for a child of 8; land %s (%s); house %s (%s, price list %s, bid %s, moved in %s, %d guide lines); business %s (%s); charity %s named %s, board joined %s after %d asks, treasurer %s, supper %s, second refused %s, rehoused %s (%s), policy %s" % [baby_none, kid_some, LTPeople.TRAIT_KEYS.size(), land_ok, rb["message"], home_ok, rh["message"], LTMoney.fmt(LTHomes.home_cost(LTLifeC.clean_home(spec))), picked.get("message", "none"), moved, guide.size(), biz_ok, biz_msg, rc["message"], named, joined, tries, tr2["message"], ev["message"], ev2["message"], housed, given["message"], pol["message"]], w)
 
 
 func _city_debt_limits() -> void:

@@ -3188,9 +3188,14 @@ A lit shop with crates in the window is doing fine. A dim one with a SALE sign i
 Choose "Live a life" on the title screen to live one life in a town a Sim mayor runs. The town is made fresh and runs through its first three years while you watch the headlines (or press Arrive now), so you arrive to people with jobs, families and history, and businesses already open. First you say who you are: your name and the age you arrive at. A child (under 18) is born into a family already living there that you choose; under 10 you either roll your nature by the dice or spend 400 points across the traits (10 to 90 each); from 10 on it is already set. Adults come as a newcomer with the schooling and skills you pick. You can also step into the life of someone already living there. Your day runs on its own: work, meals, shopping, sleep, friends and family. The big decisions are yours, on the My Life tab and on cards that stop time: apply for jobs, ask for a raise, quit, extra shifts, night classes, a short month, retiring, renting, buying with the bank's loan offers, remodeling, selling. Each goes through the same rules as everyone: owners decide on hiring, the bank on loans, landlords on credit. Set goals to work toward. When your Sim dies you go on as your spouse or a grown child.
 You can start as someone who lives here, be born into a family in town, or move in as someone you make: personality, schooling, what you are good at, and whether a spouse and kids come with you. A child's parents run the home; you choose how hard to study, what to do after school, a first job at 16, dropping out or a GED, and what comes at 18, including two years at the county college.
 Grown, you can date, propose, marry at the courthouse or with a wedding, decide when to try for children, and divorce. You can look at what business you could start and start it, then set pay, borrow, sell or close; when it loses money the hard calls come to you. The Town page lets you sign or start petitions, give to or start a charity, volunteer, and run for the town board or for mayor: file, knock on doors, buy signs. You have no mayor powers unless you win; then the Mayor's desk is yours.
+Your personality is not known at birth. A baby shows none of it; a child shows a little more each year, and the rest comes out as you make choices: asking someone out shows how outgoing you are, buying land how much risk you take. Skills show once you have learned something.
+
+[b]Land, a house and a business of your own[/b]
+Grown, open Land and building. Buy an empty lot from the city or from an owner, with cash or a land loan (30%% down, 10 years, credit of 640 or better). Then design a house on it room by room. The guide marks what the building code requires, what your family needs (bedrooms for everyone, enough baths, a laundry, a basement or storm shelter for tornado season) and tips; anything past that is up to you and your money. The builders' price list prices every room. Pay cash, or take a construction loan that becomes a 30-year mortgage: the bank lends up to 80%% of land and house together. Builders bid and you choose who builds it; when it is done your family moves in.
+Under Business, Plan my own business lets you pick any kind, a place zoned for it (land you own, city land to lease, an empty building, or your home for some trades), the size, parking, look and extras. Things the law requires, like a kitchen hood for a cafe, are added for you. You see the start up costs, what to expect a month and what the bank will think before you commit.
 
 [b]Charities[/b]
-When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group or a historical society for the old schoolhouse. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status.
+When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group, a historical society for the old schoolhouse, or shelter for people with nowhere to live. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status. Living as a Sim, you can start one yourself under Town, name it, and run it by hand: invite and remove directors, choose who keeps the books, hold a pancake supper, a 5K, an auction or a raffle, ask businesses and the city, apply for a state grant, pick each family to help (for a shelter fund: a month's rent and deposit to get a family back into a home, or shelter beds tonight), or set a monthly budget and let the fund help those in most need. File the yearly IRS return when it comes due.
 
 [b]Money is real[/b]
 Every dollar moves between accounts. Nothing is created by a sale or deleted by a closure. Debts carry interest, late payments climb a ladder, and a Sim may file for bankruptcy when their own math says they cannot pay. When someone dies, the estate pays their debts in legal order. Children do not inherit debt.""" % w().city["name"]))
@@ -3535,16 +3540,25 @@ func _sim_text(id: int) -> String:
 	if int(c["sick_days"]) > 0 or bool(c["chronic"]):
 		t += "Health note: %s.\n" % (c["health_cond"] if str(c["health_cond"]) != "" else "chronic condition")
 	t += "\n[b]Personality[/b]\n"
+	var known: Array = LTLife.known_traits(ww, c)
 	var tp: Array = []
 	for k in LTPeople.TRAIT_KEYS:
-		tp.append("%s %d" % [k, int(c["traits"][k])])
-	t += ", ".join(tp) + "\n"
+		if known.has(k):
+			tp.append("%s %d" % [k, int(c["traits"][k])])
+	if tp.is_empty():
+		t += "Too young to tell.\n"
+	else:
+		t += ", ".join(tp) + "\n"
+		if tp.size() < LTPeople.TRAIT_KEYS.size():
+			t += "[color=#93a1b5]%d more still to find out, as you grow and choose.[/color]\n" % (LTPeople.TRAIT_KEYS.size() - tp.size())
 	var sk: Array = LTPeople.SKILL_KEYS.duplicate()
 	sk.sort_custom(func(a, b): return float(c["skills"][a]) > float(c["skills"][b]))
 	var sp: Array = []
 	for k in sk.slice(0, 5):
-		sp.append("%s %d" % [k, int(c["skills"][k])])
-	t += "[b]Best skills[/b]: %s\n" % ", ".join(sp)
+		# a skill shows once it is really there
+		if float(c["skills"][k]) >= 10.0:
+			sp.append("%s %d" % [k, int(c["skills"][k])])
+	t += "[b]Best skills[/b]: %s\n" % (", ".join(sp) if not sp.is_empty() else "none yet")
 	if not c["memory"].is_empty():
 		var mm: Array = []
 		for m in c["memory"]:
@@ -4227,6 +4241,13 @@ func _life_card_shell() -> VBoxContainer:
 	life_pick_card.offset_right = 380
 	life_pick_card.offset_top = -330
 	life_pick_card.offset_bottom = 330
+	var psb: StyleBoxFlat = StyleBoxFlat.new()
+	psb.bg_color = Color("141a24")
+	psb.border_color = Color("3a4860")
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(12)
+	psb.set_content_margin_all(14)
+	life_pick_card.add_theme_stylebox_override("panel", psb)
 	root.add_child(life_pick_card)
 	var outer: VBoxContainer = VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
@@ -4567,7 +4588,7 @@ func _tab_life() -> void:
 	var owed: int = 0
 	for d in LTFinance.debts_of(ww, "p", int(c["id"])):
 		owed += int(d["balance"])
-	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", "%s a day" % _money(int(c["job"]["daily_wage"])) if int(c["job"]["daily_wage"]) > 0 else "-"]]:
+	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Family bills a month" if ww.age_years(c) < 18 else "Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", "%s a day" % _money(int(c["job"]["daily_wage"])) if int(c["job"]["daily_wage"]) > 0 else "-"]]:
 		var tc: VBoxContainer = _card(tiles, "", "")
 		tc.add_child(_lbl(str(kv[0]), 12, Color("93a1b5")))
 		tc.add_child(_lbl(str(kv[1]), 17, Color("e8edf4")))
@@ -4579,6 +4600,7 @@ func _tab_life() -> void:
 	nav.add_theme_constant_override("v_separation", 6)
 	var subs: Array = [["work", "School" if ww.age_years(c) < 18 else "Work"], ["money", "Money"], ["home", "Home"], ["people", "Love and family"]]
 	if ww.age_years(c) >= 18:
+		subs.append(["land", "Land and building"])
 		subs.append(["business", "Business"])
 	subs.append_array([["town", "Town"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]])
 	if LTLife.is_mayor(ww):
@@ -4604,6 +4626,8 @@ func _tab_life() -> void:
 			_life_people(box, ww, c)
 		"business":
 			_life_business(box, ww, c)
+		"land":
+			_life_land(box, ww, c)
 		"town":
 			_life_town(box, ww, c)
 		"mayor":
@@ -5021,9 +5045,13 @@ func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		bb.add_child(_rtl("Its page: %s" % biz_link(int(b["id"]))))
 		return
 	var sb: VBoxContainer = _card(box, "Start a business", "You look at what you could run with your skills, what it costs to start, and what the bank would think. About half of new businesses close within five years.")
-	sb.add_child(_btn("Look at my options", func():
+	var srow: HFlowContainer = HFlowContainer.new()
+	srow.add_theme_constant_override("h_separation", 6)
+	srow.add_child(_btn("Plan my own business", func(): _biz_designer({}), "Any kind, anywhere it is zoned for, built the way you want."))
+	srow.add_child(_btn("Show me good fits", func():
 		_life_act({"do": "biz_look"})
-		refresh_tab()))
+		refresh_tab(), "What your skills and the town's needs suggest."))
+	sb.add_child(srow)
 	var plans: Array = lf.get("plans", [])
 	if plans.is_empty() or ww.day - int(lf.get("plans_day", -999)) > 30:
 		return
@@ -5047,6 +5075,9 @@ func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	var lf: Dictionary = ww.mode["life"]
 	var adult: bool = ww.age_years(c) >= 18
+	var mf: Dictionary = LTLifeC.my_fund(ww, c)
+	if not mf.is_empty():
+		_life_my_charity(box, ww, c, mf)
 	# elections
 	var eb: VBoxContainer = _card(box, "Elections", "")
 	if bool(ww.city.get("elections", false)):
@@ -5113,7 +5144,7 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	# charity
 	var cb: VBoxContainer = _card(box, "Charity", "Give to a local fund, or start one for a need you see.")
 	for f in LTFoundations.list(ww):
-		if not LTFoundations.is_active(f):
+		if not LTFoundations.is_active(f) or int(f["id"]) == int(mf.get("id", -1)):
 			continue
 		var row3: HBoxContainer = HBoxContainer.new()
 		var l3: Label = _lbl("%s (%s): raised %s." % [f["name"], LTFoundations.status_text(f), _money(int(f["raised"]))], 14)
@@ -5127,12 +5158,27 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 				_life_act({"do": "donate", "fid": fid, "amount": cents})
 				refresh_tab()))
 		cb.add_child(row3)
-	if adult:
-		for cause in LTLife.charity_causes(ww):
+	if adult and mf.is_empty():
+		var needed: Array = LTLife.charity_causes(ww)
+		var nrow: HBoxContainer = HBoxContainer.new()
+		nrow.add_child(_lbl("Its name:", 14))
+		var ne: LineEdit = LineEdit.new()
+		ne.placeholder_text = "leave blank for a usual name"
+		ne.max_length = 40
+		ne.custom_minimum_size = Vector2(280, 0)
+		nrow.add_child(ne)
+		cb.add_child(nrow)
+		for cause in LTFoundations.CAUSES:
 			var cs: String = str(cause)
-			cb.add_child(_btn("Start a fund: %s" % str(LTFoundations.CAUSES[cs].get("label", cs)), func():
-				_life_act({"do": "charity", "cause": cs})
-				refresh_tab(), "State and IRS filing fees come first, then you raise money and give it out."))
+			var taken: bool = false
+			for of in LTFoundations.list(ww):
+				if str(of["cause"]) == cs and LTFoundations.is_active(of):
+					taken = true
+			if taken:
+				continue
+			cb.add_child(_btn("Start a fund: %s%s" % [str(LTFoundations.CAUSES[cs].get("label", cs)), "" if needed.has(cs) else " (little need in town now)"], func():
+				_life_act({"do": "charity", "cause": cs, "name": ne.text})
+				refresh_tab(), "State and IRS filing fees come first. Then you run it: the board, the fundraisers and who gets help."))
 	# volunteering
 	var vb: VBoxContainer = _card(box, "Volunteering", "Now: %s." % LTChoices.VOLUNTEER_KINDS.get(str(c.get("volunteer", "")), "nothing"))
 	var vr: HFlowContainer = HFlowContainer.new()
@@ -5147,3 +5193,449 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			_life_act({"do": "volunteer", "what": "stop"})
 			refresh_tab()))
 	vb.add_child(vr)
+
+
+# ================================================================ life part c: land, your own house, your own business, your charity
+
+var _hd: Dictionary = {}   # the house on the drawing board: {lot, spec}
+var _bd: Dictionary = {}   # the business on the drawing board
+
+
+func _life_close_shell() -> void:
+	if life_pick_card != null and is_instance_valid(life_pick_card):
+		life_pick_card.queue_free()
+	life_pick_card = null
+
+
+func _row_text(parent: Control, text: String, size: int = 14) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var l: Label = _lbl(text, size)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(l)
+	parent.add_child(row)
+	return row
+
+
+func _guide_lines(parent: Control, lines: Array) -> void:
+	var out: Array = []
+	for g in lines:
+		var lvl: String = str(g[1])
+		var met: bool = bool(g[2])
+		var tag: String = {"code": "[color=#ef6b5b]Code[/color]", "need": "[color=#e8c15a]Need[/color]", "tip": "[color=#8fb8e8]Tip[/color]"}[lvl]
+		out.append("%s %s  %s" % ["[color=#7fd37f]✔[/color]" if met else "[color=#6b7585]○[/color]", tag, g[0]])
+	parent.add_child(_rtl("\n".join(out)))
+
+
+func _life_land(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	# a house of mine going up
+	for p in ww.projects:
+		if str(p["developer"].get("kind", "")) == "life" and int(p["developer"].get("id", -1)) == int(c["id"]) and not ["done", "cancelled"].has(str(p["status"])):
+			var pb: VBoxContainer = _card(box, str(p["title"]), "")
+			var st: String = {"bidding": "Out to bid until %s." % LTCalendar.short(int(p["bid_close_day"])), "review": "Bids are in: pick a builder on the decision card.", "building": "%s is building it: %d%% done, %s." % [p["winner_name"], int(float(p["progress"]) * 100.0), p.get("stage", "")]}.get(str(p["status"]), str(p["status"]))
+			pb.add_child(_lbl(st, 14))
+			pb.add_child(_lbl(LTHomes.text(p.get("home", {})), 13, Color("93a1b5")))
+	var mb: VBoxContainer = _card(box, "My land", "Build on it, or sell it. A lot you own is taxed like any other.")
+	var mine: Array = LTLifeC.my_land(ww, c)
+	if mine.is_empty():
+		mb.add_child(_lbl("You do not own any empty land.", 14))
+	for l in mine:
+		var lid: int = int(l["id"])
+		var ld: Dictionary = LTLifeC.land_debt(ww, lid)
+		var row: HBoxContainer = _row_text(mb, "%s, worth about %s%s%s" % [LTGeography.lot_label(ww, lid), _money(int(l["value"])), (", land loan %s left" % _money(int(ld["balance"]))) if not ld.is_empty() else "", (". Listed at %s" % _money(int(l["for_sale"]))) if l.has("for_sale") else ""])
+		if str(l["use"]) != "empty":
+			continue
+		if ["residential", "mixed"].has(str(l["zone"])):
+			row.add_child(_btn("Design a house", func(): _house_designer(lid, {}), "Lay it out room by room. The guide shows what your family needs."))
+		if l.has("for_sale"):
+			row.add_child(_btn("Unlist", func():
+				_life_act({"do": "list_land", "lot": lid, "price": 0})
+				refresh_tab()))
+		else:
+			for f in [1.0, 1.2]:
+				var price: int = int(float(l["value"]) * f)
+				row.add_child(_btn("Sell %s" % _money(price), func():
+					_life_act({"do": "list_land", "lot": lid, "price": price})
+					refresh_tab(), "Near what it is worth sells in a few months. Over, it can sit."))
+	var fb: VBoxContainer = _card(box, "Land for sale", "Pay cash, or take a land loan: %d%% down, %d years, a point and a half over the mortgage rate, credit of 640 or better. Closing is %s." % [int(LTLifeC.LAND_DOWN * 100.0), LTLifeC.LAND_YEARS, _money(LTLifeC.LAND_CLOSING)])
+	var sale: Array = LTLifeC.land_for_sale(ww, c)
+	if sale.is_empty():
+		fb.add_child(_lbl("No land is for sale right now. The town grows when new streets are plotted.", 14))
+	for s in sale.slice(0, 14):
+		var lid2: int = int(s["lot"])
+		var t: Dictionary = LTLifeC.land_terms(ww, c, int(s["price"]))
+		var row2: HBoxContainer = _row_text(fb, "%s, %s, %s sq ft, from %s: %s" % [s["label"], s["zone"], LTGeography._thousands(int(s["sqft"])), s["seller"], _money(int(s["price"]))])
+		row2.add_child(_btn("Buy with cash", func():
+			_life_act({"do": "buy_land", "lot": lid2, "loan": false})
+			refresh_tab()))
+		row2.add_child(_btn("Land loan", func():
+			_life_act({"do": "buy_land", "lot": lid2, "loan": true})
+			refresh_tab(), "%s down, then %s a month at %.2f%%." % [_money(int(t["down"])), _money(int(t["payment"])), float(t["rate"]) * 100.0]))
+
+
+func _house_designer(lot_id: int, spec_in: Dictionary) -> void:
+	var ww: LTWorld = w()
+	var c: Dictionary = LTLife.me(ww)
+	if spec_in.is_empty():
+		spec_in = _hd.get("spec", {}) if int(_hd.get("lot", -1)) == lot_id else LTLifeC.home_start(ww, c)
+	var spec: Dictionary = LTLifeC.clean_home(spec_in)
+	_hd = {"lot": lot_id, "spec": spec}
+	var outer: VBoxContainer = _life_card_shell()
+	outer.add_child(_lbl("A house on %s" % LTGeography.lot_label(ww, lot_id), 18, Color(1.0, 0.85, 0.45)))
+	outer.add_child(_lbl("Start from what your family needs. Add as much as you like: it is your money.", 13, Color("93a1b5")))
+	var vb: VBoxContainer = _life_scroll(outer)
+	var redo: Callable = func(k: String, v):
+		var s2: Dictionary = _hd["spec"].duplicate(true)
+		s2[k] = v
+		_house_designer(lot_id, s2)
+	var flip: Callable = func(listk: String, item: String):
+		var s3: Dictionary = _hd["spec"].duplicate(true)
+		if s3[listk].has(item):
+			s3[listk].erase(item)
+		else:
+			s3[listk].append(item)
+		_house_designer(lot_id, s3)
+	var gb: VBoxContainer = _card(vb, "The guide", "")
+	_guide_lines(gb, LTLifeC.home_guide(ww, c, spec))
+	var sb: VBoxContainer = _card(vb, "Layout", LTHomes.text(spec))
+	var styles: HFlowContainer = HFlowContainer.new()
+	for k in LTHomes.STYLES:
+		var kk: String = str(k)
+		var b: Button = _btn(str(LTHomes.STYLES[k]["label"]), func(): redo.call("style", kk))
+		b.toggle_mode = true
+		b.button_pressed = str(spec["style"]) == kk
+		styles.add_child(b)
+	sb.add_child(styles)
+	var counts: GridContainer = _cols(sb, 4)
+	for it in [["beds", "Bedrooms", 1, 6], ["full", "Full baths", 1, 5], ["three", "Shower baths", 0, 3], ["half", "Half baths", 0, 2], ["garage", "Garage stalls", 0, 4]]:
+		var key: String = str(it[0])
+		var v: int = int(spec[key])
+		counts.add_child(_lbl("%s: %d" % [it[1], v], 14))
+		counts.add_child(_btn("−", func(): redo.call(key, maxi(int(it[2]), v - 1))))
+		counts.add_child(_btn("+", func(): redo.call(key, mini(int(it[3]), v + 1))))
+		counts.add_child(Control.new())
+	var kit: HFlowContainer = HFlowContainer.new()
+	kit.add_child(_lbl("Kitchen:", 14))
+	for k2 in ["basic", "standard", "chef"]:
+		var kk2: String = k2
+		var b2: Button = _btn({"basic": "Basic", "standard": "Standard", "chef": "Cook's"}[k2], func(): redo.call("kitchen", kk2))
+		b2.toggle_mode = true
+		b2.button_pressed = str(spec["kitchen"]) == k2
+		kit.add_child(b2)
+	sb.add_child(kit)
+	var rooms: HFlowContainer = HFlowContainer.new()
+	rooms.add_child(_lbl("Rooms:", 14))
+	for r in LTLifeC.HOME_ROOMS:
+		var rr: String = r
+		var b3: Button = _btn(str(LTHomes.ROOM_LABEL[r]), func(): flip.call("rooms", rr))
+		b3.toggle_mode = true
+		b3.button_pressed = spec["rooms"].has(r)
+		rooms.add_child(b3)
+	sb.add_child(rooms)
+	var extras: HFlowContainer = HFlowContainer.new()
+	extras.add_child(_lbl("Also:", 14))
+	for e in [["suite", "Main suite"], ["suite_bath", "Main bath"], ["ground_bed", "First floor bedroom"], ["island", "Kitchen island"], ["pantry", "Pantry"], ["basement", "Basement"], ["basement_finished", "Finished basement"], ["workshop", "Workshop"], ["fireplace", "Fireplace"], ["ac", "Central air"], ["solar", "Solar"]]:
+		var ek: String = str(e[0])
+		var on: bool = bool(spec[ek])
+		var b4: Button = _btn(str(e[1]), func(): redo.call(ek, not on))
+		b4.toggle_mode = true
+		b4.button_pressed = on
+		extras.add_child(b4)
+	var gk: Button = _btn("Detached garage", func(): redo.call("garage_kind", "attached" if str(spec["garage_kind"]) == "detached" else "detached"))
+	gk.toggle_mode = true
+	gk.button_pressed = str(spec["garage_kind"]) == "detached"
+	extras.add_child(gk)
+	sb.add_child(extras)
+	var outs: HFlowContainer = HFlowContainer.new()
+	outs.add_child(_lbl("Outside:", 14))
+	for o in LTLifeC.HOME_OUTSIDE:
+		var oo: String = o
+		var b5: Button = _btn(_cap(str(LTHomes.OUTSIDE_LABEL[o])), func(): flip.call("outside", oo))
+		b5.toggle_mode = true
+		b5.button_pressed = spec["outside"].has(o)
+		outs.add_child(b5)
+	sb.add_child(outs)
+	var mats: HFlowContainer = HFlowContainer.new()
+	for m in [["siding", ["vinyl", "wood", "brick", "stone"]], ["roof", ["shingle", "metal"]], ["heat", ["furnace", "geothermal", "wood_stove"]]]:
+		mats.add_child(_lbl("%s:" % _cap(str(m[0])), 14))
+		for opt in m[1]:
+			var mk: String = str(m[0])
+			var mo: String = str(opt)
+			var b6: Button = _btn(_cap(mo.replace("_", " ")), func(): redo.call(mk, mo))
+			b6.toggle_mode = true
+			b6.button_pressed = str(spec[mk]) == mo
+			mats.add_child(b6)
+	sb.add_child(mats)
+	var pl: VBoxContainer = _card(vb, "The builders' price list", "")
+	var lines: Array = []
+	for pr in LTHomes.price_list(spec):
+		lines.append("%s  [color=#e8edf4]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
+	pl.add_child(_rtl("\n".join(lines)))
+	var m2: Dictionary = LTLifeC.home_money(ww, c, lot_id, spec)
+	var mm: VBoxContainer = _card(vb, "Paying for it", "")
+	mm.add_child(_rtl("House [b]%s[/b], plus %s held back for overruns and %s for permits, survey and hookups. Bids come in around the price list; out of town crews charge more for travel.%s" % [_money(int(m2["cost"])), _money(int(m2["hold"])), _money(int(m2["permits"])), (" The land loan (%s) is paid off first." % _money(int(m2["owe_land"]))) if int(m2["owe_land"]) > 0 else ""]))
+	mm.add_child(_rtl("[b]Cash:[/b] %s. You have %s." % [_money(int(m2["cash_way"])), _money(ww.cash(c))]))
+	mm.add_child(_rtl("[b]Construction loan[/b] that turns into a 30-year mortgage: %s at %.2f%%, %s a month. You put in %s. %s" % [_money(int(m2["loan"])), float(m2["rate"]) * 100.0, _money(int(m2["payment"])), _money(int(m2["cash_need"])), "The bank would say yes." if bool(m2["loan_ok"]) else "[color=#ef6b5b]The bank would say no: %s.[/color]" % m2["why"]]))
+	var br: HFlowContainer = HFlowContainer.new()
+	br.add_theme_constant_override("h_separation", 8)
+	outer.add_child(br)
+	br.add_child(_btn("Build with cash", func():
+		var r: Dictionary = _life_act({"do": "build_home", "lot": lot_id, "spec": _hd["spec"], "loan": false})
+		if bool(r["ok"]):
+			_life_close_shell()
+			refresh_all()))
+	br.add_child(_btn("Build with a loan", func():
+		var r2: Dictionary = _life_act({"do": "build_home", "lot": lot_id, "spec": _hd["spec"], "loan": true})
+		if bool(r2["ok"]):
+			_life_close_shell()
+			refresh_all()))
+	br.add_child(_btn("Start over from my needs", func(): _house_designer(lot_id, LTLifeC.home_start(ww, c))))
+	br.add_child(_btn("Close", func(): _life_close_shell()))
+
+
+func _biz_designer(d_in: Dictionary) -> void:
+	var ww: LTWorld = w()
+	var c: Dictionary = LTLife.me(ww)
+	var kinds: Array = LTLifeC.biz_kinds(ww, c)
+	if d_in.is_empty():
+		d_in = _bd if not _bd.is_empty() else {"type": ""}
+	_bd = d_in
+	var outer: VBoxContainer = _life_card_shell()
+	outer.add_child(_lbl("Plan my own business", 18, Color(1.0, 0.85, 0.45)))
+	outer.add_child(_lbl("Pick what, where and how big. The guide shows what the law and the trade expect; the bank reads the plan the same as anyone's.", 13, Color("93a1b5")))
+	var vb: VBoxContainer = _life_scroll(outer)
+	var kb: VBoxContainer = _card(vb, "What kind", "Your skill is shown beside each. Low skill can work, but the bank wants more cash in.")
+	var kf: HFlowContainer = HFlowContainer.new()
+	kf.add_theme_constant_override("h_separation", 6)
+	if str(_bd.get("type", "")) != "" and not bool(_bd.get("pick", false)):
+		for k0 in kinds:
+			if str(k0["type"]) == str(_bd["type"]):
+				var kl: Label = _lbl("%s. Your %s: %d; most who run one have %d or more. %d in town already." % [k0["label"], k0["skill"], int(k0["mine"]), int(k0["min"]), int(k0["rivals"])], 14)
+				kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				kb.add_child(kl)
+		kf.add_child(_btn("Pick another kind", func():
+			var d0: Dictionary = _bd.duplicate(true)
+			d0["pick"] = true
+			_biz_designer(d0)))
+		kinds = []
+	for k in kinds:
+		var kt: String = str(k["type"])
+		var b: Button = _btn("%s (%s %d)" % [k["label"], k["skill"], int(k["mine"])], func():
+			var nd: Dictionary = LTLifeC.biz_start_draft(ww, c, kt)
+			_biz_designer(nd), "%d like it in town already.%s" % [int(k["rivals"]), " Can start from home." if bool(k["home_ok"]) else ""])
+		b.toggle_mode = true
+		b.button_pressed = str(_bd.get("type", "")) == kt
+		kf.add_child(b)
+	kb.add_child(kf)
+	var bt: String = str(_bd.get("type", ""))
+	if bt != "":
+		var redo: Callable = func(k2: String, v):
+			var d2: Dictionary = _bd.duplicate(true)
+			d2[k2] = v
+			_biz_designer(d2)
+		var sb: VBoxContainer = _card(vb, "Where", "")
+		var sites: Array = LTLifeC.biz_sites(ww, c, bt)
+		if sites.is_empty():
+			sb.add_child(_lbl("No place in the right zoning is free. Buy land, or ask the city to rezone.", 14))
+		var sf: HFlowContainer = HFlowContainer.new()
+		sf.add_theme_constant_override("h_separation", 6)
+		var chosen: bool = str(_bd.get("site", "")) != "" and not bool(_bd.get("pick_site", false))
+		var city_n: int = 0
+		for s in sites:
+			var sl: int = int(s["lot"])
+			var ss: String = str(s["site"])
+			if chosen and not (int(_bd.get("lot", -1)) == sl and str(_bd.get("site", "")) == ss):
+				continue
+			if not chosen and ss == "city":
+				city_n += 1
+				if city_n > 6:
+					continue
+			var b2: Button = _btn("%s%s" % [s["label"], (", %s a month" % _money(int(s["rent"]))) if int(s["rent"]) > 0 else ""], func():
+				var d3: Dictionary = _bd.duplicate(true)
+				d3["lot"] = sl
+				d3["site"] = ss
+				d3["pick_site"] = false
+				_biz_designer(d3))
+			b2.toggle_mode = true
+			b2.button_pressed = int(_bd.get("lot", -1)) == sl and str(_bd.get("site", "")) == ss
+			sf.add_child(b2)
+		if chosen:
+			sf.add_child(_btn("Pick another place", func():
+				var d5: Dictionary = _bd.duplicate(true)
+				d5["pick_site"] = true
+				_biz_designer(d5)))
+		sb.add_child(sf)
+		var building: bool = ["own", "city"].has(str(_bd.get("site", "")))
+		if building:
+			var lb: VBoxContainer = _card(vb, "The building", "")
+			var sq: int = int(_bd["sqft"])
+			var row: HFlowContainer = HFlowContainer.new()
+			row.add_child(_lbl("Size: %s sq ft" % LTGeography._thousands(sq), 14))
+			for st in [-500, -100, 100, 500]:
+				var step: int = st
+				row.add_child(_btn("%+d" % step, func(): redo.call("sqft", clampi(sq + step, 300, 40000))))
+			row.add_child(_lbl("   Parking: %d" % int(_bd["parking"]), 14))
+			var pk: int = int(_bd["parking"])
+			row.add_child(_btn("−", func(): redo.call("parking", maxi(0, pk - 2))))
+			row.add_child(_btn("+", func(): redo.call("parking", mini(80, pk + 2))))
+			lb.add_child(row)
+			var styl: HFlowContainer = HFlowContainer.new()
+			styl.add_child(_lbl("Look:", 14))
+			for so in ["storefront", "brick", "metal"]:
+				var soo: String = so
+				var b3: Button = _btn({"storefront": "Glass storefront", "brick": "Brick", "metal": "Metal building"}[so], func(): redo.call("style", soo))
+				b3.toggle_mode = true
+				b3.button_pressed = str(_bd["style"]) == so
+				styl.add_child(b3)
+			lb.add_child(styl)
+			var ff: HFlowContainer = HFlowContainer.new()
+			ff.add_child(_lbl("Add:", 14))
+			var req: Array = LTBuildings.REQUIRED.get(bt, [])
+			for fk in LTBuildings.FEATURE_PRICE:
+				if str(fk) == "parking":
+					continue
+				var fkk: String = str(fk)
+				var on: bool = _bd["features"].has(fk) or req.has(fk)
+				var b4: Button = _btn("%s %s" % [_cap(str(LTBuildings.FEATURE_LABEL[fk])), _money(LTMoney.dollars(float(LTBuildings.FEATURE_PRICE[fk])))], func():
+					var d4: Dictionary = _bd.duplicate(true)
+					if d4["features"].has(fkk):
+						d4["features"].erase(fkk)
+					else:
+						d4["features"].append(fkk)
+					_biz_designer(d4), "Required by code for this business." if req.has(fk) else "")
+				b4.toggle_mode = true
+				b4.button_pressed = on
+				b4.disabled = req.has(fk)
+				ff.add_child(b4)
+			lb.add_child(ff)
+		var gb: VBoxContainer = _card(vb, "The guide", "")
+		_guide_lines(gb, LTLifeC.biz_guide(ww, bt, _bd) if building else LTLifeC.biz_guide(ww, bt, _bd).slice(0, LTBuildings.REQUIRED.get(bt, []).size()))
+		if not building and str(_bd.get("site", "")) != "":
+			gb.add_child(_lbl("An existing building or your home: you work with what is there.", 13, Color("93a1b5")))
+		var pv: Dictionary = LTLifeC.biz_preview(ww, c, _bd)
+		var mb: VBoxContainer = _card(vb, "The money", "")
+		if not bool(pv["ok"]):
+			mb.add_child(_lbl(str(pv["message"]), 14))
+		else:
+			var p: Dictionary = pv["plan"]
+			mb.add_child(_rtl("Start up [b]%s[/b]: %s" % [_money(int(p["startup"])), pv["cost_text"]]))
+			mb.add_child(_rtl("You would expect about [b]%s[/b] a month once it finds its feet. Paid with %s.%s" % [_money(int(p["est_monthly"])), p["funding"], (" [color=#e8c15a]The worry: %s.[/color]" % p["doubt"]) if str(p["doubt"]) != "" else ""]))
+			if bool(pv["build"]):
+				var rl: Array = []
+				for rm in pv["bplan"].get("rooms", []):
+					rl.append(str(rm.get("name", rm)) if rm is Dictionary else str(rm))
+				if not rl.is_empty():
+					mb.add_child(_lbl("Rooms: %s" % ", ".join(rl), 13, Color("93a1b5")))
+	var br: HFlowContainer = HFlowContainer.new()
+	br.add_theme_constant_override("h_separation", 8)
+	outer.add_child(br)
+	if bt != "":
+		br.add_child(_btn("Start it", func():
+			var r: Dictionary = _life_act({"do": "plan_biz", "plan": _bd})
+			if bool(r["ok"]):
+				_bd = {}
+				_life_close_shell()
+				refresh_all(), "The bank and family decide on money the same as for anyone."))
+	br.add_child(_btn("Close", func(): _life_close_shell()))
+
+
+func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) -> void:
+	var fid: int = int(f["id"])
+	var fb: VBoxContainer = _card(box, "My charity: %s" % f["name"], "%s. In the account %s (%s kept back for bills). Raised %s, given %s." % [_cap(LTFoundations.status_text(f)), _money(ww.ledger.bal(LTFoundations.acct(f))), _money(LTFoundations.RESERVE), _money(int(f["raised"])), _money(int(f["given"]))])
+	var fa: Callable = func(a: Dictionary):
+		a["do"] = "fdn"
+		_life_act(a)
+		refresh_tab()
+	# board
+	var bl: Array = []
+	for bid in f["board"]:
+		var o: Dictionary = ww.cit(int(bid))
+		bl.append("%s%s" % [ww.full_name(o), " (treasurer)" if int(f["treasurer"]) == int(bid) else ""])
+	fb.add_child(_lbl("Board: %s" % ", ".join(bl), 14))
+	var brow: HFlowContainer = HFlowContainer.new()
+	brow.add_theme_constant_override("h_separation", 6)
+	for bid2 in f["board"]:
+		if int(bid2) == int(c["id"]):
+			continue
+		var b2: int = int(bid2)
+		var nm: String = str(ww.cit(b2)["first_name"])
+		if int(f["treasurer"]) != b2:
+			brow.add_child(_btn("%s keeps the books" % nm, func(): fa.call({"what": "treasurer", "cid": b2})))
+		brow.add_child(_btn("Remove %s" % nm, func(): fa.call({"what": "remove", "cid": b2})))
+	if int(f["treasurer"]) != int(c["id"]):
+		var me_id: int = int(c["id"])
+		brow.add_child(_btn("Keep the books myself", func(): fa.call({"what": "treasurer", "cid": me_id})))
+	fb.add_child(brow)
+	var irow: HFlowContainer = HFlowContainer.new()
+	irow.add_theme_constant_override("h_separation", 6)
+	irow.add_child(_lbl("Invite:", 14))
+	var n: int = 0
+	# people you know first, then neighbors on your street
+	var ask: Array = []
+	for k in c["rel"]:
+		ask.append(int(k))
+	var my_lot: int = int(ww.hh(int(c["household"]))["lot"])
+	if my_lot >= 0:
+		for o3 in ww.citizens:
+			if ww.is_present(o3) and int(o3["household"]) >= 0 and not ask.has(int(o3["id"])):
+				var ol: int = int(ww.hh(int(o3["household"]))["lot"])
+				if ol >= 0 and int(ww.lot(ol)["street"]) == int(ww.lot(my_lot)["street"]):
+					ask.append(int(o3["id"]))
+	for k in ask:
+		var o2: Dictionary = ww.cit(int(k))
+		if n >= 8 or not ww.is_present(o2) or ww.age_years(o2) < 21 or f["board"].has(int(k)) or int(k) == int(c["id"]):
+			continue
+		n += 1
+		var oid: int = int(k)
+		irow.add_child(_btn(ww.full_name(o2), func(): fa.call({"what": "invite", "cid": oid}), "People who trust you and care about others say yes more."))
+	if n == 0:
+		irow.add_child(_lbl("get to know people first", 13, Color("93a1b5")))
+	fb.add_child(irow)
+	# raising money
+	var rb: VBoxContainer = _card(box, "Raise money", "One event every 45 days; ask too often and people tire.")
+	var erow: HFlowContainer = HFlowContainer.new()
+	erow.add_theme_constant_override("h_separation", 6)
+	for ek in LTLifeC.EVENTS:
+		var e: String = str(ek)
+		erow.add_child(_btn(str(LTLifeC.EVENTS[ek]["label"]), func(): fa.call({"what": "event", "event": e}), str(LTLifeC.EVENTS[ek]["text"])))
+	erow.add_child(_btn("Apply for a state grant", func(): fa.call({"what": "grant"}), "Once a year; tax exempt charities only. The answer takes two months."))
+	if not LTLife.is_mayor(ww):
+		erow.add_child(_btn("Ask the city for $2,500", func(): fa.call({"what": "city", "amount": LTMoney.dollars(2500.0)}), "The mayor decides. Twice a year at most."))
+	rb.add_child(erow)
+	var arow: HFlowContainer = HFlowContainer.new()
+	arow.add_theme_constant_override("h_separation", 6)
+	arow.add_child(_lbl("Ask a business:", 14))
+	var nb: int = 0
+	for b in ww.open_businesses():
+		if nb >= 10 or ww.day - int(f["biz_gifts"].get(str(b["id"]), -9999)) < 365:
+			continue
+		nb += 1
+		var bid3: int = int(b["id"])
+		arow.add_child(_btn(str(b["name"]), func(): fa.call({"what": "ask_biz", "bid": bid3})))
+	rb.add_child(arow)
+	# giving
+	var gb: VBoxContainer = _card(box, "Give", "You choose who gets help. Or set a monthly budget and the fund helps those who need it most.")
+	var cases: Array = LTLifeC.fdn_cases(ww, f)
+	if cases.is_empty():
+		gb.add_child(_lbl("No one needs this kind of help right now.", 14))
+	for cs in cases.slice(0, 10):
+		var key: String = str(cs["key"])
+		var row: HBoxContainer = _row_text(gb, "%s." % cs["text"])
+		row.add_child(_btn("Give %s" % (_money(int(cs["amount"])) if int(cs["amount"]) > 0 else "the next step"), func(): fa.call({"what": "give", "key": key}), str(cs["what"])))
+	var prow: HFlowContainer = HFlowContainer.new()
+	prow.add_theme_constant_override("h_separation", 6)
+	prow.add_child(_lbl("Each month: %s" % (_money(int(f.get("policy", 0))) if int(f.get("policy", 0)) > 0 else "by hand only"), 14))
+	for amt in [0, 500, 1500, 5000]:
+		var cents: int = LTMoney.dollars(float(amt))
+		prow.add_child(_btn("By hand" if amt == 0 else "Up to $%s" % LTGeography._thousands(amt), func(): fa.call({"what": "policy", "amount": cents})))
+	gb.add_child(prow)
+	var lg: Array = []
+	var flog: Array = f["log"]
+	for i in range(flog.size() - 1, maxi(-1, flog.size() - 8), -1):
+		var en = flog[i]
+		lg.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(en["day"])), en["text"]] if en is Dictionary else str(en))
+	if not lg.is_empty():
+		gb.add_child(_rtl("\n".join(lg)))
+	gb.add_child(_btn("Close the charity", func(): fa.call({"what": "close"}), "What is left goes to another charity, as the law requires."))

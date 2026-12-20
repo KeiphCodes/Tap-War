@@ -172,7 +172,7 @@ const HOME_OK: Dictionary = {
 ## {building, equipment, stock, reserve, license, total, sqft, home, existing}
 ## Businesses are sized to the town: a 100 person town gets a corner market, not
 ## a supermarket. `existing` means moving into an empty building already standing.
-static func startup_costs(w: LTWorld, btype: String, home_based: bool, existing: bool = false) -> Dictionary:
+static func startup_costs(w: LTWorld, btype: String, home_based: bool, existing: bool = false, want_sqft: int = 0) -> Dictionary:
 	var cfg: Dictionary = tcfg(btype)
 	var sheet: Dictionary = COSTS.get(btype, {"sqft": 1500, "equipment": 20000, "stock": 5000, "shed": false})
 	var building: int = 0
@@ -185,6 +185,8 @@ static func startup_costs(w: LTWorld, btype: String, home_based: bool, existing:
 		stock = LTMoney.dollars(float(HOME_OK[btype]["stock"]))
 	else:
 		sqft = maxi(400, int(float(sheet["sqft"]) * scale / 50.0) * 50)
+		if want_sqft > 0:
+			sqft = clampi(want_sqft, 300, 40000)
 		equipment = int(float(equipment) * (0.5 + scale * 0.5))
 		stock = int(float(stock) * scale)
 		if not existing:
@@ -306,11 +308,15 @@ static func _recently_opened(w: LTWorld, btype: String) -> bool:
 	return false
 
 
-static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
+## `force` is a plan the player laid out: {"lot", "existing", "home", "sqft",
+## "extras", "any_skill", "no_noise"}. The numbers are then the plain ones the
+## bank would see, with no hopes or fears mixed in.
+static func _evaluate(w: LTWorld, c: Dictionary, btype: String, force: Dictionary = {}) -> Dictionary:
 	var cfg: Dictionary = tcfg(btype)
 	var t: Dictionary = c["traits"]
 	var skill: float = float(c["skills"][str(cfg["skill"])])
-	if skill < float(cfg.get("min_skill", 22)):
+	var green: bool = skill < float(cfg.get("min_skill", 22))
+	if green and not bool(force.get("any_skill", false)):
 		return {}
 	if btype == "bank" and not bool(w.city["laws"].get("bank_charter", 0)):
 		return {}
@@ -318,13 +324,21 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 	var need: Dictionary = LTCivic.open_need_for(w, btype)
 	var zones: Array = cfg["zones"]
 	var lot_id: int = -1
-	if not need.is_empty() and int(need["lot"]) >= 0 and str(w.lot(int(need["lot"]))["use"]) == "empty":
+	var existing: bool = false
+	var home_based: bool = false
+	if force.has("lot"):
+		lot_id = int(force["lot"])
+		existing = bool(force.get("existing", false))
+		home_based = bool(force.get("home", false))
+		if not need.is_empty() and int(need["lot"]) != lot_id:
+			need = {}
+	elif not need.is_empty() and int(need["lot"]) >= 0 and str(w.lot(int(need["lot"]))["use"]) == "empty":
 		lot_id = int(need["lot"])
 	else:
 		var near: Array = [int(w.hh(int(c["household"]))["lot"])]
 		lot_id = LTGeography.best_site(w, zones, near)
 	# businesses that live off the land go where the land is
-	if NEEDS_LAND.has(btype):
+	if NEEDS_LAND.has(btype) and not force.has("lot"):
 		var nl: Array = NEEDS_LAND[btype]
 		if LTTerrain.t(w).is_empty():
 			return {}
@@ -338,16 +352,14 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 			return {}
 		lot_id = best_l
 	# an empty building already standing is far cheaper than building new
-	var existing: bool = false
-	var vacant: int = _vacant_building(w, zones, int(w.hh(int(c["household"]))["lot"]))
+	var vacant: int = -1 if force.has("lot") else _vacant_building(w, zones, int(w.hh(int(c["household"]))["lot"]))
 	if vacant >= 0 and (lot_id < 0 or need.is_empty() or int(need["lot"]) != lot_id):
 		lot_id = vacant
 		existing = true
 	# a founder who cannot put down 15% on a real building, and whose kind of
 	# business can run from home, starts at home instead
-	var home_based: bool = false
 	var hh_lot: int = int(w.hh(int(c["household"]))["lot"])
-	if HOME_OK.has(btype) and hh_lot >= 0 and str(w.lot(hh_lot)["use"]) == "house" and _home_free(w, hh_lot):
+	if not force.has("lot") and HOME_OK.has(btype) and hh_lot >= 0 and str(w.lot(hh_lot)["use"]) == "house" and _home_free(w, hh_lot):
 		var full: Dictionary = startup_costs(w, btype, false)
 		# most small town businesses of these kinds start at home
 		var office_trade: bool = ["law_office", "real_estate", "guide_service", "construction", "trucking"].has(btype)
@@ -428,7 +440,16 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 	elif existing:
 		lot_rent *= 3   # leasing a building, not just the ground
 	costs += float(lot_rent) + float(business_utilities({"type": btype, "home_based": home_based}))
-	var cs: Dictionary = startup_costs(w, btype, home_based, existing)
+	var cs: Dictionary = startup_costs(w, btype, home_based, existing, int(force.get("sqft", 0)))
+	if int(force.get("extras", 0)) > 0 and not home_based and not existing:
+		# the owner's own choices beyond the plain building, financed with it
+		cs["building"] = int(cs["building"]) + int(force["extras"])
+		cs["extras"] = int(force["extras"])
+		cs["total"] = int(cs["total"]) + int(force["extras"])
+	if force.has("lot") and not home_based and not existing and LTCivic.owner_acct(w, w.lot(lot_id)) != "city":
+		# on the owner's own land there is no lot rent
+		costs -= float(lot_rent)
+		lot_rent = 0
 	var startup: int = int(cs["total"])
 	var loan_need: int = maxi(0, startup - maxi(0, w.cash(c) - LTMoney.dollars(2000.0)))
 	var grant: int = int(need["incentives"].get("grant", 0)) if not need.is_empty() else 0
@@ -445,7 +466,7 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 	var judgment: float = clampf(float(t["intelligence"]) * 0.4 + float(c["skills"]["finance"]) * 0.4 + float(c["skills"]["management"]) * 0.2, 0.0, 100.0)
 	var optimism: float = 1.0 + (float(t["risk"]) - 50.0) / 100.0 * 0.7 * (1.0 - judgment / 150.0)
 	var blur: float = (1.0 - judgment / 110.0) * 0.45 * absf(monthly_gross * gross_margin)
-	var est: float = profit * optimism + w.rng.randfn(0.0, maxf(1.0, blur)) + (1.0 - judgment / 100.0) * 0.15 * absf(monthly_gross * gross_margin)
+	var est: float = profit if bool(force.get("no_noise", false)) else profit * optimism + w.rng.randfn(0.0, maxf(1.0, blur)) + (1.0 - judgment / 100.0) * 0.15 * absf(monthly_gross * gross_margin)
 	var current_income: float = float(c["job"]["daily_wage"]) * 21.0
 	# funding check from the Sim's side, no inquiry yet
 	var can_fund: bool = loan_need == 0
@@ -455,7 +476,7 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 		var guarantee: bool = not need.is_empty() and bool(need["incentives"].get("loan_guarantee", false))
 		# small business loans (SBA style) need about 10% down, 5% with a city guarantee
 		var down_ok: bool = w.cash(c) + grant >= int(float(startup) * (0.05 if guarantee else 0.1))
-		var bar: int = LTFinance.bank_min_score(w, "business_loan") - (60 if guarantee else 0)
+		var bar: int = LTFinance.bank_min_score(w, "business_loan") - (60 if guarantee else 0) + (40 if green else 0)
 		can_fund = down_ok and bool(c["credit"]["has_file"]) and score >= bar - int(float(t["risk"]) * 0.3)
 		# the bank reads the business plan too: it lends only if the numbers it
 		# sees (no optimism) cover the payments
@@ -477,6 +498,8 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String) -> Dictionary:
 				doubt = "the bank read the business plan and did not see enough sales to cover the loan"
 	if grant > 0:
 		funding_note += " and a city start up grant"
+	if green:
+		doubt = "you have little experience in this trade (%s %d), so the bank wants better credit and customers may notice" % [str(cfg["skill"]), int(skill)] if doubt == "" else doubt + "; and you have little experience in the trade"
 	var score_v: float = float(t["ambition"]) * 0.3 + float(t["risk"]) * 0.2 + skill * 0.25
 	score_v += clampf((est - current_income * 0.6) / 100.0 / 50.0, -25.0, 25.0)
 	score_v -= LTFinance.debt_stress(w, c) * 25.0
@@ -689,10 +712,15 @@ static func found_business(w: LTWorld, c: Dictionary, plan: Dictionary) -> void:
 		return
 	# a real building: the owner designs it, hires a builder through bids, opens when it is finished
 	b["status"] = "building"
-	var bplan: Dictionary = LTBuildings.design(w, btype, c, int(cs["sqft"]), maxi(0, w.biz_cash(b) + w.cash(c) - int(cs["total"]) - LTMoney.dollars(20000.0)))
+	var mine: bool = plan.has("bplan")
+	var bplan: Dictionary = plan["bplan"].duplicate(true) if mine else LTBuildings.design(w, btype, c, int(cs["sqft"]), maxi(0, w.biz_cash(b) + w.cash(c) - int(cs["total"]) - LTMoney.dollars(20000.0)))
+	if mine:
+		bplan["sqft"] = int(cs["sqft"])
+		bplan["code"] = LTBizSpecs.code_for(w, btype)
+		bplan["rooms"] = LTBuildings.rooms_for(bplan)
 	b["bplan"] = bplan
-	# the owner puts in their own money for the extras
-	var extras: int = LTBuildings.extras_cost(bplan)
+	# the owner puts in their own money for the extras (a laid out plan has them in the start up money)
+	var extras: int = 0 if mine else LTBuildings.extras_cost(bplan)
 	if extras > 0:
 		w.ledger.pay(w.acct_p(c), acct, mini(extras, w.cash(c)), "owner_investment")
 	var bcost: int = maxi(int(float(cs["building"]) / 1.1), LTBuildings.cost(bplan))
@@ -711,7 +739,8 @@ static func found_business(w: LTWorld, c: Dictionary, plan: Dictionary) -> void:
 		pr["developer"]["acct"] = escrow
 		pr["developer"]["refund"] = acct
 	w.log_sim(c, "Decided to start %s and hired builders for the building. Reason: %s" % [b["name"], reason], true)
-	LTLand.founder_buys_lot(w, b, c)
+	if not mine:
+		LTLand.founder_buys_lot(w, b, c)
 	w.log_biz(b, "Planned by %s on %s. Reason: %s" % [w.full_name(c), LTGeography.lot_label(w, lot_id), reason])
 	w.chronicle_add("%s is putting up a building on %s for %s." % [w.full_name(c), LTGeography.lot_street(w, lot_id)["name"], b["name"]], "business", false, [c["id"]])
 

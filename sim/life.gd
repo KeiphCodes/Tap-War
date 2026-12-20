@@ -116,6 +116,58 @@ static func _has_kids(w: LTWorld, c: Dictionary) -> bool:
 	return false
 
 
+# ---------------------------------------------------------------- knowing yourself
+## A baby's nature is there from the start, but nobody can see it yet. The
+## strongest traits show first as a child grows, one more about every two years,
+## and every real choice shows something. A grown newcomer knows who they are.
+const REVEALS: Dictionary = {
+	"ask_out": "sociability", "asked_out": "sociability", "break_up": "kindness", "propose": "risk", "wedding": "greed",
+	"kids": "kindness", "divorce": "honesty", "effort": "discipline", "study": "discipline", "college": "ambition",
+	"drop_out": "discipline", "ged": "discipline", "activity": "sociability", "teen_job": "ambition", "apply": "ambition",
+	"search": "ambition", "quit": "risk", "raise": "ambition", "classes": "intelligence", "extra": "discipline",
+	"short": "discipline", "buy": "risk", "sell": "greed", "remodel": "ambition", "biz_start": "risk", "biz_pay": "greed",
+	"biz_loan": "risk", "biz_trouble": "honesty", "biz_hire": "greed", "run_mayor": "ambition", "run_board": "ambition",
+	"knock": "sociability", "ad": "risk", "petition": "sociability", "sign": "kindness", "charity": "kindness",
+	"donate": "kindness", "volunteer": "kindness", "help": "kindness", "retire": "risk", "grown": "ambition",
+	"buy_land": "risk", "build_home": "ambition", "plan_biz": "risk", "fdn": "kindness", "c_bids": "discipline", "c_filing": "discipline"}
+const TRAIT_WORDS: Dictionary = {"ambition": "ambitious", "risk": "a risk taker", "discipline": "disciplined", "honesty": "honest",
+	"sociability": "outgoing", "intelligence": "quick to learn", "greed": "money minded", "kindness": "kind"}
+
+
+## The traits the player knows about the Sim they are living as. Others' are
+## seen from the outside once they are past babyhood.
+static func known_traits(w: LTWorld, c: Dictionary) -> Array:
+	var age: int = w.age_years(c)
+	if age < 3:
+		return []
+	if not is_on(w) or int(c["id"]) != int(L(w).get("cid", -1)) or bool(L(w).get("seen_all", false)):
+		return LTPeople.TRAIT_KEYS.duplicate()
+	var order: Array = LTPeople.TRAIT_KEYS.duplicate()
+	order.sort_custom(func(a, b): return absf(float(c["traits"][a]) - 50.0) > absf(float(c["traits"][b]) - 50.0))
+	var out: Array = order.slice(0, clampi((age - 2) / 2, 0, order.size()))
+	for k in order:
+		if not out.has(k) and (L(w).get("seen", {}).has(k) or absf(float(c["traits"][k]) - 50.0) >= 25.0):
+			out.append(k)
+	return out
+
+
+static func _reveal(w: LTWorld, what: String) -> void:
+	if not is_on(w) or not REVEALS.has(what):
+		return
+	var c: Dictionary = me(w)
+	if c.is_empty() or w.age_years(c) < 3:
+		return
+	var k: String = str(REVEALS[what])
+	var before: Array = known_traits(w, c)
+	var lf: Dictionary = L(w)
+	if not lf.has("seen"):
+		lf["seen"] = {}
+	lf["seen"][k] = w.day
+	if not before.has(k):
+		var v: int = int(c["traits"][k])
+		w.log_sim(c, "Found out something about yourself: %s %s (%s %d)." % ["you are" if v >= 50 else "you are not very", TRAIT_WORDS[k], k, v], true)
+
+
 static func start(w: LTWorld, c: Dictionary, child_ok: bool = false) -> Dictionary:
 	if not w.is_present(c) or (w.age_years(c) < 18 and not child_ok):
 		return {"ok": false, "message": "Pick an adult who lives in town."}
@@ -127,6 +179,8 @@ static func start(w: LTWorld, c: Dictionary, child_ok: bool = false) -> Dictiona
 	w.mode["life"]["lives"].append({"cid": int(c["id"]), "from": w.day, "to": -1})
 	if w.age_years(c) < 18:
 		w.mode["life"]["searching"] = false
+	else:
+		w.mode["life"]["seen_all"] = true
 	# the mayor's desk goes with the Sim who holds the office
 	if bool(w.player.get("player_took_over", false)) and bool(w.player.get("sim_mayor", false)) and LTGov.mayor_citizen(w) != int(c["id"]) and bool(w.mode.get("autonomous", false)):
 		w.player["player_took_over"] = false
@@ -234,6 +288,7 @@ static func resolve(w: LTWorld, card_id: int, key: String) -> Dictionary:
 		return {"ok": false, "message": "That decision is already made."}
 	lf["cards"].erase(card)
 	var c: Dictionary = me(w)
+	_reveal(w, str(card["kind"]))
 	var msg: String = "Done."
 	match str(card["kind"]):
 		"short":
@@ -287,6 +342,7 @@ static func act(w: LTWorld, a: Dictionary) -> Dictionary:
 		else:
 			return {"ok": false, "message": "You are not living as a Sim."}
 	var c: Dictionary = me(w)
+	_reveal(w, str(a.get("what", a.get("do", ""))) if str(a.get("do", "")) == "card" else str(a.get("do", "")))
 	match str(a.get("do", "")):
 		"pick":
 			return start(w, w.cit(int(a["cid"])))
@@ -717,6 +773,7 @@ static func monthly(w: LTWorld) -> void:
 	if w.is_present(c):
 		_sale_check(w, c)
 		_life_month(w, c)
+		LTLifeC.monthly(w, c)
 
 
 ## When the Sim dies or leaves, the player goes on as family: the spouse first,
@@ -1491,18 +1548,21 @@ static func charity_causes(w: LTWorld) -> Array:
 	return out
 
 
-static func start_charity(w: LTWorld, c: Dictionary, cause: String) -> Dictionary:
+static func start_charity(w: LTWorld, c: Dictionary, cause: String, fname: String = "") -> Dictionary:
 	if w.age_years(c) < 18:
 		return {"ok": false, "message": "A charity needs an adult to sign its papers."}
 	if not c.get("founded", {}).is_empty() and LTFoundations.is_active(LTFoundations.get_f(w, int(c["founded"]["fid"]))):
 		return {"ok": false, "message": "You already run a charity."}
-	if not charity_causes(w).has(cause):
-		return {"ok": false, "message": "There is already a fund for that, or no need for one right now."}
+	if not LTFoundations.CAUSES.has(cause):
+		return {"ok": false, "message": "Pick a cause."}
+	for of in LTFoundations.list(w):
+		if str(of["cause"]) == cause and LTFoundations.is_active(of):
+			return {"ok": false, "message": "%s already does that. Give to it, or pick another cause." % of["name"]}
 	var big: bool = int(LTFoundations.CAUSES[cause]["goal"]) >= LTMoney.dollars(50000.0)
 	var fees: int = LTFoundations.STATE_FILING_FEE + (LTFoundations.IRS_FULL_FEE if big else LTFoundations.IRS_EZ_FEE)
 	if w.cash(c) < fees + LTMoney.dollars(200.0):
 		return {"ok": false, "message": "The state and IRS filings cost %s and you have %s." % [LTMoney.fmt(fees), LTMoney.fmt(w.cash(c))]}
-	LTFoundations.found(w, c, cause)
+	LTFoundations.found(w, c, cause, fname.strip_edges().substr(0, 40))
 	var f: Dictionary = LTFoundations.list(w)[-1]
 	return {"ok": true, "message": "You started %s and filed the papers." % f["name"]}
 
@@ -1549,6 +1609,8 @@ static func help_card(w: LTWorld, c: Dictionary, o: Dictionary, amount: int, kin
 
 static func resolve_b(w: LTWorld, c: Dictionary, card: Dictionary, key: String) -> Dictionary:
 	var d: Dictionary = card.get("data", {})
+	if str(card["kind"]).begins_with("c_"):
+		return LTLifeC.resolve_c(w, c, card, key)
 	match str(card["kind"]):
 		"study":
 			c["study_effort"] = key
@@ -1717,12 +1779,12 @@ static func act_b(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 		"sign":
 			return sign_petition(w, c, int(a.get("id", -1)))
 		"charity":
-			return start_charity(w, c, str(a.get("cause", "")))
+			return start_charity(w, c, str(a.get("cause", "")), str(a.get("name", "")))
 		"donate":
 			return donate(w, c, int(a.get("fid", -1)), int(a.get("amount", 0)))
 		"volunteer":
 			return volunteer(w, c, str(a.get("what", "")))
-	return {"ok": false, "message": "Unknown life action."}
+	return LTLifeC.act_c(w, c, a)
 
 
 # ---------------------------------------------------------------- a life of the player's making
@@ -1817,4 +1879,6 @@ static func grow_into(w: LTWorld, parent_id: int, first: String, sex: String, ag
 	if not traits.is_empty():
 		for k in LTPeople.TRAIT_KEYS:
 			kid["traits"][k] = int(traits[k])
+		# you chose them, so you know them
+		L(w)["seen_all"] = true
 	return {"ok": true, "message": "You are %s, %d, in %s." % [w.full_name(kid), age, w.city["name"]]}
