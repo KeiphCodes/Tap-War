@@ -1048,7 +1048,7 @@ static func respond_petition(w: LTWorld, pid: int, response: String, act: Dictio
 			var c2: Dictionary = w.cit(int(aid))
 			if w.is_present(c2):
 				c2["trust_city"] = clampf(float(c2["trust_city"]) + trust_delta * 0.4, 0.0, 100.0)
-	p["outcome"].append("Day %d: %s Trust in the city among signers changed by %d." % [w.day, msg, int(trust_delta)])
+	p["outcome"].append("%s: %s Trust in the city among signers changed by %d." % [LTCalendar.short(w.day), msg, int(trust_delta)])
 	w.chronicle_add("The mayor answered \"%s\": %s" % [p["title"], msg], "petition", false, [p["starter"]])
 	return {"ok": true, "message": msg}
 
@@ -1111,7 +1111,7 @@ static func _follow_up_petitions(w: LTWorld) -> void:
 		if done:
 			p["status"] = "resolved"
 			p["resolved_day"] = w.day
-			p["outcome"].append("Day %d: %s" % [w.day, note])
+			p["outcome"].append("%s: %s" % [LTCalendar.short(w.day), note])
 			for sid in p["signers"]:
 				var c: Dictionary = w.cit(int(sid))
 				if w.is_present(c):

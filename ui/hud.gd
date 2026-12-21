@@ -14,6 +14,7 @@ const TOP_H: int = 64
 const TOOL_H: int = 66
 ## The build tools stand in a column down the right edge.
 const TOOL_COL_W: int = 176
+const TOAST_LANE: float = 44.0   # the strip along the bottom for messages when no map shows
 
 var main: Node
 var root: Control
@@ -289,9 +290,9 @@ func _ink_tree(node: Node) -> void:
 func _letterhead(doc: String, number: int, stamp: String = "", day: int = -1) -> String:
 	var ww: LTWorld = w()
 	var dated: String = LTCalendar.short(maxi(1, day)) if day >= 0 else ""
-	var t: String = "[center][font_size=13][color=%s]THE TOWN OF %s[/color][/font_size]\n[b][font_size=19]%s[/font_size][/b]\n[font_size=13][color=%s]No. %04d     %s[/color][/font_size][/center]" % [INK_SOFT, str(ww.city["name"]).to_upper(), doc, INK_SOFT, number, dated]
+	var t: String = "[center][font_size=13][color=%s]THE TOWN OF %s[/color][/font_size]\n[b][font_size=19]%s[/font_size][/b]\n[font_size=13][color=%s]No. %04d     %s[/color][/font_size][/center]" % [INK_SOFT, str(ww.city["name"]).to_upper(), doc, INK_SOFT, number + 1, dated]
 	if stamp != "":
-		var col: String = {"APPROVED": "#2f6b2a", "SIGNED": "#2f6b2a", "DRAFT": "#8a5a00", "DENIED": "#a02818", "FILED": "#2c4f7a", "PAID": "#2f6b2a", "CANCELLED": "#a02818"}.get(stamp, "#2c4f7a")
+		var col: String = {"APPROVED": "#2f6b2a", "SIGNED": "#2f6b2a", "DRAFT": "#8a5a00", "DENIED": "#a02818", "FILED": "#2c4f7a", "PAID": "#2f6b2a", "CANCELLED": "#a02818", "BUILT": "#2f6b2a", "UNDER WAY": "#8a5a00", "OUT FOR BID": "#2c4f7a"}.get(stamp, "#2c4f7a")
 		t += "\n[right][font_size=18][b][color=%s][ %s ][/color][/b][/font_size][/right]" % [col, stamp]
 	return t + "\n[color=%s]________________________________________[/color]\n" % INK_SOFT
 
@@ -436,6 +437,8 @@ func _build_top() -> void:
 	lbl_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl_stats.clip_text = true
+	# a narrow screen drops whole words with an ellipsis, never "8 sho"
+	lbl_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 	hb.add_child(lbl_stats)
 	for i in main.SPEEDS.size():
 		var sp: Dictionary = main.SPEEDS[i]
@@ -934,14 +937,18 @@ func _process(delta: float) -> void:
 		feed_box.offset_left = fs.x + 16.0
 		feed_box.offset_right = feed_box.offset_left + minf(600.0, fw - 32.0)
 		feed_box.visible = fw > 320.0
+	# when the panels leave no open map, messages get a lane of their own along
+	# the bottom of the screen, so a toast never sits on a tab, card or button
+	var lane: float = 0.0 if fw >= 380.0 else TOAST_LANE
+	for pnl in [left, right, tool_bar]:
+		if pnl != null:
+			pnl.offset_bottom = -8.0 - lane
 	if toast != null:
-		# messages appear low in the open map, above the news, never on a tab
 		var tw: float = minf(600.0, fw - 24.0)
 		var tx: float = fs.x + (fw - tw) * 0.5
-		if fw < 380.0:
-			# no open map: the bottom middle of the screen, clear of every tab and button
-			tw = 600.0
-			tx = (root.size.x - tw) * 0.5
+		if lane > 0.0:
+			tw = root.size.x - 32.0
+			tx = 16.0
 		toast.anchor_left = 0.0
 		toast.anchor_right = 0.0
 		toast.anchor_top = 1.0
@@ -949,7 +956,7 @@ func _process(delta: float) -> void:
 		toast.offset_left = tx
 		toast.offset_right = tx + tw
 		toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		toast.offset_bottom = -190.0 if fw >= 380.0 else -24.0
+		toast.offset_bottom = -190.0 if lane == 0.0 else -6.0
 		toast.offset_top = toast.offset_bottom
 
 
@@ -1367,7 +1374,7 @@ func _gov_card(parent: Control, ww: LTWorld) -> void:
 		gc.add_child(_lbl("The county governs the settlement until it incorporates at %d residents." % LTFounder.INCORPORATE_AT, 13, Color("93a1b5")))
 		return
 	var lim: int = int(gv["term_limit"])
-	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#93a1b5]%s[/color]" % [ww.player["name"], ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits"]))
+	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#93a1b5]%s[/color]" % [ww.player["name"], ("serves for life, no elections" if not bool(ww.city.get("elections", false)) else ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits")]))
 	# the board
 	if not gv["board"].is_empty():
 		var names: Array = []
@@ -1493,10 +1500,12 @@ func _tab_mayor() -> void:
 	var tiles: GridContainer = _cols(box, 4 if wide else 2)
 	var t1: Control = DashScript.new()
 	tiles.add_child(t1)
-	t1.as_kpi("Approval", _hist_col("approval"), num, true, DashScript.SERIES[0])
+	# nobody can poll a town of a handful of people
+	var poll: Callable = func(v): return "too few" if ww.residents() < 5 else str(int(round(float(v))))
+	t1.as_kpi("Approval", _hist_col("approval"), poll, true, DashScript.SERIES[0])
 	var t2: Control = DashScript.new()
 	tiles.add_child(t2)
-	t2.as_kpi("Happiness", _hist_col("happiness"), num, true, DashScript.SERIES[2])
+	t2.as_kpi("Happiness", _hist_col("happiness"), poll, true, DashScript.SERIES[2])
 	var t3: Control = DashScript.new()
 	tiles.add_child(t3)
 	t3.as_kpi("Residents", _hist_col("population"), num, true, DashScript.SERIES[0])
@@ -1524,7 +1533,9 @@ func _tab_mayor() -> void:
 		you.add_child(_rtl("[color=#e8c35a]Sim mayor[/color] [b]%s[/b], %d, from %s: %s. [color=#93a1b5]Mayor seed[/color] [b]%d[/b]. %s" % [pl["name"], int(pl.get("age", 40)), pl.get("hometown", ""), LTMayorAI.describe(pl), int(pl.get("mayor_seed", 0)), "[color=#e88a5a]You have taken over. Hand it back from the Menu.[/color]" if bool(pl.get("player_took_over", false)) else "Every decision is in the town history. Take over from the Menu."]))
 	# elections
 	var el: VBoxContainer = _card(row, "Elections")
-	if bool(ww.city.get("elections", false)):
+	if bool(ww.city.get("elections", false)) and not bool(ww.city.get("incorporated", true)):
+		el.add_child(_lbl("The first election comes once the town incorporates at %d residents. Until then you lead the settlement as its founder." % LTFounder.INCORPORATE_AT, 14))
+	elif bool(ww.city.get("elections", false)):
 		var left_days: int = int(ww.city["next_election_day"]) - ww.day
 		el.add_child(_lbl("Next election %s, in %d days." % [LTCalendar.short(int(ww.city["next_election_day"])), maxi(0, left_days)], 15))
 		var ch: Dictionary = ww.cit(int(ww.city.get("challenger", -1)))
@@ -1664,6 +1675,7 @@ func _tab_budget() -> void:
 	amt.prefix = "$"
 	loan.add_child(amt)
 	var loan_note: Label = _lbl("", 13, Color("93a1b5"))
+	loan_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loan.add_child(loan_note)
 	var loan_rate: float = 0.045 + (0.0 if rating == "A" else 0.015) + float(ww.bank["tightness"]) * 0.02
 	var upd_loan: Callable = func(_v = 0.0):
@@ -1683,6 +1695,7 @@ func _tab_budget() -> void:
 	bamt.prefix = "$"
 	bond.add_child(bamt)
 	var bond_note: Label = _lbl("", 13, Color("93a1b5"))
+	bond_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bond.add_child(bond_note)
 	var bond_rate: float = 0.038 + (0.0 if rating == "A" else 0.012) + (1.0 - LTRegion.index(ww)) * 0.02
 	var upd_bond: Callable = func(_v = 0.0):
@@ -1894,7 +1907,7 @@ func _plat_card(p: Dictionary) -> PanelContainer:
 		show_toast(str(r["message"]))
 		refresh_all(), "The lot stays as it was platted.")))
 	vb.add_child(hb)
-	return _paper(vb, "APPLICATION TO SPLIT A LOT", pid + 1, "FILED", "", int(p["day"]))
+	return _paper(vb, "APPLICATION TO SPLIT A LOT", pid, "FILED", "", int(p["day"]))
 
 
 func _variance_card(v: Dictionary) -> PanelContainer:
@@ -1919,7 +1932,7 @@ func _variance_card(v: Dictionary) -> PanelContainer:
 		show_toast(str(r["message"]))
 		refresh_all(), "The rule stands. The family keeps the house as it is.")))
 	vb.add_child(hb)
-	return _paper(vb, "REQUEST FOR A ZONING VARIANCE", vid + 1, "FILED", "", int(v["day"]))
+	return _paper(vb, "REQUEST FOR A ZONING VARIANCE", vid, "FILED", "", int(v["day"]))
 
 
 ## The numbers at the top of a business's page: tiles and its monthly trends.
@@ -2157,7 +2170,7 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 	var vb: VBoxContainer = VBoxContainer.new()
 	var ready: bool = str(p["status"]) == "submitted"
 	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#9fb0c0](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
-	t += "%s\nStarted by %s on %s. Suggested site: %s. Rough cost: %s." % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), lot_link(int(p["site"])) if str(p["kind"]) != "road" else str(p["site_text"]), _money(LTCivic.petition_cost_estimate(ww, p))]
+	t += "%s\nStarted by %s on %s. %s. Rough cost: %s." % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), _pet_site(p), _money(LTCivic.petition_cost_estimate(ww, p))]
 	for o in p["offers"]:
 		t += "\nOffer: " + str(o["text"])
 	for o in p["outcome"]:
@@ -3346,7 +3359,7 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 	else:
 		right.add_theme_stylebox_override("panel", _paper_style())
 		inspect_text.add_theme_color_override("default_color", INK)
-		inspect_text.text = _inkify(_letterhead(str(doc[0]), id, str(doc[1]), int(doc[3]) if doc.size() > 3 else -1) + t + str(doc[2]))
+		inspect_text.text = _inkify(_letterhead(str(doc[0]), int(doc[4]) if doc.size() > 4 else id, str(doc[1]), int(doc[3]) if doc.size() > 3 else -1) + t + str(doc[2]))
 		_ink_tree(inspect_form)
 	_scroll_friendly(inspect_text.get_parent())
 
@@ -3408,12 +3421,13 @@ func _doc_for(kind: String, id: int) -> Array:
 			var rec: Array = l.get("record", [])
 			return ["LAND RECORD AND DEED", "FILED", _signature(true) if owned else _signature(false, "Recorded by the town of %s" % ww.city["name"]), int(rec[0]["day"]) if not rec.is_empty() else int(l.get("built_day", -1))]
 		"road":
-			var rday: int = -1
+			# the road record carries its contract's number and the contract's state;
+			# a road the county built and keeps has no town contract at all
 			for rp in ww.projects:
 				if int(rp.get("street", -1)) == id and str(rp["ptype"]) == "road_build":
-					rday = int(rp["created_day"])
-					break
-			return ["ROAD RECORD", "FILED", _signature(true), rday]
+					var rs: String = {"draft": "DRAFT", "bidding": "OUT FOR BID", "review": "OUT FOR BID", "building": "UNDER WAY", "done": "BUILT", "cancelled": "CANCELLED"}.get(str(rp["status"]), "")
+					return ["ROAD RECORD", rs, _signature(true), int(rp["created_day"]), int(rp["id"]) if rp.has("id") else ww.projects.find(rp)]
+			return ["ROAD RECORD", "COUNTY ROAD", _signature(false, "Kept by the county"), -1, id]
 		"debt":
 			var dd: Dictionary = ww.debt(id)
 			var paidoff: bool = not dd.is_empty() and str(dd["status"]) == "paid"
@@ -3742,11 +3756,27 @@ func _proj_text(id: int) -> String:
 	return t
 
 
+## Where a petition's project goes: the signers' suggestion, or once it is
+## approved, the lot the project was actually placed on.
+func _pet_site(p: Dictionary) -> String:
+	var pid: int = int(p.get("project_id", -1))
+	if pid >= 0 and pid < w().projects.size():
+		var pr: Dictionary = w().projects[pid]
+		var lid: int = int(pr.get("lot", -1)) if not LTProjects.is_road(str(pr["ptype"])) else -1
+		if lid >= 0 and not w().lot(lid).is_empty():
+			return "Built on: %s" % lot_link(lid)
+		return "Placed by the mayor: %s" % ("[url=proj:%d]the project[/url]" % pid)
+	if str(p["kind"]) == "road" or int(p.get("site", -1)) < 0:
+		var st: String = str(p.get("site_text", ""))
+		return "Suggested site: %s" % (st if st != "" and st != "no site" else "none given, the mayor chooses")
+	return "Suggested site: %s" % lot_link(int(p["site"]))
+
+
 func _pet_text(id: int) -> String:
 	var ww: LTWorld = w()
 	var p: Dictionary = ww.petitions[id]
 	var t: String = "[font_size=19][b]%s[/b][/font_size]\nStatus: %s.\n%s\n" % [p["title"], p["status"], p["why"]]
-	t += "Started by %s. Suggested site: %s.\nSigned by (%d): " % [sim_link(int(p["starter"])), p["site_text"], p["signers"].size()]
+	t += "Started by %s. %s.\nSigned by (%d): " % [sim_link(int(p["starter"])), _pet_site(p), p["signers"].size()]
 	var ss: Array = []
 	for s in p["signers"]:
 		ss.append(sim_link(int(s)))

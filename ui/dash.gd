@@ -215,7 +215,9 @@ func _draw_kpi() -> void:
 	if values.size() >= 2:
 		var prev = values[values.size() - 2]
 		var d: float = float(now) - float(prev)
-		if absf(d) > 0.0001 and _f(now) != _f(prev):
+		if not _f(now).is_valid_float() and not _f(now).begins_with("$") and _f(now).contains(" "):
+			pass   # a word in place of a number (too few to poll): no change line
+		elif absf(d) > 0.0001 and _f(now) != _f(prev):
 			var up: bool = d > 0.0
 			var good: bool = up == higher_is_better
 			var c: Color = GOOD if good else BAD

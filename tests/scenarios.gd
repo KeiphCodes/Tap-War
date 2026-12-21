@@ -1776,7 +1776,7 @@ func _growth_blocked() -> void:
 	LTFounder.turned_away(w, 1)
 	var told: bool = false
 	for e in w.events_today:
-		if str(e["text"]).begins_with("All ") and str(e["text"]).contains("Plot a new street"):
+		if str(e["text"]).contains("went elsewhere. Plot a"):
 			told = true
 	var steps: Array = LTFounder.next_steps(w)
 	var step: bool = not steps.is_empty() and str(steps[0]["text"]).contains("found no lot")

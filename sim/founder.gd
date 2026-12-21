@@ -97,7 +97,11 @@ static func turned_away(w: LTWorld, n: int) -> void:
 		for l in w.lots:
 			if not bool(l.get("removed", false)) and ["residential", "mixed"].has(str(l["zone"])) and str(l["use"]) != "empty":
 				taken += 1
-		w.chronicle_add("All %d house lots are taken, and %d %s looked for a place this month and went elsewhere. Plot a new street of lots to let them in." % [taken, waiting(w), "family" if waiting(w) == 1 else "families"], "city", true, [])
+		var fam: String = "%d %s" % [waiting(w), "family" if waiting(w) == 1 else "families"]
+		if taken == 0:
+			w.chronicle_add("The town has no house lots yet, and %s looked for a place lately and went elsewhere. Plot a street of lots to let them in." % fam, "city", true, [])
+		else:
+			w.chronicle_add("All %d house lots are taken, and %s looked for a place lately and went elsewhere. Plot a new street of lots to let them in." % [taken, fam], "city", true, [])
 
 
 static func waiting(w: LTWorld) -> int:
