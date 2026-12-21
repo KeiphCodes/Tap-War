@@ -147,6 +147,8 @@ static func slot_info(path: String) -> Dictionary:
 
 
 func new_town(seed_value: int, mode: Dictionary = {}) -> void:
+	_phase = 0
+	_pending = 0
 	demo = false
 	if title != null:
 		title.close()
@@ -206,6 +208,7 @@ func _write_save(path: String) -> Error:
 func autosave() -> void:
 	if demo:
 		return
+	finish_day()
 	if _write_save(AUTOSAVE_PATH) == OK:
 		_write_meta(AUTOSAVE_PATH)
 		_autosaved_day = world.day
@@ -227,6 +230,7 @@ func _notification(what: int) -> void:
 func save_game(n: int = -1) -> String:
 	if demo:
 		return "Start or load a town first."
+	finish_day()
 	if n > 0:
 		slot = n
 	var path: String = slot_path(slot)
@@ -238,6 +242,8 @@ func save_game(n: int = -1) -> String:
 
 
 func load_game(n: int = -1) -> String:
+	_phase = 0
+	_pending = 0
 	if n > 0:
 		slot = n
 	var path: String = AUTOSAVE_PATH if n == 0 else slot_path(slot)
@@ -268,6 +274,7 @@ func to_title() -> void:
 
 
 func set_speed(i: int) -> void:
+	finish_day()
 	speed = clampi(i, 0, SPEEDS.size() - 1)
 	_accum = 0.0
 	# days already queued stop with the clock: Pause stops within a day
@@ -311,6 +318,7 @@ const _NO_UNDO: Array = ["watch", "life"]
 
 
 func act(a: Dictionary) -> Dictionary:
+	finish_day()
 	if LTMayorAI.is_on(world) and not ["watch", "take_over", "life"].has(str(a["kind"])):
 		var no: Dictionary = {"ok": false, "message": "Mayor %s runs this town. Take over from the Menu to decide for yourself." % world.player["name"]}
 		if world.mode.has("life"):
@@ -415,7 +423,7 @@ func _process(delta: float) -> void:
 	else:
 		hour = view.FREEZE_HOUR
 	view.animate(delta, hour, false)
-	if _pending > 0:
+	if _pending > 0 or _phase > 0:
 		_run_pending()
 		return
 	if _accum >= float(sp["seconds"]):
@@ -429,35 +437,68 @@ func _process(delta: float) -> void:
 
 var _pending: int = 0
 var _important: Array = []
-## Sim work allowed per frame before the rest of the queued days wait a frame.
-const FRAME_BUDGET_MS: int = 12
+## Sim work allowed per frame. A day runs in phases (LTWorld.DAY_PHASES), so a
+## frame stops between phases once this is spent and picks up next frame.
+const FRAME_BUDGET_MS: int = 8
+## The next phase of the day in progress, 0 when no day is half done.
+var _phase: int = 0
 
 
 func _run_pending() -> void:
 	var t0: int = Time.get_ticks_msec()
-	while _pending > 0:
-		_pending -= 1
-		var stops0: int = _life_stops()
-		world.tick_day()
-		for e in world.events_today:
-			if bool(e["important"]) and interrupt_kinds.get(str(e["kind"]), false):
-				_important.append(e)
-		hud.feed(world.events_today)
-		_sounds(world.events_today)
-		if _life_stops() > stops0:
-			_pending = 0
-			_stop_for([{"day": world.day, "text": "Decision for you: %s" % str(LTLife.L(world)["cards"][-1]["title"]), "kind": "life", "important": true, "refs": [LTLife.cid(world)]}])
-			return
-		if speed >= 4 and not _important.is_empty() and _should_interrupt(_important):
-			_pending = 0
-			_stop_for(_important.duplicate())
-			return
+	var done_any: bool = false
+	while _pending > 0 or _phase > 0:
+		if _phase == 0:
+			_pending -= 1
+			_stops0 = _life_stops()
+		world.tick_phase(_phase)
+		_phase = (_phase + 1) % LTWorld.DAY_PHASES
+		if _phase == 0:
+			done_any = true
+			if _after_day():
+				return
 		if Time.get_ticks_msec() - t0 >= FRAME_BUDGET_MS:
 			break
+	if done_any:
+		view.refresh_all()
+		hud.refresh_all()
+	if _phase == 0 and world.day - _autosaved_day >= AUTOSAVE_DAYS and catch_up_to < 0:
+		autosave()
+
+
+var _stops0: int = 0
+
+
+## A whole day is done: feed the news and stop if something needs the player.
+## True when time stopped.
+func _after_day() -> bool:
+	for e in world.events_today:
+		if bool(e["important"]) and interrupt_kinds.get(str(e["kind"]), false):
+			_important.append(e)
+	hud.feed(world.events_today)
+	_sounds(world.events_today)
+	if _life_stops() > _stops0:
+		_pending = 0
+		_stop_for([{"day": world.day, "text": "Decision for you: %s" % str(LTLife.L(world)["cards"][-1]["title"]), "kind": "life", "important": true, "refs": [LTLife.cid(world)]}])
+		return true
+	if speed >= 4 and not _important.is_empty() and _should_interrupt(_important):
+		_pending = 0
+		_stop_for(_important.duplicate())
+		return true
+	return false
+
+
+## Finish a half run day before anything reads or changes the town as a whole:
+## a decision, a save, a pause. Runs the rest of its phases at once.
+func finish_day() -> void:
+	if _phase == 0:
+		return
+	while _phase > 0:
+		world.tick_phase(_phase)
+		_phase = (_phase + 1) % LTWorld.DAY_PHASES
+	_after_day()
 	view.refresh_all()
 	hud.refresh_all()
-	if world.day - _autosaved_day >= AUTOSAVE_DAYS and catch_up_to < 0:
-		autosave()
 
 
 func _life_stops() -> int:
@@ -476,6 +517,7 @@ func _stop_for(events: Array) -> void:
 
 
 func _advance(days: int, quiet: bool = false) -> void:
+	finish_day()
 	var important: Array = []
 	for i in days:
 		world.tick_day()

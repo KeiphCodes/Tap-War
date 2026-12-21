@@ -477,12 +477,16 @@ const RIDERS_NEEDED: int = 3000
 ## Riders a year the passenger service would expect here: townspeople plus the
 ## visitors the lake, the woods, the mountain, a hotel and a campground draw.
 static func expected_riders(w: LTWorld) -> int:
+	# residents take a few trips a year; visitors come for the scenery only when
+	# there is somewhere to sleep, so lakes and hills multiply lodging, not riders
 	var n: float = float(w.residents()) * 4.0
-	n += 1200.0 * float(LTTerrain.t(w).get("lakes", []).size())
-	n += 1500.0 if LTTerrain.has(w, "mountain") else 0.0
-	n += 1500.0 if str(LTTerrain.t(w).get("kind", "")) == "mountain" else 0.0
-	n += 900.0 if LTTerrain.has(w, "forest") else 0.0
-	n += 600.0 * float(w.open_businesses("hotel").size() + w.open_businesses("campground").size() + w.open_businesses("guide_service").size())
+	var scenery: float = 1.0 + 0.4 * float(LTTerrain.t(w).get("lakes", []).size())
+	scenery += 0.5 if LTTerrain.has(w, "mountain") else 0.0
+	scenery += 0.5 if str(LTTerrain.t(w).get("kind", "")) == "mountain" else 0.0
+	scenery += 0.3 if LTTerrain.has(w, "forest") else 0.0
+	var lodging: int = w.open_businesses("hotel").size() + w.open_businesses("campground").size()
+	n += 900.0 * float(lodging) * scenery
+	n += 300.0 * float(w.open_businesses("guide_service").size()) * scenery
 	return int(n)
 
 

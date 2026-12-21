@@ -2080,6 +2080,8 @@ func _refresh_crews(reach: float) -> void:
 			keep["%d:%d" % [int(st["pid"]), k]] = [st, k]
 	var still: Array = []
 	for cr in crew_nodes:
+		if not is_instance_valid(cr["node"]):
+			continue
 		if keep.has(str(cr["key"])):
 			cr["site"] = keep[str(cr["key"])][0]
 			keep.erase(str(cr["key"]))
@@ -2713,6 +2715,8 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 				walkers += 1
 	# the contractors' crews at the job sites near the camera
 	for cr in (crew_nodes if people_root.visible else []):
+		if not is_instance_valid(cr["node"]):
+			continue
 		var cn: Node3D = cr["node"]
 		var st: Dictionary = cr["site"]
 		var hr: float = hour if watch or day_cycle else FREEZE_HOUR

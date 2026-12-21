@@ -775,7 +775,24 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 				h0["rent"] = int(l0["unit_rent"])
 				w.counters["distress_sales"] = int(w.counters.get("distress_sales", 0)) + 1
 				return
-	if secured == "house" and int(d["missed"]) >= 5:
+	if secured == "house" and str(d["type"]) == "mortgage" and int(d["missed"]) == 3 and not bool(d.get("modified", false)) and not people.is_empty():
+		# most delinquent mortgages never reach foreclosure: with a paycheck coming
+		# in, the bank would rather stretch the loan than take the house
+		var earner: bool = false
+		for m in w.household_members(w.hh(int(people[0]["household"]))):
+			if ["business", "outside", "city", "owner"].has(str(m["job"]["kind"])):
+				earner = true
+		if earner and w.rng.randf() < 0.55:
+			d["modified"] = true
+			d["missed"] = 0
+			d["status"] = "current"
+			d["payment"] = int(float(d["payment"]) * 0.8)
+			_dhist(w, d, "The bank agreed to a loan modification: the missed payments go on the end of the loan and the monthly payment drops to %s." % LTMoney.fmt(int(d["payment"])))
+			for c in people:
+				w.log_sim(c, "Worked out a loan modification with the bank instead of losing the house. The payment is now %s a month." % LTMoney.fmt(int(d["payment"])), true)
+			w.counters["loan_mods"] = int(w.counters.get("loan_mods", 0)) + 1
+			return
+	if secured == "house" and int(d["missed"]) >= 6:
 		_foreclose(w, d, people)
 		return
 	if (secured == "vehicle" or secured == "equipment") and int(d["missed"]) >= 4:

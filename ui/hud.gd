@@ -1630,7 +1630,8 @@ func _tab_budget() -> void:
 	c1.as_lines("Income and spending by month", inc, spd, ["Income", "Spending"], months, cash)
 	var c2: Control = DashScript.new()
 	charts.add_child(c2)
-	c2.as_line("City cash", cash_end.slice(0, cash_end.size() - 1) if cash_end.size() > 1 else cash_end, months, cash, DashScript.SERIES[2])
+	# month ends, then today, so the chart ends on the same figure as the card above
+	c2.as_line("City cash", cash_end, months + ["Today"], cash, DashScript.SERIES[2])
 	# a year of money in and out, by where it comes from and goes
 	var ins: Dictionary = {}
 	var outs: Dictionary = {}
@@ -2270,17 +2271,20 @@ func _tab_projects() -> void:
 	box.add_child(tgt)
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.add_child(_lbl("Budget ceiling"))
-	var ceil_s: SpinBox = SpinBox.new()
-	ceil_s.min_value = 0
-	ceil_s.max_value = 2000000
-	ceil_s.step = 5000
-	ceil_s.prefix = "$"
-	ceil_s.value = 0
-	ceil_s.tooltip_text = "0 means about 45% over the typical cost"
+	# typical bids run about a third over the bare cost of the work (overhead,
+	# profit, travel), so the ceiling is set from that estimate, not from $0
+	var ceil_s: OptionButton = OptionButton.new()
+	for co in [["Suggested: estimate plus 10%", 1.45], ["Tight: the estimate itself", 1.32], ["Roomy: estimate plus 25%", 1.65]]:
+		ceil_s.add_item(str(co[0]))
+		ceil_s.set_item_metadata(ceil_s.item_count - 1, float(co[1]))
+	ceil_s.tooltip_text = "The most the city will pay. Bids above it can still be read, but signing one means paying more than you planned. You can type an exact figure on the contract."
 	hb.add_child(ceil_s)
 	box.add_child(hb)
 	box.add_child(_btn("Draft contract", func():
-		var r: Dictionary = main.act({"kind": "define_project", "ptype": tlist[types.selected], "target": int(tgt.get_item_metadata(tgt.selected)) if tgt.item_count > 0 else -1, "ceiling": int(ceil_s.value) * 100})
+		var r: Dictionary = main.act({"kind": "define_project", "ptype": tlist[types.selected], "target": int(tgt.get_item_metadata(tgt.selected)) if tgt.item_count > 0 else -1, "ceiling": 0})
+		if bool(r.get("ok", false)) and ceil_s.selected > 0:
+			var np: Dictionary = w().projects[int(r["project_id"])]
+			main.act({"kind": "edit_project", "project_id": int(r["project_id"]), "changes": {"ceiling": int(float(np["base_cost"]) * float(ceil_s.get_item_metadata(ceil_s.selected)))}})
 		show_toast(str(r["message"]))
 		if bool(r.get("ok", false)):
 			inspect("proj", int(r["project_id"])), "Write the contract first. Nothing goes out to bid until you press Go live."))
@@ -2308,7 +2312,7 @@ func _project_card(p: Dictionary) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
 	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#9fb0c0]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
-	t += "\nCeiling %s. %s" % [_money(int(p["ceiling"])), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#e8c35a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
+	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#e8c35a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
 	if p.has("spec") and not bool(p["private"]):
 		t += "\n[color=#9fb0c0]Terms: %s.[/color]" % LTProjects.spec_text(p)
 	match str(p["status"]):
@@ -2793,13 +2797,26 @@ func _tab_city() -> void:
 		if str(l["use"]) == "empty" and not bool(l.get("removed", false)) and ["residential", "mixed"].has(str(l["zone"])):
 			free_lots += 1
 	var wcard: VBoxContainer = _card(box, "Room to grow", "")
+	var lm: Dictionary = ww.city.get("land_mkt", {})
+	if not lm.is_empty():
+		var chg: float = LTLand.land_change_year(ww)
+		var trend: String = "about flat"
+		if chg > 0.005:
+			trend = "up %d%%" % int(round(chg * 100.0))
+		elif chg < -0.005:
+			trend = "down %d%%" % int(round(-chg * 100.0))
+		var mo: float = float(lm.get("months", 0.0))
+		var pace: String = ("About %.1f months of house lots left at the pace they sell." % mo) if mo < 60.0 else "Lots are selling slowly."
+		wcard.add_child(_rtl("Land market: city lots sell for [b]%d%%[/b] of their appraised value, %s over the past year. %s" % [int(round(LTLand.land_index(ww) * 100.0)), trend, pace]))
 	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#ef6b5b]" if waiting > 0 else "[color=#e8edf4]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 else "")))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
+	var extra: int = 1 if not ww.player.is_empty() else 0
 	var col: Callable = func(key: String) -> Array:
+		# residents count the mayor too, as the top bar and Mayor tab do
 		var out: Array = []
 		for h in hist:
-			out.append(h.get(key, 0))
+			out.append(int(h.get(key, 0)) + extra if key == "population" else h.get(key, 0))
 		return out
 	var months: Array = []
 	for h in hist:
@@ -2807,6 +2824,7 @@ func _tab_city() -> void:
 	var num: Callable = func(v): return str(int(round(float(v))))
 	var pct: Callable = func(v): return "%d%%" % int(round(float(v) * 100.0))
 	var cash: Callable = func(v): return _short_money(int(v))
+	var poll: Callable = func(v): return "too few" if ww.residents() < 5 else str(int(round(float(v))))
 	# headline numbers, each with the change since last month and a sparkline
 	var wide: bool = left_w >= 900
 	var tiles: GridContainer = GridContainer.new()
@@ -2816,8 +2834,8 @@ func _tab_city() -> void:
 	box.add_child(tiles)
 	var k_rows: Array = [
 		["Population", "population", num, true, 0], ["Unemployment", "unemployment", pct, false, 1],
-		["City cash", "city_cash", cash, true, 2], ["Approval", "approval", num, true, 0],
-		["Happiness", "happiness", num, true, 2], ["Businesses open", "businesses_open", num, true, 0],
+		["City cash", "city_cash", cash, true, 2], ["Approval", "approval", poll, true, 0],
+		["Happiness", "happiness", poll, true, 2], ["Businesses open", "businesses_open", num, true, 0],
 		["Average day's pay", "avg_daily_wage", cash, true, 2], ["Homeless", "homeless", num, false, 1],
 	]
 	for kr in k_rows:
@@ -2980,8 +2998,8 @@ func _short_money(cents: int) -> String:
 	var d: float = float(cents) / 100.0
 	var sign: String = "-" if d < 0.0 else ""
 	d = absf(d)
-	if d >= 1000000.0:
-		return "%s$%.1fM" % [sign, d / 1000000.0]
+	if d >= 999500.0:
+		return "%s$%.2fM" % [sign, d / 1000000.0] if d < 10000000.0 else "%s$%.1fM" % [sign, d / 1000000.0]
 	if d >= 10000.0:
 		return "%s$%dK" % [sign, int(round(d / 1000.0))]
 	if d >= 1000.0:
@@ -3207,10 +3225,13 @@ Zone empty lots (click a lot). In a founded town, draw streets and alleys and pl
 Place a business, hire or fire anyone, set a shop price, or force anyone to stay. Sims decide all of that, and every big decision is written in their history with the reason.
 
 [b]Time[/b]
-Pause to plan. Watch shows one day in about two minutes, and Sims near the camera walk, drive and work their real day. Most of the day people are indoors, at home, at work or in a shop, so you see them only when they are out: on the way somewhere, in the yard, or at outdoor work like building sites, farms, the quarry and the docks. Open any Sim and press Watch to put them on your list and have the camera follow them; the bar at the bottom says what they are doing. Drag the map to let go. Normal runs a day every few seconds. Fast and Turbo jump a week or a month and stop when something important happens. Every speed runs the full daily simulation.
+Pause to plan. Watch shows one day in about two minutes, and Sims near the camera walk, drive and work their real day. Most of the day people are indoors, at home, at work or in a shop, so you see them only when they are out: on the way somewhere, in the yard, or at outdoor work like building sites, farms, the quarry and the docks. Open any Sim and press Watch to put them on your list and have the camera follow them; the bar at the bottom says what they are doing. Drag the map to let go. Normal runs a day every few seconds. Fast and Turbo jump a week or a month and stop when something important happens. Living as a Sim, anything that lands on your own household stops time at once: rent you could not pay, a shut off notice, an eviction notice, a debt sent to collections, losing or being offered a job, your business losing money. Each comes as a card with two or three ways to answer. Pause stops within a day. Every speed runs the full daily simulation, spread over several frames so the screen stays smooth.
 
 [b]Camera[/b]
 Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W A S D or the arrow keys move, Q and E turn. On a touch screen drag with one finger, pinch with two.
+
+[b]Growing the town[/b]
+When every house lot is taken and families still come looking, the news says so and Next steps puts it first; the City tab's Room to grow card shows empty lots, homes for rent, how many families found no place lately, and how land prices are moving. City land for sale gets dearer when lots sell faster than you plot them, and cheaper when they sit.
 
 [b]Reading the town[/b]
 A lit shop with crates in the window is doing fine. A dim one with a SALE sign is struggling. Boards over the windows mean it closed. Roads turn brown as they wear. Construction sites rise in stages. Clothes show work: blue commutes out of town, green works in a local shop, red owns one, navy works for the city, gold marks someone you are watching.
@@ -3223,7 +3244,10 @@ Your personality is not known at birth. A baby shows none of it; a child shows a
 
 [b]Land, a house and a business of your own[/b]
 Grown, open Land and building. Buy an empty lot from the city or from an owner, with cash or a land loan (30%% down, 10 years, credit of 640 or better). Then design a house on it room by room. The guide marks what the building code requires, what your family needs (bedrooms for everyone, enough baths, a laundry, a basement or storm shelter for tornado season) and tips; anything past that is up to you and your money. The builders' price list prices every room. Pay cash, or take a construction loan that becomes a 30-year mortgage: the bank lends up to 80%% of land and house together. Builders bid and you choose who builds it; when it is done your family moves in.
-Under Business, Plan my own business lets you pick any kind, a place zoned for it (land you own, city land to lease, an empty building, or your home for some trades), the size, parking, look and extras. Things the law requires, like a kitchen hood for a cafe, are added for you. You see the start up costs, what to expect a month and what the bank will think before you commit.
+Under Business, Plan my own business lets you pick any kind, a place zoned for it (land you own, city land to lease, an empty building, or your home for some trades), the size, parking, look and extras. Things the law requires, like a kitchen hood for a cafe, are added for you. You see the start up costs, what to expect a month and what the bank will think before you commit. Before anything is signed, a sheet shows the total, who puts in what (your savings, a grant, the bank, investors, who can never take more than 49%%), the share you keep, your expected pay, and whether your household's bills are still covered. On your business card, Pay myself sets a weekly draw; the business always keeps a little cash for the till.
+
+[b]Work[/b]
+The Work tab lists openings in town and, under Jobs in the next town, work a commute away with the drive costed in. Unemployment benefits count toward your income for up to six months. When someone quits or retires, their employer posts the opening.
 
 [b]Charities[/b]
 When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group, a historical society for the old schoolhouse, or shelter for people with nowhere to live. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status. Living as a Sim, you can start one yourself under Town, name it, and run it by hand: invite and remove directors, choose who keeps the books, hold a pancake supper, a 5K, an auction or a raffle, ask businesses and the city, apply for a state grant, pick each family to help (for a shelter fund: a month's rent and deposit to get a family back into a home, or shelter beds tonight), or set a monthly budget and let the fund help those in most need. File the yearly IRS return when it comes due.
@@ -3896,21 +3920,29 @@ func _road_project(street_id: int) -> int:
 	return best
 
 
+func _road_len(m: float) -> String:
+	return "%d m (%d ft)" % [int(round(m)), int(round(m * 3.281))]
+
+
 func _road_text(id: int) -> String:
 	var ww: LTWorld = w()
 	if id < 0 or id >= ww.streets.size():
 		return "No road."
 	var st: Dictionary = ww.streets[id]
-	var planned: int = 0
-	var built: int = 0
+	# lengths in metres (and feet), from the segments themselves, not a count of grid steps
+	var planned: float = 0.0
+	var built: float = 0.0
 	for sid in st["segments"]:
 		var sg: Dictionary = ww.roads[int(sid)]
 		if bool(sg.get("removed", false)):
 			continue
+		var ln: float = LTGeography.GRID
+		if sg.has("a") and sg.has("b"):
+			ln = LTGeography.node_pos(ww, int(sg["a"])).distance_to(LTGeography.node_pos(ww, int(sg["b"])))
 		if bool(sg.get("planned", false)):
-			planned += 1
+			planned += ln
 		else:
-			built += 1
+			built += ln
 	var t: String = "[font_size=19][b]%s[/b][/font_size]\n" % st["name"]
 	if str(st["kind"]) == "highway":
 		return t + "The county road. It runs edge to edge and the county keeps it up. Every trip out of town uses it.\n"
@@ -3919,8 +3951,8 @@ func _road_text(id: int) -> String:
 		var fi: int = int(st.get("farm", -1))
 		var who: String = str(fm[fi]["name"]).capitalize() if fi >= 0 and fi < fm.size() else "a farm"
 		return t + "A gravel township road out to the %s, older than the town. The township grades it, not the city. Farm families drive it to town to shop. A town street can meet it, and lots can be plotted facing it.\n" % who
-	if built > 0:
-		t += "%d %s built. Condition %d of 100, quality %d of 100.\n" % [built, "block" if built == 1 else "blocks", int(LTGeography.street_condition(ww, id)), int(LTGeography.street_quality(ww, id) * 100.0)]
+	if built > 0.0:
+		t += "%s built. Condition %d of 100, quality %d of 100.\n" % [_road_len(built), int(LTGeography.street_condition(ww, id)), int(LTGeography.street_quality(ww, id) * 100.0)]
 		var feat: Array = []
 		if st.has("width"):
 			feat.append(str(LTProjects.WIDTHS[str(st["width"])]["label"]))
@@ -3933,9 +3965,9 @@ func _road_text(id: int) -> String:
 		if not feat.is_empty():
 			t += "Built as: %s.\n" % ", ".join(feat)
 	var pid: int = _road_project(id)
-	if planned > 0:
+	if planned > 0.0:
 		var drafted: bool = pid >= 0 and str(ww.projects[pid]["status"]) == "draft"
-		t += "%d %s %s.\n" % [planned, "block" if planned == 1 else "blocks", "drawn on your plan only" if drafted else "staked out and waiting to be built"]
+		t += "%s %s.\n" % [_road_len(planned), "drawn on your plan only" if drafted else "staked out and waiting to be built"]
 	if pid >= 0:
 		var p: Dictionary = ww.projects[pid]
 		t += "Project: [url=proj:%d]%s[/url], %s.\n" % [pid, p["title"], _status_words(p)]
@@ -4071,10 +4103,10 @@ func _contract_form(p: Dictionary) -> void:
 	ce.get_line_edit().text_submitted.connect(func(_tx): ce.apply())
 	ce.value_changed.connect(func(v): _edit_project(pid, {"ceiling": int(v) * 100000}))
 	_form_row("Budget ceiling", ce)
-	var auto: Button = _btn("Use the suggested ceiling", func(): _edit_project(pid, {"ceiling": 0}))
+	var auto: Button = _btn("Use the suggested ceiling", func(): _edit_project(pid, {"ceiling": 0}), "Estimate plus 10%: room for an honest bid, not a blank check.")
 	auto.disabled = not bool(p.get("ceiling_set", false))
 	inspect_form.add_child(auto)
-	var est: String = "Fair price for these terms: about %s and %d days of work." % [_money(int(p["base_cost"])), int(p["base_days"])]
+	var est: String = "The work itself, materials and labor: about %s and %d days. Contractors add overhead and profit, so expect bids near %s. The suggested ceiling is that plus 10%%." % [_money(int(p["base_cost"])), int(p["base_days"]), _money(int(float(p["base_cost"]) * 1.32))]
 	if int(sp["deadline"]) > 0 and int(sp["deadline"]) < int(p["base_days"]):
 		est += " The deadline is tighter than that, so expect rush pricing."
 	if str(p["status"]) == "draft":

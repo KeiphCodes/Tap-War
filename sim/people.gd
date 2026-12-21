@@ -91,6 +91,9 @@ static func generate_town(w: LTWorld) -> void:
 		else:
 			h["tenure"] = "rent"
 			h["rent"] = LTApartments.rent_for(w, l, int(h["unit"]))
+	# a small town is kin and friends: grown children down the street from
+	# their parents, brothers and sisters across town, friends since school
+	_seed_kin_and_friends(w)
 	# two apartment buildings belong to well off Sims who run them as landlords
 	_seed_sim_landlords(w)
 	for h in w.households:
@@ -102,6 +105,74 @@ static func generate_town(w: LTWorld) -> void:
 		if str(c["sex"]) == "F" and a >= 20 and a <= 40 and int(c["spouse"]) >= 0 and w.rng.randf() < 0.08:
 			LTHealth.conceive(w, c, w.cit(int(c["spouse"])), "they wanted another child")
 			c["pregnant"]["due"] = w.rng.randi_range(10, 260)
+
+
+static func _seed_kin_and_friends(w: LTWorld) -> void:
+	# its own random stream, so the rest of the town comes out the same
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(w.seed_value) * 7919 + 17
+	var heads: Array = []
+	for h in w.households:
+		var ad: Array = w.household_adults(h)
+		if not ad.is_empty():
+			ad.sort_custom(func(a, b): return w.age_years(a) > w.age_years(b))
+			heads.append(ad[0])
+	var kids_of: Dictionary = {}
+	var renamed: Dictionary = {}
+	for c in heads:
+		var age: int = w.age_years(c)
+		if age < 22 or age > 58 or int(c["mother"]) >= 0 or int(c["father"]) >= 0 or rng.randf() > 0.42:
+			continue
+		var elders: Array = []
+		for e in heads:
+			var ea: int = w.age_years(e)
+			if ea >= age + 20 and ea <= age + 40 and int(e["household"]) != int(c["household"]):
+				elders.append(e)
+		if elders.is_empty():
+			continue
+		var e: Dictionary = elders[rng.randi_range(0, elders.size() - 1)]
+		var took_spouse_name: bool = str(c["sex"]) == "F" and int(c["spouse"]) >= 0 and str(w.cit(int(c["spouse"])).get("last_name", "")) == str(c["last_name"])
+		if renamed.has(int(e["household"])) and not took_spouse_name and str(e["last_name"]) != str(c["last_name"]):
+			continue
+		var parents: Array = [e]
+		if int(e["spouse"]) >= 0 and w.is_present(w.cit(int(e["spouse"]))):
+			parents.append(w.cit(int(e["spouse"])))
+		for p in parents:
+			c["mother" if str(p["sex"]) == "F" else "father"] = int(p["id"])
+			p["children"].append(int(c["id"]))
+			_relate(c, p, "parent", rng.randf_range(60.0, 90.0), rng.randf_range(60.0, 92.0))
+			_relate(p, c, "child", rng.randf_range(60.0, 90.0), rng.randf_range(65.0, 95.0))
+		# the parents carry the family name, unless a married daughter took her husband's
+		if not took_spouse_name and not renamed.has(int(e["household"])):
+			renamed[int(e["household"])] = true
+			for m in w.household_members(w.hh(int(e["household"]))):
+				m["last_name"] = c["last_name"]
+		var sibs: Array = kids_of.get(int(e["id"]), [])
+		for sid in sibs:
+			var sb: Dictionary = w.cit(int(sid))
+			_relate(c, sb, "sibling", rng.randf_range(50.0, 85.0), rng.randf_range(50.0, 88.0))
+			_relate(sb, c, "sibling", rng.randf_range(50.0, 85.0), rng.randf_range(50.0, 88.0))
+		sibs.append(int(c["id"]))
+		kids_of[int(e["id"])] = sibs
+	# friends: a few close ones each, mostly near their own age
+	var adults: Array = []
+	for c in w.citizens:
+		if w.is_present(c) and w.age_years(c) >= 18:
+			adults.append(c)
+	if adults.size() < 4:
+		return
+	for c in adults:
+		var want: int = rng.randi_range(0, 2) + (1 if float(c["traits"]["sociability"]) > 60.0 else 0)
+		var tries: int = 0
+		while want > 0 and tries < 12:
+			tries += 1
+			var o: Dictionary = adults[rng.randi_range(0, adults.size() - 1)]
+			if int(o["household"]) == int(c["household"]) or c["rel"].has(int(o["id"])) or absi(w.age_years(o) - w.age_years(c)) > 14 or c["rel"].size() >= 12 or o["rel"].size() >= 12:
+				continue
+			var aff: float = rng.randf_range(62.0, 90.0)
+			_relate(c, o, "friend", rng.randf_range(60.0, 88.0), aff)
+			_relate(o, c, "friend", rng.randf_range(60.0, 88.0), aff + rng.randf_range(-6.0, 6.0))
+			want -= 1
 
 
 static func _setup_owner(w: LTWorld, h: Dictionary, l: Dictionary) -> void:
@@ -459,9 +530,16 @@ static func relate_event(w: LTWorld, a: Dictionary, b: Dictionary, kind: String,
 
 # ================================================================ daily routine
 
-static func morning(w: LTWorld) -> void:
+## The morning runs over the citizens in `parts` slices (the same order as one
+## pass), so a day can be spread over frames.
+static func morning(w: LTWorld, part: int = 0, parts: int = 1) -> void:
 	var is_school_day: bool = not LTCalendar.is_weekend(w.day) and not _summer_break(w.day)
-	for c in w.citizens:
+	if part == 0:
+		w.slice_n = w.citizens.size()
+	var i0: int = w.slice_n * part / parts
+	var i1: int = w.slice_n * (part + 1) / parts if part < parts - 1 else w.citizens.size()
+	for ci in range(i0, i1):
+		var c: Dictionary = w.citizens[ci]
 		if not w.is_present(c):
 			continue
 		var before_age: int = w.age_years(c)
@@ -680,8 +758,13 @@ static func _skills_fade(c: Dictionary) -> void:
 			c["skills"][k] = float(c["skills"][k]) - 0.002
 
 
-static func evening(w: LTWorld) -> void:
-	for h in w.households:
+static func evening(w: LTWorld, part: int = 0, parts: int = 1) -> void:
+	if part == 0:
+		w.slice_h = w.households.size()
+	var i0: int = w.slice_h * part / parts
+	var i1: int = w.slice_h * (part + 1) / parts if part < parts - 1 else w.households.size()
+	for hi in range(i0, i1):
+		var h: Dictionary = w.households[hi]
 		var members: Array = w.household_members(h)
 		if members.is_empty():
 			continue
@@ -870,6 +953,7 @@ static func _pay_rent(w: LTWorld, h: Dictionary) -> void:
 	if paid >= rent:
 		if int(h["rent_late"]) > 0:
 			h["rent_late"] = 0
+			h.erase("evict_notice")
 		for m in adults:
 			LTFinance.credit_event(w, m, "on_time_rent")
 		return
@@ -880,15 +964,19 @@ static func _pay_rent(w: LTWorld, h: Dictionary) -> void:
 		m["needs"]["shelter"] = float(m["needs"]["shelter"]) - 15.0
 	# landlords act in their own interest: a Sim landlord with high kindness waits longer
 	var patience: int = 2
+	var notice_at: int = 1   # a property company files as soon as a month is missed
 	if not landlord_biz.is_empty():
 		var owner: Dictionary = w.cit(int(landlord_biz["owners"][0]))
+		notice_at = 2 if not owner.is_empty() and int(owner["traits"]["kindness"]) > 45 else 1
 		if not owner.is_empty() and int(owner["traits"]["kindness"]) > 65:
 			patience = 3
-	if int(h["rent_late"]) == patience:
+			notice_at = 2
+	if int(h["rent_late"]) == notice_at:
 		# written notice: pay what is owed within 30 days or leave
-		h["evict_notice"] = w.day + 30
+		h["evict_notice"] = w.day + 30 * (patience - notice_at + 1)
+		w.counters["eviction_filings"] = int(w.counters.get("eviction_filings", 0)) + 1
 		for m in adults:
-			w.log_sim(m, "Got an eviction notice from %s: pay the %s owed by %s or be out." % [landlord_name, LTMoney.fmt(rent * patience), LTCalendar.short(w.day + 30)], true)
+			w.log_sim(m, "Got an eviction notice from %s: catch up on the %s owed by %s or be out." % [landlord_name, LTMoney.fmt(rent * notice_at), LTCalendar.short(int(h["evict_notice"]))], true)
 	if int(h["rent_late"]) > patience and w.day >= int(h.get("evict_notice", w.day)):
 		h.erase("evict_notice")
 		evict(w, h, landlord_name)
@@ -1056,6 +1144,12 @@ static func decide_weekly(w: LTWorld, c: Dictionary, age: int) -> void:
 			open_need = true
 			break
 	var founding_turn: bool = open_need or (int(c["id"]) + w.day / 7) % 17 == 0
+	# someone already planning keeps working the numbers each week until they decide
+	var it: Dictionary = c.get("intent", {})
+	if not it.is_empty() and w.day - int(it.get("since", w.day)) < 120:
+		founding_turn = true
+	elif not it.is_empty():
+		c["intent"] = {}
 	if w.memory_weight(c, "business_failed") < -10.0 and w.day - int(c.get("last_failure_day", -9999)) < 730:
 		founding_turn = false
 	if founding_turn and age >= 21 and age < 70 and kind != "owner" and c["owns"].is_empty():
@@ -1082,7 +1176,7 @@ static func decide_weekly(w: LTWorld, c: Dictionary, age: int) -> void:
 			var intent: Dictionary = c["intent"]
 			if str(intent.get("type", "")) == str(plan["type"]):
 				intent["weeks"] = int(intent["weeks"]) + 1
-				if int(intent["weeks"]) >= 3 or (int(plan["need_id"]) >= 0 and int(intent["weeks"]) >= 2):
+				if int(intent["weeks"]) >= 5 or (int(plan["need_id"]) >= 0 and int(intent["weeks"]) >= 3):
 					c["intent"] = {}
 					LTEconomy.found_business(w, c, plan)
 			else:
@@ -1150,10 +1244,12 @@ static func _dies_today(w: LTWorld, c: Dictionary) -> bool:
 		annual = 0.003
 	elif age < 1:
 		annual = 0.005
+	# very poor health raises the odds, more for the old than the young; serious
+	# illness is counted on its own below
 	if health <= 10.0:
-		annual += 0.6
+		annual += 0.25 if age >= 60 else 0.08
 	elif health <= 25.0:
-		annual += 0.12
+		annual += 0.04 if age >= 60 else 0.01
 	if str(c["health_cond"]) == "serious illness":
 		annual *= 2.5
 	if bool(c["homeless"]):
@@ -1249,8 +1345,8 @@ static func _maybe_birth(w: LTWorld, m: Dictionary) -> Dictionary:
 	# couples here have about as many children as couples in the US do
 	if plan == "trying":
 		# about one couple in five who try conceives each month at 30, fewer later
-		score = 10.0 * (1.0 if age < 35 else (0.6 if age < 40 else 0.25))
-	if w.rng.randf() >= 0.0006 * score:
+		score = 13.0 * (1.0 if age < 35 else (0.6 if age < 40 else 0.25))
+	if w.rng.randf() >= 0.00045 * score:
 		return {}
 	var reason: String = "they decided they were ready and tried for a baby" if plan == "trying" else "the couple had a home and enough money security to feel ready"
 	if float(n["money_security"]) < 45.0:
@@ -1291,7 +1387,7 @@ static func give_birth(w: LTWorld, m: Dictionary, sp: Dictionary, sex: String = 
 ## About 6 marriages a year per 1,000 people (US): each single
 ## adult has a small monthly chance of settling down, higher when sociable, and
 ## marries the compatible single they like best.
-const MARRY_MONTHLY: float = 0.0024
+const MARRY_MONTHLY: float = 0.0034
 
 
 static func _monthly_partners(w: LTWorld) -> void:

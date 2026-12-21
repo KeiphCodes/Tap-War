@@ -217,10 +217,64 @@ static func split(w: LTWorld, lot_id: int, new_width: float) -> Dictionary:
 # ---------------------------------------------------------------- what owners decide
 
 static func monthly(w: LTWorld) -> void:
+	land_market(w)
 	_lease_buyouts(w)
 	_bigger_yards(w)
 	_splits(w)
 	_lapse(w)
+
+
+# ---------------------------------------------------------------- the land market
+
+## Land prices follow how fast lots sell against how many are left, the way
+## brokers read "months of supply": under about 3 months, prices climb; over
+## about 9, they slip. Families turned away for want of a lot count as buyers.
+static func land_market(w: LTWorld) -> void:
+	var mk: Dictionary = w.city.get("land_mkt", {})
+	var owned: int = 0
+	var supply: int = 0
+	for l in w.lots:
+		if bool(l.get("removed", false)) or not ["residential", "mixed"].has(str(l["zone"])):
+			continue
+		if str(l["owner_kind"]) != "city":
+			owned += 1
+		elif str(l["use"]) == "empty" and not bool(l.get("hold", false)):
+			supply += 1
+	var sales: int = maxi(0, owned - int(mk.get("owned", owned)))
+	var hist: Array = mk.get("sales", [])
+	hist.append(sales)
+	while hist.size() > 6:
+		hist.remove_at(0)
+	var avg: float = 0.0
+	for x in hist:
+		avg += float(x)
+	avg /= float(hist.size())
+	var demand: float = avg + float(LTFounder.waiting(w)) / 3.0
+	var months: float = float(supply) / maxf(0.25, demand)
+	var idx: float = float(mk.get("index", 1.0))
+	var move: float = 0.0
+	if months < 3.0:
+		move = lerpf(0.02, 0.005, months / 3.0)
+	elif months > 9.0:
+		move = -minf(0.015, (months - 9.0) * 0.002)
+	idx = clampf(idx * (1.0 + move) * w.rng.randf_range(0.997, 1.003), 0.7, 1.8)
+	var ih: Array = mk.get("index_hist", [])
+	ih.append(idx)
+	while ih.size() > 13:
+		ih.remove_at(0)
+	w.city["land_mkt"] = {"owned": owned, "sales": hist, "index": idx, "index_hist": ih, "supply": supply, "months": months}
+
+
+static func land_index(w: LTWorld) -> float:
+	return float(w.city.get("land_mkt", {}).get("index", 1.0))
+
+
+## The change in land prices over the last year, as a fraction.
+static func land_change_year(w: LTWorld) -> float:
+	var ih: Array = w.city.get("land_mkt", {}).get("index_hist", [])
+	if ih.size() < 2:
+		return 0.0
+	return float(ih[-1]) / float(ih[0]) - 1.0
 
 
 # ---------------------------------------------------------------- buy or lease the land

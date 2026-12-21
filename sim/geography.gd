@@ -1028,7 +1028,9 @@ static func plot_group_lots(w: LTWorld, group: int) -> Array:
 ## What a buyer pays for a city lot: land value times the mayor's asking price.
 static func asking_price(w: LTWorld, lot_id: int) -> int:
 	var l: Dictionary = w.lot(lot_id)
-	return int(float(l["value"]) * float(l.get("price_pct", 100)) / 100.0)
+	# city land for sale moves with the land market; built lots carry their own value
+	var mkt: float = LTLand.land_index(w) if str(l.get("owner_kind", "")) == "city" and str(l.get("use", "")) == "empty" else 1.0
+	return int(float(l["value"]) * mkt * float(l.get("price_pct", 100)) / 100.0)
 
 
 ## The mayor sets the details of city lots that are still empty: zone, asking

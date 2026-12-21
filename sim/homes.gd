@@ -21,7 +21,7 @@ const M2: float = 10.764          # square feet in a square meter
 const FRONT_SETBACK: float = 7.5   # 25 feet, the usual small town rule
 const SIDE_SETBACK: float = 1.5    # 5 feet
 const REAR_SETBACK: float = 3.0    # 10 feet
-const SHELL_PER_SQFT: float = 125.0
+const SHELL_PER_SQFT: float = 105.0   # rural plains, new build, before kitchen, baths and garage
 
 ## Square feet for each room.
 const ROOM_SQFT: Dictionary = {
@@ -41,7 +41,7 @@ const EXTRA_ROOMS: Array = ["sunroom", "den", "office", "family", "dining", "mud
 ## Prices in dollars, on top of the shell.
 const PRICE: Dictionary = {
 	"kitchen_basic": 0, "kitchen_standard": 15000, "kitchen_chef": 45000, "island": 6000, "pantry": 3000,
-	"bath_full": 22000, "bath_three": 16000, "bath_half": 9000, "suite_bath": 30000,
+	"bath_full": 15000, "bath_three": 11000, "bath_half": 6000, "suite_bath": 24000,
 	"stall_attached": 18000, "stall_detached": 24000, "workshop": 22000,
 	"basement": 30000, "basement_finished": 28000,
 	"porch": 12000, "deck": 15000, "patio": 7000, "fence": 9000, "shed": 5000, "garden": 800,

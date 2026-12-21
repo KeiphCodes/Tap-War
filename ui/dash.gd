@@ -270,10 +270,14 @@ func _draw_line() -> void:
 	for v in (values + values2 if two else values):
 		lo = minf(lo, float(v))
 		hi = maxf(hi, float(v))
-	if hi - lo < 0.0001:
-		hi = lo + 1.0
-	var pad: float = (hi - lo) * 0.1
 	var never_negative: bool = lo >= 0.0
+	# a nearly flat line still gets an axis that reads as numbers apart
+	var span_min: float = maxf(absf(hi) * 0.1, 1.0)
+	if hi - lo < span_min:
+		var mid: float = (hi + lo) * 0.5
+		lo = mid - span_min * 0.5
+		hi = mid + span_min * 0.5
+	var pad: float = (hi - lo) * 0.1
 	lo -= pad
 	hi += pad
 	if never_negative:
@@ -281,11 +285,15 @@ func _draw_line() -> void:
 	var left: float = 64.0
 	_plot = Rect2(left, 40, size.x - left - 16, size.y - 40 - 30)
 	# recessive grid with three value labels
+	var last_lbl: String = ""
 	for k in 3:
 		var fy: float = float(k) / 2.0
 		var y: float = _plot.end.y - fy * _plot.size.y
 		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), GRID, 1.0)
-		_text(Vector2(0, y + 4), _f(lo + (hi - lo) * fy), 11, TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT, left - 8)
+		var lbl: String = _f(lo + (hi - lo) * fy)
+		if lbl != last_lbl:
+			_text(Vector2(0, y + 4), lbl, 11, TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT, left - 8)
+		last_lbl = lbl
 	var pts: PackedVector2Array = PackedVector2Array()
 	for i in values.size():
 		pts.append(Vector2(_plot.position.x + _plot.size.x * float(i) / float(values.size() - 1), _plot.end.y - (float(values[i]) - lo) / (hi - lo) * _plot.size.y))

@@ -1328,6 +1328,8 @@ func _foundations() -> void:
 	f["filings_missed"] = 2
 	var tries: int = 0
 	while str(f["status"]) == "exempt" and tries < 200:
+		# two years already missed: the next miss is the third in a row
+		f["filings_missed"] = maxi(int(f["filings_missed"]), 2)
 		f["next_filing"] = w.day
 		LTFoundations._annual_filing(w, f)
 		tries += 1
@@ -1645,7 +1647,11 @@ func _life_build() -> void:
 			moved = str(h["tenure"]) == "own" and str(w.lot(lot_id)["use"]) == "house" and str(w.lot(lot_id).get("home", {}).get("kitchen", "")) == "chef"
 			break
 	var home_ok: bool = bool(rh["ok"]) and not picked.is_empty() and moved and guide.size() >= 5
-	# a business laid out by the owner
+	# a business laid out by the owner (one inherited from family in the meantime
+	# is closed first, so the test lays out a new one)
+	var inherited: Dictionary = LTLife.my_business(w, c)
+	if not inherited.is_empty():
+		LTEconomy.close_business(w, inherited, "the owner closed it to start something new")
 	var biz_ok: bool = false
 	var biz_msg: String = "no site"
 	for k in LTLifeC.biz_kinds(w, c):
@@ -1738,6 +1744,9 @@ func _life_work_money() -> void:
 	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(30000.0), "inheritance")
 	c["skills"]["finance"] = 60
 	c["skills"]["management"] = 60
+	# a founder the bank can say yes to: the test is about the plan and the pay
+	c["credit"]["has_file"] = true
+	c["credit"]["score"] = 720
 	var look: Dictionary = w.apply_action({"kind": "life", "do": "biz_look"})
 	var plans: Array = LTLife.L(w).get("plans", [])
 	var all_profit: bool = true
@@ -1747,7 +1756,12 @@ func _life_work_money() -> void:
 			all_profit = false
 		var f: Dictionary = LTEconomy.funding_preview(w, c, p)
 		min_keep = minf(min_keep, float(f["share_kept"]))
-	var started: Dictionary = w.apply_action({"kind": "life", "do": "biz_start", "idx": 0}) if not plans.is_empty() else {"ok": false, "message": "no plans: %s" % look["message"]}
+	var pick: int = 0
+	for pi in plans.size():
+		if bool(LTEconomy.funding_preview(w, c, plans[pi])["likely"]):
+			pick = pi
+			break
+	var started: Dictionary = w.apply_action({"kind": "life", "do": "biz_start", "idx": pick}) if not plans.is_empty() else {"ok": false, "message": "no plans: %s" % look["message"]}
 	var b: Dictionary = LTLife.my_business(w, c)
 	var drew: bool = false
 	if not b.is_empty():

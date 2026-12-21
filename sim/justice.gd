@@ -42,6 +42,7 @@ static func daily(w: LTWorld) -> void:
 			c["needs"]["respect"] = float(c["needs"]["respect"]) - 1.0
 	if w.day % 7 == 5:
 		_weekly_crime(w)
+		_everyday_crime(w)
 	if LTCalendar.day_of_month(w.day) == 12:
 		_business_wrongdoing(w)
 		_health_inspections(w)
@@ -102,6 +103,62 @@ static func _weekly_crime(w: LTWorld) -> void:
 			assault(w, c)
 
 
+## Most property crime is not a desperate neighbor: it is an unlocked truck, a
+## shed with tools in it, a teenager's dare, someone passing through on the
+## county road. Few of these are ever solved. Fights happen at parties, bars and
+## ball games between people who mostly know each other.
+const EVERYDAY_PROPERTY: float = 0.016   # a year, per resident (small towns run about 10 to 15)
+const EVERYDAY_FIGHTS: float = 0.0026    # a year, per resident 16 and over
+
+
+static func _everyday_crime(w: LTWorld) -> void:
+	var pop: int = w.alive_count()
+	if pop < 20:
+		return
+	var anon: float = anonymity(w)
+	var lam: float = float(pop) * EVERYDAY_PROPERTY / 52.0 * (0.6 + anon * 0.8) * (1.5 - LTCivic.enforcement(w) * 0.5)
+	var n: int = int(lam) + (1 if w.rng.randf() < lam - floorf(lam) else 0)
+	for i in n:
+		var homes: Array = []
+		for h in w.households:
+			if int(h["lot"]) >= 0 and not w.household_adults(h).is_empty():
+				homes.append(h)
+		if homes.is_empty():
+			return
+		var vh: Dictionary = homes[w.rng.randi_range(0, homes.size() - 1)]
+		var victim: Dictionary = w.household_adults(vh)[0]
+		var burgle: bool = w.rng.randf() < 0.25
+		var what: String = ["tools from the shed", "a bicycle from the yard", "loose change and a phone from the truck", "a generator from the garage", "copper wire from a work site", "gas from the truck"][w.rng.randi_range(0, 5)]
+		var took: int = w.ledger.pay(w.acct_p(victim), "outside", mini(maxi(0, w.cash(victim)) / 5, LTMoney.dollars(w.rng.randf_range(80.0, 900.0) * (2.0 if burgle else 1.0))), "theft")
+		w.counters["thefts"] = int(w.counters["thefts"]) + 1
+		if burgle:
+			w.counters["burglaries"] = int(w.counters.get("burglaries", 0)) + 1
+		w.city["thefts_90d"].append(w.day)
+		for m in w.household_members(vh):
+			m["needs"]["safety"] = float(m["needs"]["safety"]) - (25.0 if burgle else 8.0)
+		if burgle:
+			w.log_sim(victim, "The house was broken into while everyone was out. Lost about %s. The sheriff took a report; nobody was caught." % LTMoney.fmt(took), true)
+			w.chronicle_add("The %s home was broken into. Deputies think it was someone passing through." % victim["last_name"], "crime", true, [victim["id"]])
+		else:
+			w.log_sim(victim, "Someone took %s, about %s. Reported it; nobody was caught." % [what, LTMoney.fmt(took)], false)
+	var adults: Array = []
+	for c in w.citizens:
+		if w.is_present(c) and w.age_years(c) >= 16 and not in_jail(w, c):
+			adults.append(c)
+	var lf: float = float(adults.size()) * EVERYDAY_FIGHTS / 52.0
+	if w.rng.randf() < lf and not adults.is_empty():
+		# the hot-headed and the drinkers start most of them
+		var best: Dictionary = {}
+		var bs: float = -1e9
+		for k in 6:
+			var c2: Dictionary = adults[w.rng.randi_range(0, adults.size() - 1)]
+			var sc: float = float(LTHealth.level(c2)) * 0.3 + (100.0 - float(c2["traits"]["kindness"])) * 0.4 + w.rng.randf_range(0.0, 20.0)
+			if sc > bs:
+				bs = sc
+				best = c2
+		assault(w, best)
+
+
 static func burglary(w: LTWorld, c: Dictionary) -> void:
 	var homes: Array = []
 	for h in w.households:
@@ -132,6 +189,12 @@ static func assault(w: LTWorld, c: Dictionary) -> void:
 		var o: Dictionary = w.cit(int(k))
 		if w.is_present(o) and float(c["rel"][k]["affection"]) < 40.0:
 			victims.append(o)
+	if victims.is_empty():
+		# no grudge to settle: a fight with someone they know from around town
+		for k in c["rel"]:
+			var o2: Dictionary = w.cit(int(k))
+			if w.is_present(o2) and w.age_years(o2) >= 16 and not ["spouse", "child", "parent", "sibling"].has(str(c["rel"][k]["kind"])):
+				victims.append(o2)
 	if victims.is_empty():
 		return
 	var v: Dictionary = victims[w.rng.randi_range(0, victims.size() - 1)]

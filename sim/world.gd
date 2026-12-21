@@ -43,6 +43,8 @@ var market: Dictionary = {}
 var action_log: Array = []
 var watch_list: Array = []
 var _path_cache: Dictionary = {}
+var slice_n: int = 0   # citizens at the start of a sliced morning
+var slice_h: int = 0   # households at the start of a sliced evening
 var dist_cache: Dictionary = {}
 var debt_index: Dictionary = {}
 var debt_index_dirty: bool = true
@@ -238,62 +240,92 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 
 # ---------------------------------------------------------------- the daily tick
 
+## A day runs in phases, so the game can spread one day over several frames
+## and never stall the screen. tick_day() runs them all at once.
+const DAY_PHASES: int = 15
+
+
 func tick_day() -> void:
-	day += 1
-	events_today.clear()
-	_path_cache.clear()
-	if day % 7 == 0:
-		dist_cache.clear()
-	debt_index_dirty = true
-	LTHazards.roll_weather(self)
-	LTRegion.daily(self)
-	LTHazards.daily(self)
-	if LTCalendar.is_month_start(day):
-		LTServices.month_roll(self)
-		LTHazards.monthly_insurance(self)
-	LTPeople.morning(self)
-	LTHealth.daily(self)
-	LTEconomy.daily(self)
-	LTPeople.evening(self)
-	LTFinance.daily(self)
-	LTCivic.daily(self)
-	LTJustice.daily(self)
-	LTChoices.daily(self)
-	if LTCalendar.day_of_month(day) == 18:
-		LTChoices.monthly(self)
-	if LTCalendar.day_of_month(day) == 22:
-		LTDevelopers.monthly(self)
-	if LTCalendar.day_of_month(day) == 14:
-		LTHomes.monthly(self)
-	if LTCalendar.day_of_month(day) == 16:
-		LTBuildings.monthly(self)
-	if LTCalendar.day_of_month(day) == 18:
-		LTRail.monthly(self)
-	if LTCalendar.day_of_month(day) == 20:
-		LTLand.monthly(self)
-	if LTCalendar.day_of_month(day) == 24:
-		LTApartments.monthly(self)
-	LTHomes.lapse(self)
-	LTProjects.daily(self)
-	LTPeople.life_events(self)
-	if LTCalendar.day_of_month(day) == 25:
-		LTFamily.monthly(self)
-	if LTCalendar.day_of_month(day) == 12:
-		LTFoundations.monthly(self)
-		LTLife.monthly(self)
-	if LTCalendar.weekday(day) == "Sunday":
-		LTCivic.newspaper(self)
-	LTCivic.elections_daily(self)
-	LTGov.daily(self)
-	LTRail.daily(self)
-	LTFounder.daily(self)
-	LTMayorAI.daily(self)
-	LTEconomy.analyze_market(self)
-	LTCivic.print_daily(self)
-	if LTCalendar.day_of_month(day) == LTCalendar.MONTH_DAYS[LTCalendar.month_index(day)]:
-		stats_history.append(snapshot())
-		if stats_history.size() > 600:
-			stats_history.remove_at(0)
+	for i in DAY_PHASES:
+		tick_phase(i)
+
+
+func tick_phase(i: int) -> void:
+	match i:
+		0:
+			day += 1
+			events_today.clear()
+			_path_cache.clear()
+			if day % 7 == 0:
+				dist_cache.clear()
+			debt_index_dirty = true
+			LTHazards.roll_weather(self)
+			LTRegion.daily(self)
+			LTHazards.daily(self)
+			if LTCalendar.is_month_start(day):
+				LTServices.month_roll(self)
+				LTHazards.monthly_insurance(self)
+			LTPeople.morning(self, 0, 4)
+		1:
+			LTPeople.morning(self, 1, 4)
+		2:
+			LTPeople.morning(self, 2, 4)
+		3:
+			LTPeople.morning(self, 3, 4)
+		4:
+			LTHealth.daily(self)
+		5:
+			LTEconomy.daily(self)
+		6:
+			LTPeople.evening(self, 0, 2)
+		7:
+			LTPeople.evening(self, 1, 2)
+			LTFinance.daily(self)
+		8:
+			LTCivic.daily(self)
+			LTJustice.daily(self)
+			LTChoices.daily(self)
+		9:
+			if LTCalendar.day_of_month(day) == 18:
+				LTChoices.monthly(self)
+			if LTCalendar.day_of_month(day) == 22:
+				LTDevelopers.monthly(self)
+			if LTCalendar.day_of_month(day) == 14:
+				LTHomes.monthly(self)
+			if LTCalendar.day_of_month(day) == 16:
+				LTBuildings.monthly(self)
+			if LTCalendar.day_of_month(day) == 18:
+				LTRail.monthly(self)
+			if LTCalendar.day_of_month(day) == 20:
+				LTLand.monthly(self)
+			if LTCalendar.day_of_month(day) == 24:
+				LTApartments.monthly(self)
+			LTHomes.lapse(self)
+			LTProjects.daily(self)
+		10:
+			LTPeople.life_events(self)
+			if LTCalendar.day_of_month(day) == 25:
+				LTFamily.monthly(self)
+			if LTCalendar.day_of_month(day) == 12:
+				LTFoundations.monthly(self)
+				LTLife.monthly(self)
+			if LTCalendar.weekday(day) == "Sunday":
+				LTCivic.newspaper(self)
+		11:
+			LTCivic.elections_daily(self)
+			LTGov.daily(self)
+			LTRail.daily(self)
+			LTFounder.daily(self)
+		12:
+			LTMayorAI.daily(self)
+		13:
+			LTEconomy.analyze_market(self)
+		14:
+			LTCivic.print_daily(self)
+			if LTCalendar.day_of_month(day) == LTCalendar.MONTH_DAYS[LTCalendar.month_index(day)]:
+				stats_history.append(snapshot())
+				if stats_history.size() > 600:
+					stats_history.remove_at(0)
 
 
 func run_days(n: int) -> void:

@@ -65,17 +65,25 @@ static func _extra_work(w: LTWorld, c: Dictionary) -> void:
 	if str(c["job"]["kind"]) == "none" or bool(c["retired"]) or w.age_years(c) > 66:
 		return
 	var pressed: float = (40.0 - float(n["money_security"])) + LTFinance.debt_stress(w, c) * 30.0
-	if pressed <= 0.0 or float(n["energy"]) < 35.0:
+	if float(n["energy"]) < 35.0:
 		return
 	var will: float = (float(t["discipline"]) + float(t["ambition"])) / 200.0
-	if w.rng.randf() >= clampf(pressed / 100.0 * will, 0.0, 0.5):
-		return
+	# plenty take a second job without being desperate: saving for a truck, a
+	# wedding or a down payment, or harvest help that comes around every fall
+	var saving: bool = false
+	if pressed <= 0.0 or w.rng.randf() >= clampf(pressed / 100.0 * will, 0.0, 0.5):
+		if w.rng.randf() >= 0.0055 * (0.5 + will):
+			return
+		saving = true
 	var what: Array = ["weekend shifts at the grain elevator", "driving deliveries at night", "helping on a farm at harvest", "cleaning offices in the county seat", "extra shifts at work"]
 	var job: String = what[w.rng.randi_range(0, what.size() - 1)]
 	var monthly: int = int(float(c["job"]["daily_wage"]) * 0.3 * 21.0)
 	c["side_job"] = {"until": w.day + w.rng.randi_range(60, 150), "monthly": monthly, "what": job}
 	_count(w, "side_jobs")
-	w.log_sim(c, "Took on %s for about %s a month. Reason: %s, and %s." % [job, LTMoney.fmt(monthly), "bills were piling up" if LTFinance.debt_stress(w, c) > 0.3 else "money was too tight", "would rather work more than fall behind" if float(t["discipline"]) > 50.0 else "the family needs it"], true)
+	if saving:
+		w.log_sim(c, "Took on %s for about %s a month. Reason: saving up for %s." % [job, LTMoney.fmt(monthly), ["a newer truck", "a down payment", "a family trip", "the kids' college", "a rainy day"][w.rng.randi_range(0, 4)]], false)
+	else:
+		w.log_sim(c, "Took on %s for about %s a month. Reason: %s, and %s." % [job, LTMoney.fmt(monthly), "bills were piling up" if LTFinance.debt_stress(w, c) > 0.3 else "money was too tight", "would rather work more than fall behind" if float(t["discipline"]) > 50.0 else "the family needs it"], true)
 
 
 # ---------------------------------------------------------------- night classes
@@ -88,9 +96,10 @@ static func _night_classes(w: LTWorld, c: Dictionary) -> void:
 	if age > 55 or bool(c["retired"]) or float(t["ambition"]) < 55.0 or float(t["intelligence"]) < 40.0:
 		return
 	var stuck: bool = str(c["job"]["kind"]) == "none" or float(c["job"]["daily_wage"]) < float(LTMoney.dollars(135.0))
-	if not stuck:
+	# the stuck look for a way up; the ambitious also study to get ahead
+	if not stuck and float(t["ambition"]) < 68.0:
 		return
-	if w.rng.randf() >= (float(t["ambition"]) - 50.0) / 400.0:
+	if w.rng.randf() >= (float(t["ambition"]) - 50.0) / 400.0 * (1.0 if stuck else 0.5):
 		return
 	# the skill the town needs most from what they already know a little
 	var skill: String = ""
@@ -216,7 +225,7 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 		if need > best_need:
 			best_need = need
 			best = o
-	if best.is_empty() or best_need < 150.0:
+	if best.is_empty() or best_need < 60.0:
 		return
 	var r2: Dictionary = c["rel"][int(best["id"])]
 	var family: bool = ["spouse", "child", "parent", "sibling"].has(str(r2["kind"]))
@@ -227,7 +236,7 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	if w.rng.randf() >= chance:
 		return
 	var amount: int = mini(int(best_need * 100.0), int(float(spare) * (0.25 if family else 0.12)))
-	if amount < LTMoney.dollars(100.0):
+	if amount < LTMoney.dollars(50.0):
 		return
 	if LTLife.plays(w, c):
 		LTLife.help_card(w, c, best, amount, str(r2["kind"]))
@@ -247,6 +256,25 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 # ---------------------------------------------------------------- caring for a parent
 
 static func _care_for_parent(w: LTWorld, c: Dictionary) -> void:
+	# most caregivers look after a parent who lives somewhere else: a drive to
+	# the county seat twice a week, calls with the doctor, the bills sorted
+	if int(c.get("care_until", -1)) >= 0 and w.day >= int(c["care_until"]):
+		c.erase("care_until")
+		c["caregiver"] = false
+		w.log_sim(c, "No longer looks after %s parent out of town. Reason: %s." % ["their", ["the parent moved into a care home", "the parent passed away", "a sibling took over"][w.rng.randi_range(0, 2)]], true)
+	elif int(c.get("care_until", -1)) >= 0:
+		c["needs"]["energy"] = float(c["needs"]["energy"]) - 4.0
+		c["needs"]["fun"] = float(c["needs"]["fun"]) - 3.0
+	var age: int = w.age_years(c)
+	var parent_here: bool = (int(c["mother"]) >= 0 and w.is_present(w.cit(int(c["mother"])))) or (int(c["father"]) >= 0 and w.is_present(w.cit(int(c["father"]))))
+	if not parent_here and not bool(c.get("caregiver", false)) and age >= 40 and age <= 70:
+		var t0: Dictionary = c["traits"]
+		if w.rng.randf() < 0.0026 * (0.6 + float(t0["kindness"]) / 125.0):
+			c["caregiver"] = true
+			c["care_until"] = w.day + w.rng.randi_range(180, 1600)
+			_count(w, "caregivers")
+			w.log_sim(c, "Started driving out twice a week to look after %s %s, who is %d and cannot manage alone anymore. Reason: family." % ["their", "mother" if w.rng.randf() < 0.6 else "father", age + w.rng.randi_range(24, 34)], true)
+			return
 	for pid in [int(c["mother"]), int(c["father"])]:
 		if pid < 0:
 			continue

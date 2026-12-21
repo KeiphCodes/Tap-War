@@ -215,6 +215,9 @@ static func costs_text(cs: Dictionary) -> String:
 	return "%s in all: %s" % [LTMoney.fmt(int(cs["total"])), ", ".join(parts)]
 
 
+const MIN_DEMAND: int = 200000   # $2,000 a month of local spending a plan could win
+
+
 static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 	var t: Dictionary = c["traits"]
 	var n: Dictionary = c["needs"]
@@ -224,11 +227,19 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 	if drive < 38.0:
 		return {}
 	var best: Dictionary = {}
+	var need_plan: Dictionary = {}
 	for btype in all_types():
 		if btype == "landlord" or _recently_opened(w, btype):
 			continue
 		var plan: Dictionary = _evaluate(w, c, btype)
 		if plan.is_empty():
+			continue
+		# nobody opens a shop for customers who are not there: under about
+		# $2,000 a month of spending to win, it never gets past the kitchen table
+		if int(plan.get("gross", 0)) < MIN_DEMAND:
+			continue
+		# a plan that will not pay its founder something is a hobby, not a business
+		if int(plan["est_monthly"]) < LTMoney.dollars(300.0):
 			continue
 		# people notice when the last one failed here and grow warier
 		var fails: int = recent_failures(w, btype)
@@ -237,8 +248,16 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 			plan["doubt"] = "%d %s closed here in the last three years" % [fails, "of them" if fails > 1 else "like it"]
 		if best.is_empty() or float(plan["score"]) > float(best["score"]):
 			best = plan
+		if bool(plan["has_need"]) and not c.has("studied_need_%d" % int(plan["need_id"])):
+			need_plan = plan
 	if best.is_empty():
 		return {}
+	# a need the city published gets a serious look: the Sim runs the numbers
+	# once and says why they will or will not take it on
+	if not need_plan.is_empty() and need_plan != best:
+		c["studied_need_%d" % int(need_plan["need_id"])] = w.day
+		w.counters["needs_studied"] = int(w.counters.get("needs_studied", 0)) + 1
+		w.log_sim(c, "Studied the %s the city asked for. It would cost about %s to start and earn about %s a month after costs, so passed%s." % [str(tcfg(need_plan["type"])["display"]).to_lower(), LTMoney.fmt(int(need_plan["startup"])), LTMoney.fmt(int(need_plan["est_monthly"])), (": " + str(need_plan["doubt"])) if str(need_plan["doubt"]) != "" else " for now"], true)
 	best["reason"] = plan_reason(w, c, best)
 	if float(best["score"]) < 28.0:
 		if w.rng.randf() < 0.15:
@@ -511,7 +530,7 @@ static func _evaluate(w: LTWorld, c: Dictionary, btype: String, force: Dictionar
 	if est <= 0.0:
 		# a careful planner walks away from a plan that does not pay; a dreamer may not
 		score_v -= 20.0 + judgment * 0.6
-	return {"type": btype, "lot": lot_id, "score": score_v, "est_monthly": int(est), "bank_view": int(profit), "startup": startup, "loan_need": loan_need, "grant": grant, "need_id": int(need.get("id", -1)), "funding": funding_note, "reason": "", "doubt": doubt, "skill": skill, "service_why": service_why, "has_need": not need.is_empty(), "home": home_based, "costs": cs}
+	return {"type": btype, "lot": lot_id, "score": score_v, "est_monthly": int(est), "bank_view": int(profit), "startup": startup, "loan_need": loan_need, "grant": grant, "need_id": int(need.get("id", -1)), "funding": funding_note, "reason": "", "doubt": doubt, "skill": skill, "service_why": service_why, "has_need": not need.is_empty(), "home": home_based, "costs": cs, "gross": int(monthly_gross)}
 
 
 ## The plain words a Sim gives for a plan, built only for the plan they pick.
@@ -745,6 +764,7 @@ static func found_business(w: LTWorld, c: Dictionary, plan: Dictionary) -> void:
 		w.ledger.pay(acct, "outside", 50000, "llc_filing")
 	b["need_id"] = int(plan["need_id"])
 	b["plan_reason"] = str(plan["reason"])
+	b["est_monthly"] = int(plan["est_monthly"])
 	b["costs"] = cs
 	c["owns"].append(int(b["id"]))
 	var reason: String = "%s. It cost %s. Funded with %s." % [str(plan["reason"]), costs_text(cs), ", ".join(sources)]
@@ -855,9 +875,17 @@ static func open_business(w: LTWorld, b: Dictionary) -> void:
 			b["free_lot"] = true
 	if not w.is_present(c):
 		return
-	if str(c["job"]["kind"]) != "none":
-		leave_job(w, c, "started a business")
-	LTPeople.set_job(w, c, "owner", int(b["id"]), "owner of " + str(b["name"]), 0, str(cfg["skill"]))
+	# most founders keep the paycheck until the business can pay them: a home
+	# business runs evenings and weekends, a shop is run by its staff
+	var job_month: int = int(c["job"]["daily_wage"]) * 22
+	var is_player: bool = w.mode.has("life") and int(w.mode["life"].get("cid", -1)) == int(c["id"])
+	if not is_player and ["business", "outside", "city"].has(str(c["job"]["kind"])) and int(b.get("est_monthly", 0)) < job_month:
+		b["side"] = true
+		w.log_sim(c, "Kept the job as %s while %s gets going. Reason: it expects about %s a month and the job pays about %s." % [str(c["job"]["title"]), b["name"], LTMoney.fmt(int(b.get("est_monthly", 0))), LTMoney.fmt(job_month)], true)
+	else:
+		if str(c["job"]["kind"]) != "none":
+			leave_job(w, c, "started a business")
+		LTPeople.set_job(w, c, "owner", int(b["id"]), "owner of " + str(b["name"]), 0, str(cfg["skill"]))
 	w.log_biz(b, "Opened by %s %s. Reason: %s" % [w.full_name(c), "from home on " + LTGeography.lot_label(w, lot_id) if home else "on " + LTGeography.lot_label(w, lot_id), b["start_reason"]])
 	w.log_biz(b, "Legal form: %s." % ("an LLC, which keeps business debt separate from the owner's own money unless they guaranteed it" if str(b["legal_form"]) == "llc" else "a sole proprietorship, so the owner and the business are the same legal pocket"))
 	w.log_sim(c, "Opened %s. %s" % [b["name"], b["start_reason"]], true)
@@ -866,6 +894,29 @@ static func open_business(w: LTWorld, b: Dictionary) -> void:
 	w.chronicle_add("%s opened %s%s. %s said: %s." % [w.full_name(c), b["name"], " from home" if home else " on " + str(LTGeography.lot_street(w, lot_id)["name"]), c["first_name"], b.get("plan_reason", "")], "business", true, [c["id"]])
 	order_stock(w, b, true)
 	analyze_market(w)
+
+
+## A side business that now earns more than the owner's day job gets them full time.
+static func _side_to_full(w: LTWorld, b: Dictionary, profit: int) -> void:
+	var c: Dictionary = w.cit(int(b["owners"][0]))
+	if not w.is_present(c):
+		return
+	if str(c["job"]["kind"]) == "owner":
+		b.erase("side")
+		return
+	var job_month: int = int(c["job"]["daily_wage"]) * 22
+	var h: Array = b["month_profit_hist"]
+	if h.size() >= 2 and int(h[-1]) > job_month and int(h[-2]) > job_month:
+		var was: String = str(c["job"]["title"])
+		if str(c["job"]["kind"]) != "none":
+			leave_job(w, c, "went full time at " + str(b["name"]))
+		LTPeople.set_job(w, c, "owner", int(b["id"]), "owner of " + str(b["name"]), 0, str(tcfg(str(b["type"]))["skill"]))
+		b.erase("side")
+		w.log_sim(c, "Quit the job as %s to run %s full time. Reason: it made %s and %s the last two months, more than the job paid." % [was, b["name"], LTMoney.fmt(int(h[-2])), LTMoney.fmt(int(h[-1]))], true)
+		w.log_biz(b, "%s went full time here." % w.full_name(c))
+	elif str(c["job"]["kind"]) == "none":
+		LTPeople.set_job(w, c, "owner", int(b["id"]), "owner of " + str(b["name"]), 0, str(tcfg(str(b["type"]))["skill"]))
+		b.erase("side")
 
 
 static func _unwind(w: LTWorld, b: Dictionary, c: Dictionary) -> void:
@@ -1256,20 +1307,44 @@ static func _buy_outside(w: LTWorld, h: Dictionary, shopper: Dictionary, want: f
 		break
 
 
+## How far apart two stores must score (in dollars of value) for one to win
+## nearly every trip: about e times as many trips per this many dollars.
+const SHOP_SPREAD: float = 2.5
+
+
 static func _buy_goods(w: LTWorld, h: Dictionary, shopper: Dictionary, stores: Array, tax: float) -> void:
+	# people do not all go to the single best store: each trip is a weighted pick
+	# by price, distance and reputation, with a pull toward the usual place
 	var home: int = maxi(0, int(h["lot"]))
-	var best: Dictionary = {}
-	var best_s: float = -float(GOODS_PRICE) / 100.0 - w.minutes_to_outside(home) * 0.3
+	var opts: Array = [{}]
+	var scores: Array = [-float(GOODS_PRICE) / 100.0 - w.minutes_to_outside(home) * 0.3]
+	var fav: int = int(h.get("fav_store", -1))
 	for s in stores:
 		if float(s["stock"]) < 1.0:
 			continue
 		var sc: float = -float(GOODS_PRICE) * float(s["price_level"]) / 100.0 - w.travel_minutes(home, int(s["lot"])) * 0.3 + (float(s["reputation"]) - 50.0) * 0.1
-		if sc > best_s:
-			best_s = sc
-			best = s
+		if int(s["id"]) == fav:
+			sc += 1.5
+		opts.append(s)
+		scores.append(sc)
+	var top: float = scores.max()
+	var total: float = 0.0
+	var wts: Array = []
+	for sc in scores:
+		var wt: float = exp((float(sc) - top) / SHOP_SPREAD)
+		wts.append(wt)
+		total += wt
+	var roll: float = w.rng.randf() * total
+	var best: Dictionary = {}
+	for i in wts.size():
+		roll -= float(wts[i])
+		if roll <= 0.0:
+			best = opts[i]
+			break
 	if best.is_empty():
 		w.household_pay(h, "outside", GOODS_PRICE, "outside_shopping")
 		return
+	h["fav_store"] = int(best["id"])
 	var price: int = int(float(GOODS_PRICE) * float(best["price_level"]))
 	var paid: int = w.household_pay(h, w.acct_b(best), price, "retail_sales")
 	var tx: int = w.household_pay(h, "city", int(float(paid) * tax), "sales_tax")
@@ -1738,6 +1813,8 @@ static func _month_close(w: LTWorld, b: Dictionary) -> void:
 	b["month_profit_hist"].append(profit)
 	if b["month_profit_hist"].size() > 36:
 		b["month_profit_hist"].remove_at(0)
+	if bool(b.get("side", false)):
+		_side_to_full(w, b, profit)
 	b["customers_hist"].append(int(b["month_revenue"]))
 	if b["customers_hist"].size() > 36:
 		b["customers_hist"].remove_at(0)
@@ -1769,7 +1846,7 @@ static func _owner_monthly_decision(w: LTWorld, b: Dictionary, owner: Dictionary
 	# cut losses: discipline and honesty push to stop early, risk and pride keep going
 	# owners ride out a bad season and close when the savings run low or after most
 	# of a year of losses, not after two bad months
-	var quit_score: float = float(losses) * 6.0 + (25.0 if cash < LTMoney.dollars(500.0) else 0.0) + float(t["discipline"]) * 0.15 - float(t["risk"]) * 0.2 - float(t["ambition"]) * 0.1
+	var quit_score: float = float(losses) * 5.0 + (25.0 if cash < LTMoney.dollars(500.0) else 0.0) + float(t["discipline"]) * 0.15 - float(t["risk"]) * 0.2 - float(t["ambition"]) * 0.1
 	if age_days < 180:
 		quit_score -= 20.0
 	if quit_score > 35.0:

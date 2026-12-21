@@ -19,7 +19,20 @@ func _init() -> void:
 		worst = maxi(worst, d)
 		total += d
 	var a: Dictionary = w.ledger.audit()
-	var text: String = "STRESS RUN\nGenerated %d Sims in %d households on %d lots in %d ms.\n%d days: average tick %d ms, worst tick %d ms. Population now %d. Ledger %s.\nBusinesses opened %d, bankruptcies %d, petitions %d." % [start_pop, w.households.size(), w.lots.size(), gen_ms, days, total / days, worst, w.alive_count(), "balanced" if bool(a["ok"]) else "NOT BALANCED", w.counters["businesses_opened"], w.counters["bankruptcies"], w.counters["petitions"]]
+	# a storefront takes months to build, so a 90 day run mostly shows businesses
+	# founded and under construction rather than open
+	var tried: int = 0
+	var unfunded: int = 0
+	var building: int = 0
+	for b in w.businesses:
+		if str(b["type"]) == "landlord":
+			continue
+		tried += 1
+		if str(b["status"]) == "never_opened":
+			unfunded += 1
+		elif str(b["status"]) != "open" and str(b["status"]) != "closed":
+			building += 1
+	var text: String = "STRESS RUN\nGenerated %d Sims in %d households on %d lots in %d ms.\n%d days: average tick %d ms, worst tick %d ms. Population now %d. Ledger %s.\nSims who tried to start a business: %d (%d could not raise the money, %d still being built). Businesses opened %d, bankruptcies %d, petitions %d." % [start_pop, w.households.size(), w.lots.size(), gen_ms, days, total / days, worst, w.alive_count(), "balanced" if bool(a["ok"]) else "NOT BALANCED", tried, unfunded, building, w.counters["businesses_opened"], w.counters["bankruptcies"], w.counters["petitions"]]
 	print(text)
 	var f: FileAccess = FileAccess.open("res://reports/stress_summary.txt", FileAccess.WRITE)
 	if f != null:

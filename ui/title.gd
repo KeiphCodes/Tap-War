@@ -1041,38 +1041,60 @@ func start_life(extra: Dictionary) -> void:
 		cal["start_year"] = int(cal["start_year"]) - LIFE_YEARS
 		cfg["calendar"] = cal
 	_hist_cal = main.world.config.get("calendar", {}) if main.world != null else {}
-	_hist = LTWorld.new()
-	_hist.new_town(randi() % 1000000, cfg, mode)
+	_hist = null
 	# day 1 is the founding; the player arrives on today's date
 	_hist_target = LIFE_YEARS * 365 + 1
-	_hist_seen = _hist.chronicle.size()
 	_hist_lines = []
 	# the old town behind the menu is not drawn while the new one runs: all the time goes to the years
 	main.view.visible = false
 	_hist_bg(true)
 	_clear()
-	_heading(str(_hist.city["name"]))
-	body.add_child(_label("The years before you arrive. Mayor %s runs the town." % _hist.player["name"], 18, TEXT_2))
+	var head: Label = _label("A new town", 40, TEXT)
+	body.add_child(head)
+	var sub: Label = _label("Surveying the land and settling the first families...", 18, TEXT_2)
+	body.add_child(sub)
 	_hist_bar = ProgressBar.new()
 	_hist_bar.min_value = 0
 	_hist_bar.max_value = _hist_target
 	_hist_bar.show_percentage = false
 	_hist_bar.custom_minimum_size = Vector2(0, 12)
 	body.add_child(_hist_bar)
-	_hist_status = _label("", 16, TEXT)
+	_hist_status = _label("Laying out streets and lots", 16, TEXT)
 	body.add_child(_hist_status)
 	_hist_text = _rich("")
 	_hist_text.custom_minimum_size = Vector2(0, 300)
 	body.add_child(_hist_text)
-	body.add_child(_menu_btn("Arrive now", "Start with the town as it is today", func(): _finish_life(), true))
+	var arrive: Button = _menu_btn("Arrive now", "Start with the town as it is today", func(): _finish_life(), true)
+	arrive.disabled = true
+	body.add_child(arrive)
+	var gen_token: int = randi()
+	_gen_token = gen_token
 	body.add_child(_menu_btn("Cancel", "", func():
 		_hist = null
+		_gen_token = 0
 		main.view.visible = true
 		_hist_bg(false)
 		if not _hist_cal.is_empty():
 			LTCalendar.apply(_hist_cal)
 		_page_main()))
+	# let the page draw before the town is generated, which takes a few seconds
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _gen_token != gen_token:
+		return
+	var hw: LTWorld = LTWorld.new()
+	hw.new_town(randi() % 1000000, cfg, mode)
+	if _gen_token != gen_token:
+		return
+	_hist = hw
+	_hist_seen = _hist.chronicle.size()
+	head.text = str(_hist.city["name"])
+	sub.text = "The years before you arrive. Mayor %s runs the town." % _hist.player["name"]
+	arrive.disabled = false
 	_hist_step()
+
+
+var _gen_token: int = 0
 
 
 func _hist_step() -> void:

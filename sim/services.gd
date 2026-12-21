@@ -284,8 +284,15 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 		size += 600000.0 * LTRegion.index(w)
 	elif cat == "childcare":
 		size = maxf(size, float(_potential_childcare(w)))
-	var share: float = 0.75 / float(count + 1)
-	gross = size * share
+	# a newcomer wins most of what nobody serves yet, and only a slice of what the
+	# ones already open take in; people do not switch on day one
+	var rival_rev: float = 0.0
+	for rb in w.open_businesses(btype):
+		rival_rev += float(rb.get("last_month_revenue", 0))
+	if count > 0 and rival_rev <= 0.0:
+		rival_rev = size * 0.5   # rivals too new to show a month: assume they serve half
+	var unserved: float = maxf(0.0, size - rival_rev)
+	gross = unserved * 0.6 + minf(rival_rev, size) * 0.12
 	var e: Dictionary = w.spend_book.get(cat, {})
 	var outside_part: int = int(e.get("last_outside", 0))
 	if outside_part > 0:

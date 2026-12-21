@@ -34,7 +34,7 @@ static func _marriages(w: LTWorld) -> void:
 		var aff: float = (float(a["rel"].get(int(b["id"]), {}).get("affection", 50.0)) + float(b["rel"].get(int(a["id"]), {}).get("affection", 50.0))) / 2.0
 		# a marriage can end even without open fighting, as about 1 in 100 do each
 		# year; far more often once affection has worn thin, less for long ones
-		var p: float = 0.0008 + 0.0009 * exp((55.0 - aff) / 11.0)
+		var p: float = 0.0011 + 0.0009 * exp((55.0 - aff) / 11.0)
 		if w.age_years(a) >= 60:
 			p *= 0.4
 		if w.rng.randf() < minf(p, 0.25):
@@ -218,6 +218,9 @@ static func find_partner(w: LTWorld, c: Dictionary, gap: int) -> Dictionary:
 		var r: Dictionary = c["rel"][k]
 		var o: Dictionary = w.cit(int(k))
 		if not w.is_present(o) or int(o["household"]) == int(c["household"]) or not o["owns"].is_empty():
+			continue
+		# the player's money is the player's to put in, never signed away for them
+		if LTLife.plays(w, o):
 			continue
 		if float(r["trust"]) < 55.0:
 			continue

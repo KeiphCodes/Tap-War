@@ -80,7 +80,8 @@ func _init() -> void:
 		cmp = "Petition: \"%s\". Why: %s Started by %s, %d signatures, suggested site %s.\n" % [pa["title"], pa["why"], a.full_name(a.cit(int(pa["starter"]))), pa["signers"].size(), pa["site_text"]]
 		cmp += "  With the response (run A): %s\n" % ga["text"]
 		cmp += "  Without a response (run B, same seed): %s" % gb["text"]
-		g4_ok = ga["signature"] != gb["signature"]
+		# trust alone is not enough: in run A a store opened, or Sims weighed the offer
+		g4_ok = ga["signature"] != gb["signature"] and bool(ga["acted"]) and (str(ga["signature"]).get_slice("|", 0) != str(gb["signature"]).get_slice("|", 0) or not bool(gb["acted"]))
 	_gate("A petition came from real unmet need data, and the mayor's response measurably changed what happened next", g4_ok, cmp)
 
 	# Gate 5: a contract bid, awarded, built, quality persists and drives the next repair need.
@@ -324,8 +325,14 @@ func _grocery_outcome(w: LTWorld, p: Dictionary) -> Dictionary:
 				trust += float(c["trust_city"])
 				n += 1
 	var avg: float = 0.0 if n == 0 else trust / float(n)
-	var text: String = "groceries: %s. Petition status: %s. Signers' trust in the city: %.1f." % ["none" if gro.is_empty() else "; ".join(gro), p.get("status", "none"), avg]
-	return {"text": text, "signature": "%s|%d" % [str(gro), int(avg)]}
+	# what the Sims did about it: a store, or at least someone running the numbers
+	var studied: Array = []
+	for c in w.citizens:
+		for e in c.get("history", []):
+			if str(e.get("text", "")).begins_with("Studied the grocery"):
+				studied.append(w.full_name(c))
+	var text: String = "groceries: %s. Sims who ran the numbers on the city's offer: %d%s. Petition status: %s. Signers' trust in the city: %.1f." % ["none" if gro.is_empty() else "; ".join(gro), studied.size(), (" (%s)" % ", ".join(studied.slice(0, 3))) if not studied.is_empty() else "", p.get("status", "none"), avg]
+	return {"text": text, "acted": not gro.is_empty() or not studied.is_empty(), "signature": "%s|%d" % [str(gro), int(avg)]}
 
 
 func _road_project(w: LTWorld) -> Dictionary:
