@@ -1463,9 +1463,12 @@ func _life_mode_b() -> void:
 	if not kid.is_empty():
 		w.ledger.pay("outside", w.acct_p(kid), LTMoney.dollars(500.0), "test")
 	var rg: Dictionary = w.apply_action({"kind": "life", "do": "ged"})
-	for i in 20:
+	# a section can be missed and retaken a month later, so wait out a few retakes
+	for i in 34:
 		w.run_days(7)
 		_answer_cards(w)
+		if str(kid.get("student", "")) == "graduated":
+			break
 	var ged_ok: bool = bool(rg["ok"]) and str(kid.get("student", "")) == "graduated"
 	# 18: the grown card, then college
 	if not kid.is_empty():
@@ -1785,6 +1788,10 @@ func _life_work_money() -> void:
 func _growth_blocked() -> void:
 	# families who find no lot are counted, and the mayor is told how many
 	var w: LTWorld = _town()
+	# every house lot taken: the city holds back the empty ones for this test
+	for l in w.lots:
+		if str(l["use"]) == "empty" and ["residential", "mixed"].has(str(l["zone"])):
+			l["hold"] = true
 	var before: int = LTFounder.waiting(w)
 	LTFounder.turned_away(w, 2)
 	LTFounder.turned_away(w, 1)

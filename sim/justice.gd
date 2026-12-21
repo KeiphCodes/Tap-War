@@ -107,7 +107,7 @@ static func _weekly_crime(w: LTWorld) -> void:
 ## shed with tools in it, a teenager's dare, someone passing through on the
 ## county road. Few of these are ever solved. Fights happen at parties, bars and
 ## ball games between people who mostly know each other.
-const EVERYDAY_PROPERTY: float = 0.016   # a year, per resident (small towns run about 10 to 15)
+const EVERYDAY_PROPERTY: float = 0.012   # a year, per resident (small towns run about 10 to 15)
 const EVERYDAY_FIGHTS: float = 0.0026    # a year, per resident 16 and over
 
 
@@ -127,7 +127,7 @@ static func _everyday_crime(w: LTWorld) -> void:
 			return
 		var vh: Dictionary = homes[w.rng.randi_range(0, homes.size() - 1)]
 		var victim: Dictionary = w.household_adults(vh)[0]
-		var burgle: bool = w.rng.randf() < 0.25
+		var burgle: bool = w.rng.randf() < 0.18
 		var what: String = ["tools from the shed", "a bicycle from the yard", "loose change and a phone from the truck", "a generator from the garage", "copper wire from a work site", "gas from the truck"][w.rng.randi_range(0, 5)]
 		var took: int = w.ledger.pay(w.acct_p(victim), "outside", mini(maxi(0, w.cash(victim)) / 5, LTMoney.dollars(w.rng.randf_range(80.0, 900.0) * (2.0 if burgle else 1.0))), "theft")
 		w.counters["thefts"] = int(w.counters["thefts"]) + 1

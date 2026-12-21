@@ -782,7 +782,7 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 		for m in w.household_members(w.hh(int(people[0]["household"]))):
 			if ["business", "outside", "city", "owner"].has(str(m["job"]["kind"])):
 				earner = true
-		if earner and w.rng.randf() < 0.55:
+		if earner and w.rng.randf() < 0.65:
 			d["modified"] = true
 			d["missed"] = 0
 			d["status"] = "current"

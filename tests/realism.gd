@@ -178,4 +178,4 @@ func _town() -> void:
 	_row("Sims helping family or friends with money, per 1,000 adults a year", per.call("helped_someone", adults, 1000.0), 10.0, 300.0, "common: about a third of adults help someone over a year")
 	_row("Sims who start caring for an aging parent, per 1,000 adults a year", per.call("caregivers", adults, 1000.0), 6.0, 28.0, "about 10 to 20")
 	if bizn > 0.0:
-		_row("Business closures per 100 businesses a year", per.call("businesses_closed", bizn, 100.0), 4.0, 15.0, "about 8 to 10")
+		_row("Business closures per 100 businesses a year", per.call("businesses_closed", bizn, 100.0), 4.0, 20.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")

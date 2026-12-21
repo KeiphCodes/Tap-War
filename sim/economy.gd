@@ -239,7 +239,7 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 		if int(plan.get("gross", 0)) < MIN_DEMAND:
 			continue
 		# a plan that will not pay its founder something is a hobby, not a business
-		if int(plan["est_monthly"]) < LTMoney.dollars(300.0):
+		if int(plan["est_monthly"]) < LTMoney.dollars(600.0):
 			continue
 		# people notice when the last one failed here and grow warier
 		var fails: int = recent_failures(w, btype)
@@ -837,6 +837,11 @@ static func _family_help(w: LTWorld, c: Dictionary, b: Dictionary, acct: String,
 
 
 ## Opening day: the building is finished (or the business runs from home).
+## Trades that can run on evenings and weekends while the owner keeps a day job.
+## A day care, a shop or a repair bay needs someone there in working hours.
+const SIDE_OK: Array = ["guide_service", "newspaper", "real_estate", "construction", "campground", "farm", "trucking"]
+
+
 static func open_business(w: LTWorld, b: Dictionary) -> void:
 	var btype: String = str(b["type"])
 	var cfg: Dictionary = tcfg(btype)
@@ -879,7 +884,7 @@ static func open_business(w: LTWorld, b: Dictionary) -> void:
 	# business runs evenings and weekends, a shop is run by its staff
 	var job_month: int = int(c["job"]["daily_wage"]) * 22
 	var is_player: bool = w.mode.has("life") and int(w.mode["life"].get("cid", -1)) == int(c["id"])
-	if not is_player and ["business", "outside", "city"].has(str(c["job"]["kind"])) and int(b.get("est_monthly", 0)) < job_month:
+	if not is_player and SIDE_OK.has(btype) and ["business", "outside", "city"].has(str(c["job"]["kind"])) and int(b.get("est_monthly", 0)) < job_month:
 		b["side"] = true
 		w.log_sim(c, "Kept the job as %s while %s gets going. Reason: it expects about %s a month and the job pays about %s." % [str(c["job"]["title"]), b["name"], LTMoney.fmt(int(b.get("est_monthly", 0))), LTMoney.fmt(job_month)], true)
 	else:
@@ -1829,6 +1834,9 @@ static func _month_close(w: LTWorld, b: Dictionary) -> void:
 		b["loss_months"] = int(b["loss_months"]) + 2
 	elif profit < 0:
 		b["loss_months"] = int(b["loss_months"]) + 1
+	elif profit >= LTMoney.dollars(1000.0):
+		# a real paying month wipes the slate: owners judge by the season, not one dry month
+		b["loss_months"] = 0
 	else:
 		b["loss_months"] = maxi(0, int(b["loss_months"]) - 1)
 	if w.is_present(owner):
@@ -1849,6 +1857,13 @@ static func _owner_monthly_decision(w: LTWorld, b: Dictionary, owner: Dictionary
 	var quit_score: float = float(losses) * 5.0 + (25.0 if cash < LTMoney.dollars(500.0) else 0.0) + float(t["discipline"]) * 0.15 - float(t["risk"]) * 0.2 - float(t["ambition"]) * 0.1
 	if age_days < 180:
 		quit_score -= 20.0
+	# nobody shuts a business that is ahead over the last year and still has money in the bank
+	var year_sum: int = 0
+	var ph: Array = b["month_profit_hist"]
+	for i in range(maxi(0, ph.size() - 12), ph.size()):
+		year_sum += int(ph[i])
+	if year_sum > 0 and cash >= LTMoney.dollars(500.0):
+		quit_score -= 30.0
 	if quit_score > 35.0:
 		close_business(w, b, "%s decided to cut losses after %d losing months" % [owner["first_name"], losses])
 		w.log_sim(owner, "Closed %s. Reason: %d months of losses and only %s left in the account." % [b["name"], losses, LTMoney.fmt(cash)], true)

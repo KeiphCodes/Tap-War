@@ -2808,7 +2808,7 @@ func _tab_city() -> void:
 		var mo: float = float(lm.get("months", 0.0))
 		var pace: String = ("About %.1f months of house lots left at the pace they sell." % mo) if mo < 60.0 else "Lots are selling slowly."
 		wcard.add_child(_rtl("Land market: city lots sell for [b]%d%%[/b] of their appraised value, %s over the past year. %s" % [int(round(LTLand.land_index(ww) * 100.0)), trend, pace]))
-	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#ef6b5b]" if waiting > 0 else "[color=#e8edf4]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 else "")))
+	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#ef6b5b]" if waiting > 0 else "[color=#e8edf4]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
 	var extra: int = 1 if not ww.player.is_empty() else 0

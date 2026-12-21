@@ -104,6 +104,15 @@ static func turned_away(w: LTWorld, n: int) -> void:
 			w.chronicle_add("All %d house lots are taken, and %s looked for a place lately and went elsewhere. Plot a new street of lots to let them in." % [taken, fam], "city", true, [])
 
 
+## Empty house lots a family could buy today.
+static func free_house_lots(w: LTWorld) -> int:
+	var n: int = 0
+	for l in w.lots:
+		if str(l["use"]) == "empty" and not bool(l.get("removed", false)) and not bool(l.get("hold", false)) and ["residential", "mixed"].has(str(l["zone"])):
+			n += 1
+	return n
+
+
 static func waiting(w: LTWorld) -> int:
 	var t: int = 0
 	for x in w.city.get("turned_away", []):
@@ -335,7 +344,7 @@ static func next_steps(w: LTWorld) -> Array:
 		]
 		for st in steps:
 			out.append({"text": st[0], "done": bool(st[1])})
-	if waiting(w) > 0:
+	if waiting(w) > 0 and free_house_lots(w) == 0:
 		out.push_front({"text": "%d %s wanted to move in lately and found no lot. Plot a new street of house lots" % [waiting(w), "family" if waiting(w) == 1 else "families"], "done": false})
 	var gm = w.city.get("milestones", {})
 	var got: Dictionary = gm if gm is Dictionary else {}
