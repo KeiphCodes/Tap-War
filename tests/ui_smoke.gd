@@ -95,5 +95,67 @@ func _init() -> void:
 	main.focus_sim(0)
 	main.focus_lot(w.lots.size() - 1)
 	hud.show_interrupt(w.chronicle.slice(maxi(0, w.chronicle.size() - 3)))
+	# Live a life: trouble at home stops Turbo even with events skipped (the Jamie case:
+	# out of work, $1,666 cash, $786 rent), and Pause stops within a day
+	var lw: LTWorld = LTWorld.new()
+	lw.new_town(20261220, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	lw.run_days(20)
+	var jamie: Dictionary = {}
+	for c in lw.citizens:
+		var hh0: Dictionary = lw.hh(int(c["household"])) if int(c["household"]) >= 0 else {}
+		if lw.is_present(c) and lw.age_years(c) >= 22 and lw.age_years(c) <= 40 and not hh0.is_empty() and str(hh0["tenure"]) == "rent" and lw.household_adults(hh0).size() == 1 and c["owns"].is_empty():
+			jamie = c
+			break
+	var jh: Dictionary = lw.hh(int(jamie["household"]))
+	LTLife.start(lw, jamie)
+	LTEconomy.leave_job(lw, jamie, "the shop cut hours")
+	LTLife.L(lw)["searching"] = false
+	lw.ledger.pay(lw.acct_p(jamie), "outside", maxi(0, lw.cash(jamie) - LTMoney.dollars(1666.0)), "test")
+	lw.ledger.pay("outside", lw.acct_p(jamie), maxi(0, LTMoney.dollars(1666.0) - lw.cash(jamie)), "test")
+	jh["rent"] = LTMoney.dollars(786.0)
+	jh["rent_late"] = 0
+	LTLife.L(lw)["cards"].clear()
+	lw.mode["stop_level"] = 0
+	lw.mode["turbo_asked"] = true
+	main.adopt_world(lw)
+	main.set_speed(5)
+	var halted_kind: String = ""
+	var late_at_halt: int = -1
+	for f in 4000:
+		main._accum = 9.0
+		await process_frame
+		if main.speed == 0:
+			var cards: Array = LTLife.L(lw)["cards"]
+			var k: String = str(cards[-1]["kind"]) if not cards.is_empty() else "none"
+			for cd0 in cards:
+				if str(cd0["kind"]) == "d_rent":
+					k = "d_rent"
+			if k == "d_rent" or int(jh["rent_late"]) >= 1:
+				halted_kind = k
+				late_at_halt = int(jh["rent_late"])
+				var ks: Array = []
+				for cd in cards:
+					ks.append(str(cd["kind"]))
+				print("cards at halt: ", ks)
+				break
+			# earlier trouble (the pantry, the power bill): take the last choice and go on
+			if not cards.is_empty():
+				LTLife.resolve(lw, int(cards[-1]["id"]), str(cards[-1]["options"][-1][0]))
+			main.set_speed(5)
+	var jamie_ok: bool = halted_kind == "d_rent" and late_at_halt == 1
+	print("life turbo stop: halted on %s with %d month(s) late on day %d" % [halted_kind, late_at_halt, lw.day])
+	if not jamie_ok:
+		push_error("Turbo did not halt at the first missed rent in Live a life")
+	main.set_speed(5)
+	main._accum = 9.0
+	await process_frame
+	main.set_speed(0)
+	var d0: int = lw.day
+	for f in 5:
+		main._accum = 9.0
+		await process_frame
+	print("pause in turbo: %d days ran after Pause" % (lw.day - d0))
+	if lw.day != d0:
+		push_error("Pause during Turbo let days keep running")
 	print("UI SMOKE OK: day %d, %d Sims inspected, %d lots, newspaper editions %d, ledger %s" % [w.day, shown, w.lots.size(), w.city["newspapers"].size(), w.ledger.audit()["ok"]])
 	quit(0)

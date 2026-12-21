@@ -30,7 +30,6 @@ var _pending_interrupt: Array = []
 var last_fast_speed: int = 3
 ## Asked each time Turbo is turned on: run through events without stopping,
 ## pausing only for decisions that need the mayor.
-var skip_events: bool = false
 var catch_up_to: int = -1        # a game day to fast forward to, for matching the real date
 var _catch_up_from: int = 0
 var _autosaved_day: int = -1
@@ -271,6 +270,8 @@ func to_title() -> void:
 func set_speed(i: int) -> void:
 	speed = clampi(i, 0, SPEEDS.size() - 1)
 	_accum = 0.0
+	# days already queued stop with the clock: Pause stops within a day
+	_pending = 0
 	if speed == 0:
 		catch_up_to = -1
 	hud.refresh_top()
@@ -414,11 +415,64 @@ func _process(delta: float) -> void:
 	else:
 		hour = view.FREEZE_HOUR
 	view.animate(delta, hour, false)
+	if _pending > 0:
+		_run_pending()
+		return
 	if _accum >= float(sp["seconds"]):
-		# on a slow machine, catch up a little instead of falling behind
-		var steps: int = mini(3, int(_accum / float(sp["seconds"])))
+		# a week or a month at a time, but run a few days per frame so the screen
+		# stays smooth and Pause or a decision stops it within a day
 		_accum = 0.0
-		_advance(int(sp["days"]) * steps)
+		_pending = int(sp["days"])
+		_important.clear()
+		_run_pending()
+
+
+var _pending: int = 0
+var _important: Array = []
+## Sim work allowed per frame before the rest of the queued days wait a frame.
+const FRAME_BUDGET_MS: int = 12
+
+
+func _run_pending() -> void:
+	var t0: int = Time.get_ticks_msec()
+	while _pending > 0:
+		_pending -= 1
+		var stops0: int = _life_stops()
+		world.tick_day()
+		for e in world.events_today:
+			if bool(e["important"]) and interrupt_kinds.get(str(e["kind"]), false):
+				_important.append(e)
+		hud.feed(world.events_today)
+		_sounds(world.events_today)
+		if _life_stops() > stops0:
+			_pending = 0
+			_stop_for([{"day": world.day, "text": "Decision for you: %s" % str(LTLife.L(world)["cards"][-1]["title"]), "kind": "life", "important": true, "refs": [LTLife.cid(world)]}])
+			return
+		if speed >= 4 and not _important.is_empty() and _should_interrupt(_important):
+			_pending = 0
+			_stop_for(_important.duplicate())
+			return
+		if Time.get_ticks_msec() - t0 >= FRAME_BUDGET_MS:
+			break
+	view.refresh_all()
+	hud.refresh_all()
+	if world.day - _autosaved_day >= AUTOSAVE_DAYS and catch_up_to < 0:
+		autosave()
+
+
+func _life_stops() -> int:
+	if not world.mode.has("life"):
+		return 0
+	return int(world.mode["life"].get("stops", 0))
+
+
+func _stop_for(events: Array) -> void:
+	view.refresh_all()
+	hud.refresh_all()
+	last_fast_speed = speed
+	speed = 0
+	_important.clear()
+	hud.show_interrupt(events)
 
 
 func _advance(days: int, quiet: bool = false) -> void:
@@ -487,8 +541,10 @@ func _should_interrupt(events: Array) -> bool:
 				return true
 			if k == "city" and (t.begins_with("Variance request") or t.begins_with("Plat request") or t.begins_with("City budget crisis")):
 				return true
-		if skip_events and speed == 5:
-			continue
+		if LTLife.is_on(world) and not LTLife.is_mayor(world):
+			# living one life: the rest of town can wait, unless it touches your household
+			if not _touches_me(e["refs"]):
+				continue
 		if k == "election" and (t.contains("won") or t.contains("lost") or t.contains("recall")):
 			return true
 		if level == 0:
@@ -508,6 +564,17 @@ func _should_interrupt(events: Array) -> bool:
 		if k in ["death", "bankruptcy", "crime", "estate"] and watched:
 			return true
 		if k == "milestone":
+			return true
+	return false
+
+
+func _touches_me(refs: Array) -> bool:
+	var me: Dictionary = LTLife.me(world)
+	if me.is_empty():
+		return false
+	for r in refs:
+		var o: Dictionary = world.cit(int(r))
+		if not o.is_empty() and int(o["household"]) == int(me["household"]):
 			return true
 	return false
 

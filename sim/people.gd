@@ -884,7 +884,13 @@ static func _pay_rent(w: LTWorld, h: Dictionary) -> void:
 		var owner: Dictionary = w.cit(int(landlord_biz["owners"][0]))
 		if not owner.is_empty() and int(owner["traits"]["kindness"]) > 65:
 			patience = 3
-	if int(h["rent_late"]) > patience:
+	if int(h["rent_late"]) == patience:
+		# written notice: pay what is owed within 30 days or leave
+		h["evict_notice"] = w.day + 30
+		for m in adults:
+			w.log_sim(m, "Got an eviction notice from %s: pay the %s owed by %s or be out." % [landlord_name, LTMoney.fmt(rent * patience), LTCalendar.short(w.day + 30)], true)
+	if int(h["rent_late"]) > patience and w.day >= int(h.get("evict_notice", w.day)):
+		h.erase("evict_notice")
 		evict(w, h, landlord_name)
 
 

@@ -237,6 +237,8 @@ static func add_card(w: LTWorld, kind: String, title: String, text: String, opti
 	var card: Dictionary = {"id": int(lf["next_card"]), "kind": kind, "title": title, "text": text, "options": options, "day": w.day, "data": data}
 	lf["next_card"] = int(lf["next_card"]) + 1
 	lf["cards"].append(card)
+	# a decision in your own life stops Fast and Turbo whatever the stop setting
+	lf["stops"] = int(lf.get("stops", 0)) + 1
 	w.chronicle_add("Decision for you: %s" % title, "life", false, [cid(w)])
 
 
@@ -1370,7 +1372,7 @@ static func owner_month(w: LTWorld, b: Dictionary, profit: int) -> void:
 	var cash: int = w.biz_cash(b)
 	var waiting: int = int(b.get("stockout_days", 0))
 	b["stockout_days"] = 0
-	if losses >= 3 or (profit < 0 and cash < LTMoney.dollars(1500.0)):
+	if profit < 0:
 		var opts: Array = [["keep", "Keep going", "Ride it out."]]
 		if b["staff"].size() > 0:
 			opts.append(["layoff", "Lay someone off", "Lower costs; it hurts them and the others notice."])
@@ -1611,6 +1613,8 @@ static func resolve_b(w: LTWorld, c: Dictionary, card: Dictionary, key: String) 
 	var d: Dictionary = card.get("data", {})
 	if str(card["kind"]).begins_with("c_"):
 		return LTLifeC.resolve_c(w, c, card, key)
+	if str(card["kind"]).begins_with("d_"):
+		return LTLifeD.resolve_d(w, c, card, key)
 	match str(card["kind"]):
 		"study":
 			c["study_effort"] = key

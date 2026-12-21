@@ -1007,6 +1007,10 @@ var turbo_card: PanelContainer
 func _ask_turbo() -> void:
 	if turbo_card != null and is_instance_valid(turbo_card):
 		turbo_card.queue_free()
+	if bool(w().mode.get("turbo_asked", false)):
+		# asked once per town; the stop setting in the Menu changes it later
+		main.set_speed(5)
+		return
 	refresh_top()
 	turbo_card = PanelContainer.new()
 	turbo_card.anchor_left = 0.5
@@ -1019,16 +1023,22 @@ func _ask_turbo() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	turbo_card.add_child(vb)
 	vb.add_child(_lbl("Turbo runs a month at a time.", 18, Color(1.0, 0.85, 0.45)))
-	vb.add_child(_lbl("Skip event notifications? With Yes, Turbo keeps going through openings, closings, storms and the news, and stops only for decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis. Everything still goes in the news and the chronicle.", 15))
+	var living: bool = LTLife.is_on(w()) and not LTLife.is_mayor(w())
+	vb.add_child(_lbl("Skip event notifications? With Yes, Turbo keeps going through openings, closings, storms and the news, and stops only for %s. Everything still goes in the news and the chronicle. You can change this later in the Menu." % ("your own life: decisions, trouble at home like rent or a lost job, and news about your family" if living else "decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis"), 15))
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_END
 	hb.add_theme_constant_override("separation", 10)
 	hb.add_child(_big(_btn("Yes, skip them", func():
-		main.skip_events = true
+		w().mode["turbo_asked"] = true
+		w().mode["stop_level"] = 0
+		refresh_menu()
 		turbo_card.queue_free()
 		main.set_speed(5))))
 	hb.add_child(_big(_btn("No, stop for events", func():
-		main.skip_events = false
+		w().mode["turbo_asked"] = true
+		if main.stop_level() == 0:
+			w().mode["stop_level"] = 1
+		refresh_menu()
 		turbo_card.queue_free()
 		main.set_speed(5))))
 	hb.add_child(_big(_btn("Cancel", func(): turbo_card.queue_free())))

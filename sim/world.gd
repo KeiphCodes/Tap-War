@@ -541,6 +541,8 @@ func log_sim(c: Dictionary, text: String, major: bool = true) -> void:
 		return
 	var h: Array = c["history"]
 	h.append({"day": day, "text": text, "major": major})
+	if mode.has("life") and int(mode["life"].get("cid", -1)) >= 0:
+		LTLifeD.on_log(self, c, text)
 	if h.size() > 160:
 		# keep the oldest major events, drop the oldest minor ones first
 		var dropped: bool = false
