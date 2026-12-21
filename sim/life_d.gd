@@ -259,3 +259,41 @@ static func resolve_d(w: LTWorld, me: Dictionary, card: Dictionary, key: String)
 			LTLife.L(w)["searching"] = true
 			return {"ok": true, "message": "You turned it down and keep looking."}
 	return {"ok": true, "message": "Done."}
+
+
+## Openings in the next towns, refreshed every two weeks: three real offers with
+## the drive figured in. The employer still decides when you apply.
+static func outside_offers(w: LTWorld, c: Dictionary) -> Array:
+	var lf: Dictionary = LTLife.L(w)
+	if w.day - int(lf.get("out_day", -999)) >= OUT_OF_TOWN_LOOK or lf.get("out_offers", []).is_empty():
+		var offers: Array = []
+		var seen: Array = []
+		for i in 6:
+			var o: Dictionary = outside_offer(w, c)
+			if seen.has(str(o["title"])):
+				continue
+			seen.append(str(o["title"]))
+			offers.append(o)
+			if offers.size() >= 3:
+				break
+		lf["out_offers"] = offers
+		lf["out_day"] = w.day
+	return lf["out_offers"]
+
+
+static func act_d(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
+	match str(a.get("do", "")):
+		"take_outside":
+			var offers: Array = outside_offers(w, c)
+			var i: int = int(a.get("idx", -1))
+			if i < 0 or i >= offers.size():
+				return {"ok": false, "message": "That opening has been filled."}
+			var o: Dictionary = offers[i]
+			# the employer looks at schooling, the record and the credit report
+			var p: float = 0.55 + float(c["education"]) * 0.003 + float(c["skills"].get(str(o["skill"]), 0)) * 0.004 - float(c["credit"]["collections"]) * 0.08 - (0.2 if LTJustice.record_count(c) > 0 else 0.0)
+			offers.remove_at(i)
+			if w.rng.randf() >= clampf(p, 0.1, 0.95):
+				w.log_sim(c, "Applied to be a %s in the next town. They hired someone else." % o["title"], false)
+				return {"ok": false, "message": "They hired someone else. Other openings come up every couple of weeks."}
+			return take_outside(w, c, o)
+	return {"ok": false, "message": "Unknown life action."}

@@ -905,7 +905,7 @@ static func act_c(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 			return start_mine(w, c, a.get("plan", {}))
 		"fdn":
 			return fdn_act(w, c, a)
-	return {"ok": false, "message": "Unknown life action."}
+	return LTLifeD.act_d(w, c, a)
 
 
 static func resolve_c(w: LTWorld, c: Dictionary, card: Dictionary, key: String) -> Dictionary:

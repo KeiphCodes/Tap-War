@@ -125,7 +125,7 @@ const REVEALS: Dictionary = {
 	"kids": "kindness", "divorce": "honesty", "effort": "discipline", "study": "discipline", "college": "ambition",
 	"drop_out": "discipline", "ged": "discipline", "activity": "sociability", "teen_job": "ambition", "apply": "ambition",
 	"search": "ambition", "quit": "risk", "raise": "ambition", "classes": "intelligence", "extra": "discipline",
-	"short": "discipline", "buy": "risk", "sell": "greed", "remodel": "ambition", "biz_start": "risk", "biz_pay": "greed",
+	"short": "discipline", "buy": "risk", "sell": "greed", "remodel": "ambition", "biz_start": "risk", "biz_pay": "greed", "biz_draw": "greed",
 	"biz_loan": "risk", "biz_trouble": "honesty", "biz_hire": "greed", "run_mayor": "ambition", "run_board": "ambition",
 	"knock": "sociability", "ad": "risk", "petition": "sociability", "sign": "kindness", "charity": "kindness",
 	"donate": "kindness", "volunteer": "kindness", "help": "kindness", "retire": "risk", "grown": "ambition",
@@ -1308,7 +1308,8 @@ static func look_at_business(w: LTWorld, c: Dictionary) -> Dictionary:
 		if bt == "landlord":
 			continue
 		var plan: Dictionary = LTEconomy._evaluate(w, c, bt)
-		if plan.is_empty():
+		if plan.is_empty() or int(plan["est_monthly"]) <= 0:
+			# a good fit makes money; anything else is still possible from Plan my own business
 			continue
 		plan["reason"] = LTEconomy.plan_reason(w, c, plan)
 		var fails: int = LTEconomy.recent_failures(w, bt)
@@ -1319,7 +1320,7 @@ static func look_at_business(w: LTWorld, c: Dictionary) -> Dictionary:
 	L(w)["plans"] = plans.slice(0, 8)
 	L(w)["plans_day"] = w.day
 	if plans.is_empty():
-		return {"ok": false, "message": "With your skills there is no kind of business you know well enough to start. Night classes can change that."}
+		return {"ok": false, "message": "Nothing you know well enough looks like it would make money here right now. Night classes can change that, or lay one out yourself with Plan my own business."}
 	return {"ok": true, "message": "You looked at %d kinds of business you could run." % mini(8, plans.size())}
 
 
@@ -1737,6 +1738,17 @@ static func act_b(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 			return start_business(w, c, int(a.get("idx", -1)))
 		"biz_pay":
 			return set_pay(w, c, bool(a.get("up", true)))
+		"biz_draw":
+			var bd: Dictionary = my_business(w, c)
+			if bd.is_empty() or str(bd["status"]) != "open":
+				return {"ok": false, "message": "You have no open business."}
+			var amt: int = int(a.get("amount", -1))
+			if amt < 0:
+				bd.erase("owner_pay")
+				return {"ok": true, "message": "You take what is left over each week, as most owners do."}
+			bd["owner_pay"] = amt
+			w.log_biz(bd, "%s set their own pay at %s a month." % [w.full_name(c), LTMoney.fmt(amt)])
+			return {"ok": true, "message": "You pay yourself %s a month, paid weekly while the account can cover it." % LTMoney.fmt(amt)}
 		"biz_close":
 			var b: Dictionary = my_business(w, c)
 			if b.is_empty():

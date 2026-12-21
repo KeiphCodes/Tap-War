@@ -48,6 +48,7 @@ func _init() -> void:
 	_life_mode_b()
 	_life_made_start()
 	_life_build()
+	_life_work_money()
 	_city_debt_limits()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
@@ -1705,6 +1706,65 @@ func _life_build() -> void:
 	var ok: bool = traits_ok and land_ok and home_ok and biz_ok and fdn_ok
 	_check("Life part c: buy land, build your own house, lay out your own business, run a charity by hand", ok,
 		"traits hidden for a baby %s, %d of %d for a child of 8; land %s (%s); house %s (%s, price list %s, bid %s, moved in %s, %d guide lines); business %s (%s); charity %s named %s, board joined %s after %d asks, treasurer %s, supper %s, second refused %s, rehoused %s (%s), policy %s" % [baby_none, kid_some, LTPeople.TRAIT_KEYS.size(), land_ok, rb["message"], home_ok, rh["message"], LTMoney.fmt(LTHomes.home_cost(LTLifeC.clean_home(spec))), picked.get("message", "none"), moved, guide.size(), biz_ok, biz_msg, rc["message"], named, joined, tries, tr2["message"], ev["message"], ev2["message"], housed, given["message"], pol["message"]], w)
+
+
+func _life_work_money() -> void:
+	# out of work: benefits count as income, the next town has openings you can
+	# take; a business plan shows the share you keep (never less than 51%), good
+	# fits all make money, and an owner can set their own pay
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var c: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 25 and w.age_years(o) <= 45 and o["owns"].is_empty() and str(o["job"]["kind"]) != "none":
+			c = o
+			break
+	LTLife.start(w, c)
+	LTEconomy.leave_job(w, c, "the plant cut a shift")
+	c["days_unemployed"] = 10
+	var ben: int = LTFinance.benefits_monthly(w, c)
+	var offers: Array = LTLifeD.outside_offers(w, c).duplicate()
+	var took: Dictionary = {"ok": false, "message": ""}
+	for i in 12:
+		if LTLifeD.outside_offers(w, c).is_empty():
+			LTLife.L(w)["out_day"] = -999
+		took = w.apply_action({"kind": "life", "do": "take_outside", "idx": 0})
+		if bool(took["ok"]):
+			break
+	var work_ok: bool = ben >= LTMoney.dollars(1500.0) and offers.size() >= 1 and bool(took["ok"]) and str(c["job"]["kind"]) == "outside" and LTFinance.benefits_monthly(w, c) == 0
+	# business money
+	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(30000.0), "inheritance")
+	c["skills"]["finance"] = 60
+	c["skills"]["management"] = 60
+	var look: Dictionary = w.apply_action({"kind": "life", "do": "biz_look"})
+	var plans: Array = LTLife.L(w).get("plans", [])
+	var all_profit: bool = true
+	var min_keep: float = 1.0
+	for p in plans:
+		if int(p["est_monthly"]) <= 0:
+			all_profit = false
+		var f: Dictionary = LTEconomy.funding_preview(w, c, p)
+		min_keep = minf(min_keep, float(f["share_kept"]))
+	var started: Dictionary = w.apply_action({"kind": "life", "do": "biz_start", "idx": 0}) if not plans.is_empty() else {"ok": false, "message": "no plans: %s" % look["message"]}
+	var b: Dictionary = LTLife.my_business(w, c)
+	var drew: bool = false
+	if not b.is_empty():
+		for i in 200:
+			if str(b["status"]) == "open":
+				break
+			w.run_days(1)
+		w.ledger.pay("outside", w.acct_b(b), LTMoney.dollars(20000.0), "test")
+		w.apply_action({"kind": "life", "do": "biz_draw", "amount": LTMoney.dollars(2000.0)})
+		w.ledger.tracked[w.acct_p(c)] = {"in": {}, "out": {}}
+		w.run_days(14)
+		var got: int = int(w.ledger.tracked[w.acct_p(c)]["in"].get("owner_draws", 0))
+		w.ledger.tracked.erase(w.acct_p(c))
+		drew = int(b.get("owner_pay", 0)) == LTMoney.dollars(2000.0) and got >= LTMoney.dollars(800.0) and got <= LTMoney.dollars(1000.0)
+	var inv: float = float(b.get("investor_share", 0.0)) if not b.is_empty() else 0.0
+	var biz_ok: bool = all_profit and min_keep >= 0.51 and bool(started["ok"]) and drew and inv <= LTEconomy.INVESTOR_MAX
+	_check("Life work and money: benefits counted, jobs in the next town, a plan you understand, pay yourself", work_ok and biz_ok,
+		"benefits %s a month, %d outside offers, took one %s (%s); %d good fits all profitable %s, least share kept %d%%, started %s (%s), investors %d%%, owner pay drawn %s" % [LTMoney.fmt(ben), offers.size(), took["ok"], took["message"], plans.size(), all_profit, int(min_keep * 100.0), started["ok"], started["message"], int(inv * 100.0), drew], w)
 
 
 func _city_debt_limits() -> void:

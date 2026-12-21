@@ -4594,11 +4594,11 @@ func _tab_life() -> void:
 	box.add_child(_btn("Follow me on the map", func(): main.follow_sim(me_id)))
 	var tiles: GridContainer = _cols(box, 4 if left_w >= 900 else 2)
 	var bills: int = LTPeople.monthly_bills(ww, h)
-	var income: int = LTFinance.monthly_income(ww, c)
+	var income: int = LTFinance.monthly_income(ww, c) + LTFinance.benefits_monthly(ww, c)
 	var owed: int = 0
 	for d in LTFinance.debts_of(ww, "p", int(c["id"])):
 		owed += int(d["balance"])
-	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Family bills a month" if ww.age_years(c) < 18 else "Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", "%s a day" % _money(int(c["job"]["daily_wage"])) if int(c["job"]["daily_wage"]) > 0 else "-"]]:
+	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Family bills a month" if ww.age_years(c) < 18 else "Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", _life_pay_text(ww, c)]]:
 		var tc: VBoxContainer = _card(tiles, "", "")
 		tc.add_child(_lbl(str(kv[0]), 12, Color("93a1b5")))
 		tc.add_child(_lbl(str(kv[1]), 17, Color("e8edf4")))
@@ -4736,6 +4736,16 @@ func _life_work(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		jb.add_child(hb)
 	if ww.age_years(c) < 18:
 		return
+	if kind != "owner" and not bool(c["retired"]):
+		var ob: VBoxContainer = _card(box, "Jobs in the next town", "About 40 miles each way. The commute costs gas and time, but the pay is real. New openings every couple of weeks.")
+		var offers: Array = LTLifeD.outside_offers(ww, c)
+		for i in offers.size():
+			var o2: Dictionary = offers[i]
+			var oi: int = i
+			var hb2: HBoxContainer = _row_text(ob, "%s, %s a day; the drive costs about %s a day. Needs %s; yours is %d." % [_cap(str(o2["title"])), _money(int(o2["wage"])), _money(int(o2["commute"])), o2["skill"], int(c["skills"].get(str(o2["skill"]), 0))])
+			hb2.add_child(_btn("Apply", func():
+				_life_act({"do": "take_outside", "idx": oi})
+				refresh_tab(), "Takes the place of the job you have now." if kind != "none" else "The employer decides from your schooling and record."))
 	var sb: VBoxContainer = _card(box, "Night classes at the county college", "%s a term, %d days, two nights a week. Paid from savings, a local scholarship if one is open, or a student loan." % [_money(LTChoices.CLASS_TUITION), LTChoices.CLASS_DAYS])
 	if not c.get("study", {}).is_empty():
 		sb.add_child(_lbl("In class: %s until %s." % [c["study"]["skill"], LTCalendar.short(int(c["study"]["until"]))], 14))
@@ -5042,6 +5052,18 @@ func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		row.add_child(_btn("Cut pay 5%", func():
 			_life_act({"do": "biz_pay", "up": false})
 			refresh_tab(), "Saves money; staff notice. Never below the minimum wage."))
+		var prow: HFlowContainer = HFlowContainer.new()
+		prow.add_theme_constant_override("h_separation", 6)
+		prow.add_child(_lbl("Pay myself: %s" % (("%s a month" % _money(int(b["owner_pay"]))) if b.has("owner_pay") else "what is left over"), 14))
+		for amt in [1000, 2000, 3000, 4500]:
+			var cents: int = LTMoney.dollars(float(amt))
+			prow.add_child(_btn("$%s" % LTGeography._thousands(amt), func():
+				_life_act({"do": "biz_draw", "amount": cents})
+				refresh_tab(), "A set monthly pay, drawn weekly while the account can cover it."))
+		prow.add_child(_btn("Leftover", func():
+			_life_act({"do": "biz_draw", "amount": -1})
+			refresh_tab(), "Take what is above a few months of costs, as most owners do."))
+		bb.add_child(prow)
 		row.add_child(_btn("Borrow $5,000", func():
 			_life_act({"do": "biz_loan"})
 			refresh_tab()))
@@ -5076,9 +5098,7 @@ func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row2.add_child(l)
 		var idx: int = i
-		row2.add_child(_btn("Start it", func():
-			_life_act({"do": "biz_start", "idx": idx})
-			refresh_all(), "The bank and family decide on money the same as for anyone."))
+		row2.add_child(_btn("Look closer", func(): _biz_confirm(p, {"do": "biz_start", "idx": idx}), "See the money, the share you keep and your pay before you sign."))
 		sb.add_child(row2)
 
 
@@ -5543,11 +5563,11 @@ func _biz_designer(d_in: Dictionary) -> void:
 	outer.add_child(br)
 	if bt != "":
 		br.add_child(_btn("Start it", func():
-			var r: Dictionary = _life_act({"do": "plan_biz", "plan": _bd})
-			if bool(r["ok"]):
-				_bd = {}
-				_life_close_shell()
-				refresh_all(), "The bank and family decide on money the same as for anyone."))
+			var pv2: Dictionary = LTLifeC.biz_preview(w(), LTLife.me(w()), _bd)
+			if not bool(pv2["ok"]):
+				show_toast(str(pv2["message"]))
+				return
+			_biz_confirm(pv2["plan"], {"do": "plan_biz", "plan": _bd.duplicate(true)}), "See the money, the share you keep and your pay before you sign."))
 	br.add_child(_btn("Close", func(): _life_close_shell()))
 
 
@@ -5649,3 +5669,55 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 	if not lg.is_empty():
 		gb.add_child(_rtl("\n".join(lg)))
 	gb.add_child(_btn("Close the charity", func(): fa.call({"what": "close"}), "What is left goes to another charity, as the law requires."))
+
+
+func _life_pay_text(ww: LTWorld, c: Dictionary) -> String:
+	if str(c["job"]["kind"]) == "owner":
+		var b: Dictionary = ww.biz(int(c["job"]["employer"]))
+		if b.has("owner_pay"):
+			return "%s a month" % _money(int(b["owner_pay"]))
+		return "from profit"
+	if int(c["job"]["daily_wage"]) > 0:
+		return "%s a day" % _money(int(c["job"]["daily_wage"]))
+	var ben: int = LTFinance.benefits_monthly(ww, c)
+	return "%s a month benefits" % _money(ben) if ben > 0 else "-"
+
+
+## Before a business is started: what it costs, who puts the money in, what the
+## founder keeps and earns, and whether the household's bills are still covered.
+func _biz_confirm(plan: Dictionary, action: Dictionary) -> void:
+	var ww: LTWorld = w()
+	var c: Dictionary = LTLife.me(ww)
+	var f: Dictionary = LTEconomy.funding_preview(ww, c, plan)
+	var outer: VBoxContainer = _life_card_shell()
+	var cfg: Dictionary = LTEconomy.tcfg(str(plan["type"]))
+	outer.add_child(_lbl("Before you sign: %s" % str(cfg.get("display", plan["type"])), 18, Color(1.0, 0.85, 0.45)))
+	var vb: VBoxContainer = _life_scroll(outer)
+	var cb: VBoxContainer = _card(vb, "What it costs: %s" % _money(int(f["total"])), str(f["costs_text"]))
+	var lines: Array = []
+	for ln in f["lines"]:
+		lines.append("%s  [b]%s[/b]" % [ln[0], _money(int(ln[1]))])
+	cb.add_child(_rtl("Who puts the money in:\n" + "\n".join(lines)))
+	if str(f["note"]) != "":
+		cb.add_child(_rtl("[color=#e8c15a]%s.[/color]" % _cap(str(f["note"]))))
+	var kb: VBoxContainer = _card(vb, "What you keep", "")
+	kb.add_child(_rtl("You would own [b]%d%%[/b] of it.%s" % [int(float(f["share_kept"]) * 100.0), "" if float(f["share_kept"]) >= 0.999 else " The investors get their share of the profit for as long as they own it."]))
+	kb.add_child(_rtl("The plan expects the business to clear about [b]%s[/b] a month once it finds its feet. Most owners can pay themselves about [b]%s[/b] a month of that, and nothing in the first months." % [_money(int(f["est_monthly"])), _money(int(f["owner_pay"]))]))
+	var hb: VBoxContainer = _card(vb, "Your household", "")
+	hb.add_child(_rtl("Bills run about [b]%s[/b] a month. Other income at home: %s.%s" % [_money(int(f["bills"])), _money(int(f["other_income"])), (" You would give up your job (%s a month)." % _money(int(f["job_now"]))) if int(f["job_now"]) > 0 else ""]))
+	if bool(f["loses"]):
+		hb.add_child(_rtl("[color=#ef6b5b]The plan expects it to lose money.[/color]"))
+	elif bool(f["covered"]):
+		hb.add_child(_rtl("[color=#7fd37f]Your pay and the household's other income would cover the bills once it is running.[/color]"))
+	else:
+		hb.add_child(_rtl("[color=#ef6b5b]Your pay and the household's other income would not cover the bills: about %s short a month. Savings would have to carry you.[/color]" % _money(int(f["bills"]) - int(f["owner_pay"]) - int(f["other_income"]))))
+	var br: HFlowContainer = HFlowContainer.new()
+	br.add_theme_constant_override("h_separation", 8)
+	outer.add_child(br)
+	br.add_child(_btn("Sign and start it", func():
+		var r: Dictionary = _life_act(action)
+		if bool(r["ok"]):
+			_bd = {}
+			_life_close_shell()
+			refresh_all()))
+	br.add_child(_btn("Not now", func(): _life_close_shell()))

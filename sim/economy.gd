@@ -560,6 +560,55 @@ static func _family_money(w: LTWorld, c: Dictionary) -> int:
 	return t
 
 
+const INVESTOR_MAX: float = 0.49
+
+
+## What starting this business would look like before anything is signed: the
+## money and who puts it in, the share the founder keeps, and their pay against
+## the household's bills. Asks the bank without a credit inquiry.
+static func funding_preview(w: LTWorld, c: Dictionary, plan: Dictionary) -> Dictionary:
+	var btype: String = str(plan["type"])
+	var cs: Dictionary = plan.get("costs", startup_costs(w, btype, bool(plan.get("home", false))))
+	var total: int = int(cs["total"])
+	var own: int = mini(maxi(0, w.cash(c) - LTMoney.dollars(1500.0)), total)
+	var grant: int = int(plan.get("grant", 0))
+	var gap: int = maxi(0, total - own - grant)
+	var lines: Array = [["Your savings", own]]
+	if grant > 0:
+		lines.append(["City grant", grant])
+	var bank: Dictionary = {}
+	var inv: int = 0
+	var share_kept: float = 1.0
+	var likely: bool = true
+	var note: String = ""
+	if gap > 0:
+		bank = LTFinance.business_offer(w, c, cs, own + grant, int(plan.get("bank_view", plan["est_monthly"])), false)
+		if bool(bank["ok"]):
+			lines.append(["%s at %.1f%%" % [str(bank["program"]).capitalize(), float(bank["rate"]) * 100.0], gap])
+		elif own + grant >= int(float(total) * 0.1) and total >= LTMoney.dollars(40000.0) and float(c["skills"]["finance"]) + float(c["skills"]["management"]) > 90.0:
+			inv = mini(gap, int(float(total) * INVESTOR_MAX))
+			share_kept = 1.0 - float(inv) / float(total)
+			lines.append(["Outside investors (for a %d%% share)" % int(float(inv) / float(total) * 100.0), inv])
+			if own + grant + inv < int(float(total) * 0.8):
+				likely = false
+				note = "still short: family or a partner would have to put in the rest"
+		else:
+			likely = false
+			note = "the bank would say no (%s), so it rests on family or a partner putting in %s" % [bank.get("reason", ""), LTMoney.fmt(gap)]
+	var est: int = int(plan["est_monthly"])
+	var pay: int = int(float(maxi(0, est)) * 0.6 * share_kept)
+	var h: Dictionary = w.hh(int(c["household"]))
+	var bills: int = LTPeople.monthly_bills(w, h)
+	var other: int = 0
+	for a in w.household_adults(h):
+		if int(a["id"]) != int(c["id"]):
+			other += LTFinance.monthly_income(w, a)
+	var job_now: int = LTFinance.monthly_income(w, c)
+	return {"total": total, "costs_text": costs_text(cs), "lines": lines, "share_kept": share_kept, "likely": likely, "note": note,
+		"est_monthly": est, "owner_pay": pay, "bills": bills, "other_income": other, "job_now": job_now,
+		"covered": pay + other >= bills, "loses": est <= 0}
+
+
 static func found_business(w: LTWorld, c: Dictionary, plan: Dictionary) -> void:
 	var btype: String = str(plan["type"])
 	var cfg: Dictionary = tcfg(btype)
@@ -655,8 +704,9 @@ static func found_business(w: LTWorld, c: Dictionary, plan: Dictionary) -> void:
 					fam += lend
 			if fam > 0:
 				sources.append("%s borrowed from family" % LTMoney.fmt(fam))
-			if w.biz_cash(b) < int(float(startup) * 0.8) and startup >= LTMoney.dollars(40000.0) and float(c["skills"]["finance"]) + float(c["skills"]["management"]) > 90.0:
-				var inv: int = startup - w.biz_cash(b)
+			if w.biz_cash(b) < int(float(startup) * 0.8) and w.biz_cash(b) >= int(float(startup) * 0.1) and startup >= LTMoney.dollars(40000.0) and float(c["skills"]["finance"]) + float(c["skills"]["management"]) > 90.0:
+				# investors want the founder's own money in it and leave them control
+				var inv: int = mini(startup - w.biz_cash(b), int(float(startup) * INVESTOR_MAX))
 				w.ledger.pay("outside", acct, inv, "outside_investment")
 				b["investor_share"] = float(inv) / float(startup)
 				sources.append("%s from outside investors for a %d%% share" % [LTMoney.fmt(inv), int(float(b["investor_share"]) * 100.0)])
@@ -1558,7 +1608,15 @@ static func _payday(w: LTWorld) -> void:
 		var monthly_need: int = int(b.get("last_month_costs", 0)) + _biz_debt_due(w, b)
 		var cushion: int = LTMoney.dollars(3000.0) + int(b["wage"]) * 5 * b["staff"].size() + int(float(monthly_need) * months)
 		var extra: int = w.biz_cash(b) - cushion
-		if extra > 0 and w.is_present(owner):
+		if b.has("owner_pay") and w.is_present(owner):
+			# the owner set their own pay: a weekly draw while the account can cover it
+			var wk: int = int(b["owner_pay"]) * 12 / 52
+			var can: int = mini(wk, maxi(0, w.biz_cash(b) - LTMoney.dollars(500.0)))
+			if can > 0:
+				w.ledger.pay(acct, w.acct_p(owner), can, "owner_draws")
+			if can < wk:
+				b["owner_pay_short"] = int(b.get("owner_pay_short", 0)) + 1
+		elif extra > 0 and w.is_present(owner):
 			var t: Dictionary = owner["traits"]
 			var share: float = 0.35 + float(t["greed"]) / 300.0 - float(t["discipline"]) / 400.0
 			var draw: int = int(float(extra) * clampf(share, 0.15, 0.7))

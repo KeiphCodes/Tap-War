@@ -434,12 +434,13 @@ static func mortgage_offer(w: LTWorld, h: Dictionary, head: Dictionary, price: i
 ## How a founder could finance a start up. equity is the founder's own money in
 ## it (savings, family gifts, grants). est_monthly is the founder's own guess of
 ## monthly profit; the bank only counts 70% of it.
-static func business_offer(w: LTWorld, c: Dictionary, cs: Dictionary, equity: int, est_monthly: int) -> Dictionary:
+static func business_offer(w: LTWorld, c: Dictionary, cs: Dictionary, equity: int, est_monthly: int, inquiry: bool = true) -> Dictionary:
 	var total: int = int(cs["total"])
 	var gap: int = maxi(0, total - equity)
 	var share: float = float(equity) / maxf(1.0, float(total))
 	var score: int = _score(w, c)
-	credit_event(w, c, "inquiry")
+	if inquiry:
+		credit_event(w, c, "inquiry")
 	if w.day - int(c["credit"]["bankruptcy_day"]) < 730:
 		return {"ok": false, "reason": "a bankruptcy less than two years old is on the record", "advice": "wait until it is two years old"}
 	var tight: float = float(w.bank["tightness"])
@@ -518,6 +519,16 @@ static func monthly_income(w: LTWorld, c: Dictionary) -> int:
 			n += 1
 		pay += maxi(0, t / maxi(1, n)) / maxi(1, b["owners"].size())
 	return pay
+
+
+## State unemployment insurance and the city's top up, by the month: paid weekly
+## to adults out of work from their second week to 26 weeks. Banks do not count
+## it as income for a loan, but the household lives on it.
+static func benefits_monthly(w: LTWorld, c: Dictionary) -> int:
+	if w.age_years(c) < 18 or bool(c["retired"]) or str(c["job"]["kind"]) != "none" or int(c["days_unemployed"]) >= 182:
+		return 0
+	var week: int = LTMoney.dollars(380.0) + int(float(LTMoney.dollars(40.0)) * LTCivic.law(w, "welfare"))
+	return week * 52 / 12
 
 
 static func personal_loan(w: LTWorld, c: Dictionary, reason: String) -> void:
