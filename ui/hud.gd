@@ -2773,6 +2773,14 @@ func _tab_city() -> void:
 	var c: Dictionary = ww.counters
 	box.add_child(_h("Town overview"))
 	box.add_child(_lbl("%s. Hover a chart to read any month." % LTCalendar.text(ww.day), 13, Color("93a1b5")))
+	var waiting: int = LTFounder.waiting(ww)
+	var free_homes: int = LTPeople.vacancy_count(ww)
+	var free_lots: int = 0
+	for l in ww.lots:
+		if str(l["use"]) == "empty" and not bool(l.get("removed", false)) and ["residential", "mixed"].has(str(l["zone"])):
+			free_lots += 1
+	var wcard: VBoxContainer = _card(box, "Room to grow", "")
+	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#ef6b5b]" if waiting > 0 else "[color=#e8edf4]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 else "")))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
 	var col: Callable = func(key: String) -> Array:

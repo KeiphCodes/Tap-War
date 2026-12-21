@@ -1411,6 +1411,13 @@ static func _monthly_migration(w: LTWorld) -> void:
 			_find_shelter(w, h0)
 	# arrivals
 	var pull: float = town_pull(w)
+	if vacancy_count(w) == 0 and pull > 0.0:
+		var looked: int = 0
+		var pl: float = clampf(pull / 100.0, 0.0, 0.9)
+		while looked < 3 and w.rng.randf() < pl:
+			looked += 1
+			pl *= 0.5
+		LTFounder.turned_away(w, looked)
 	if vacancy_count(w) > 0:
 		var arrivals: int = 0
 		var p: float = clampf(pull / 100.0, 0.0, 0.9)

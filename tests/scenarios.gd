@@ -49,6 +49,7 @@ func _init() -> void:
 	_life_made_start()
 	_life_build()
 	_life_work_money()
+	_growth_blocked()
 	_city_debt_limits()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
@@ -1765,6 +1766,22 @@ func _life_work_money() -> void:
 	var biz_ok: bool = all_profit and min_keep >= 0.51 and bool(started["ok"]) and drew and inv <= LTEconomy.INVESTOR_MAX
 	_check("Life work and money: benefits counted, jobs in the next town, a plan you understand, pay yourself", work_ok and biz_ok,
 		"benefits %s a month, %d outside offers, took one %s (%s); %d good fits all profitable %s, least share kept %d%%, started %s (%s), investors %d%%, owner pay drawn %s" % [LTMoney.fmt(ben), offers.size(), took["ok"], took["message"], plans.size(), all_profit, int(min_keep * 100.0), started["ok"], started["message"], int(inv * 100.0), drew], w)
+
+
+func _growth_blocked() -> void:
+	# families who find no lot are counted, and the mayor is told how many
+	var w: LTWorld = _town()
+	var before: int = LTFounder.waiting(w)
+	LTFounder.turned_away(w, 2)
+	LTFounder.turned_away(w, 1)
+	var told: bool = false
+	for e in w.events_today:
+		if str(e["text"]).begins_with("All ") and str(e["text"]).contains("Plot a new street"):
+			told = true
+	var steps: Array = LTFounder.next_steps(w)
+	var step: bool = not steps.is_empty() and str(steps[0]["text"]).contains("found no lot")
+	var ok: bool = LTFounder.waiting(w) == before + 3 and told and step
+	_check("Growth blocked: families turned away are counted and the mayor is told", ok, "waiting %d (was %d), news %s, next step %s" % [LTFounder.waiting(w), before, told, steps[0]["text"] if not steps.is_empty() else "none"], w)
 
 
 func _city_debt_limits() -> void:

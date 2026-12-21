@@ -80,6 +80,34 @@ static func settler_pull(w: LTWorld) -> float:
 	return pull
 
 
+## Families who wanted to move here this month and found no house lot or unit.
+## Kept for three months; the mayor hears about it when growth is blocked.
+static func turned_away(w: LTWorld, n: int) -> void:
+	var hist: Array = w.city.get("turned_away", [])
+	var month: int = w.day / 30
+	if hist.is_empty() or not (hist[-1] is Dictionary) or int(hist[-1]["m"]) != month:
+		hist.append({"m": month, "n": 0})
+	hist[-1]["n"] = int(hist[-1]["n"]) + n
+	while hist.size() > 3:
+		hist.remove_at(0)
+	w.city["turned_away"] = hist
+	if n > 0 and not bool(hist[-1].get("told", false)):
+		hist[-1]["told"] = true
+		var taken: int = 0
+		for l in w.lots:
+			if not bool(l.get("removed", false)) and ["residential", "mixed"].has(str(l["zone"])) and str(l["use"]) != "empty":
+				taken += 1
+		w.chronicle_add("All %d house lots are taken, and %d %s looked for a place this month and went elsewhere. Plot a new street of lots to let them in." % [taken, waiting(w), "family" if waiting(w) == 1 else "families"], "city", true, [])
+
+
+static func waiting(w: LTWorld) -> int:
+	var t: int = 0
+	for x in w.city.get("turned_away", []):
+		if x is Dictionary and w.day / 30 - int(x["m"]) < 3:
+			t += int(x["n"])
+	return t
+
+
 static func _settlers(w: LTWorld) -> void:
 	var p: float = clampf(settler_pull(w) / 100.0, 0.05, 0.9)
 	# a finished house for sale is the quickest way in: a family may buy one outright
@@ -96,7 +124,13 @@ static func _settlers(w: LTWorld) -> void:
 	# families look at the cheapest lots first
 	lots.sort_custom(func(a, b): return _lot_price(w, a) < _lot_price(w, b) or (_lot_price(w, a) == _lot_price(w, b) and int(a["id"]) < int(b["id"])))
 	if lots.is_empty():
+		# families came looking and found no lot: count them and tell the mayor
+		var looked: int = 0
+		while looked < 3 and w.rng.randf() < p:
+			looked += 1
+		turned_away(w, looked)
 		return
+	turned_away(w, 0)
 	var bought: int = 0
 	while bought < 3 and not lots.is_empty() and w.rng.randf() < p:
 		var l: Dictionary = lots.pop_front()
@@ -297,6 +331,8 @@ static func next_steps(w: LTWorld) -> Array:
 		]
 		for st in steps:
 			out.append({"text": st[0], "done": bool(st[1])})
+	if waiting(w) > 0:
+		out.push_front({"text": "%d %s wanted to move in lately and found no lot. Plot a new street of house lots" % [waiting(w), "family" if waiting(w) == 1 else "families"], "done": false})
 	var gm = w.city.get("milestones", {})
 	var got: Dictionary = gm if gm is Dictionary else {}
 	for m in MILESTONES:
