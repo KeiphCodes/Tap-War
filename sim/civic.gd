@@ -1203,7 +1203,7 @@ static func law_estimate(w: LTWorld, key: String, value: float) -> Dictionary:
 			var below: int = 0
 			var extra: int = 0
 			for c in w.citizens:
-				if w.is_present(c) and ["business", "city"].has(str(c["job"]["kind"])) and int(c["job"]["daily_wage"]) < daily_new:
+				if w.is_present(c) and ["business", "city", "nonprofit"].has(str(c["job"]["kind"])) and int(c["job"]["daily_wage"]) < daily_new:
 					below += 1
 					extra += (daily_new - int(c["job"]["daily_wage"])) * 260
 			hits = "%d local workers would get a raise, costing their employers about %s a year. Thin margin businesses may cut staff or raise prices. Outside jobs are not affected." % [below, LTMoney.fmt(extra)]
@@ -1354,7 +1354,7 @@ static func set_law(w: LTWorld, key: String, value) -> Dictionary:
 		w.city["laws"][key] = int(v)
 		# existing local wages below the new floor go up, the owner pays it
 		for c in w.citizens:
-			if w.is_present(c) and ["business", "city"].has(str(c["job"]["kind"])) and int(c["job"]["daily_wage"]) < int(v) * 8:
+			if w.is_present(c) and ["business", "city", "nonprofit"].has(str(c["job"]["kind"])) and int(c["job"]["daily_wage"]) < int(v) * 8:
 				c["job"]["daily_wage"] = int(v) * 8
 				w.log_sim(c, "Got a raise to %s a day because the city raised the minimum wage." % LTMoney.fmt(int(v) * 8), true)
 		for b in w.businesses:
@@ -1659,7 +1659,10 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 		if int(ed["day"]) == day and str(ed.get("editorial", "")) != "":
 			out["editorial"] = str(ed["editorial"])
 	# job listings, the way the paper runs them: who is hiring, for what, at what pay
-	var jobs: Array = _job_listings(w)
+	var jobs: Array = []
+	for nt in LTNonprofit.openings_text(w):
+		jobs.append(_story({"text": nt, "kind": "jobs", "refs": [], "important": false}))
+	jobs.append_array(_job_listings(w))
 	if not jobs.is_empty():
 		out["sections"].append(["Help Wanted", jobs.slice(0, 8)])
 	var county: Array = _county_jobs(w, day)

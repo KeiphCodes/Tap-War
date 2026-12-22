@@ -49,6 +49,7 @@ func _init() -> void:
 	_life_made_start()
 	_life_build()
 	_life_work_money()
+	_life_nonprofit()
 	_growth_blocked()
 	_city_debt_limits()
 	_property_lines_and_bank()
@@ -1842,3 +1843,66 @@ func _city_debt_limits() -> void:
 			doctor = true
 	var ok: bool = not bool(big["ok"]) and bool(small["ok"]) and by_law and owed <= cap + LTMoney.dollars(1000.0) and not doctor and a.ledger.bal("city") < LTMoney.dollars(1500000.0)
 	_check("City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size", ok, "$5M asked: %s Small loan: %s Room now %s. Sim mayor town after 2 years: %d people, owes %s of a %s limit, cash %s, doctor on payroll %s." % [big["message"], small["message"], LTMoney.fmt(most), a.residents(), LTMoney.fmt(owed), LTMoney.fmt(cap), LTMoney.fmt(a.ledger.bal("city")), doctor], w)
+
+
+func _life_nonprofit() -> void:
+	# the player founds a staffed nonprofit: the board sets their pay (and refuses
+	# too much), they take the director's job, rent a warehouse, hire staff, run a
+	# county program, apply for grants; payroll, the 990 and the paper follow
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+	w.run_days(20)
+	var c: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 30 and w.age_years(o) <= 50 and int(o["household"]) >= 0 and o["owns"].is_empty() and str(o["job"]["kind"]) != "owner":
+			c = o
+			break
+	LTLife.start(w, c)
+	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(20000.0), "test")
+	var bad: Dictionary = w.apply_action({"kind": "life", "do": "found_org", "name": "Prairie Food Bank", "mission": "x", "cause": "food"})
+	var r: Dictionary = w.apply_action({"kind": "life", "do": "found_org", "name": "Prairie Food Bank", "mission": "No family in the county goes hungry at the end of the month.", "cause": "food"})
+	var f: Dictionary = LTLifeC.my_fund(w, c)
+	var founded: bool = bool(r["ok"]) and not bool(bad["ok"]) and LTNonprofit.is_org(f)
+	# seed money: a founding gift from a donor, as most start-ups get
+	LTFoundations._donate(w, f, "outside", LTMoney.dollars(60000.0), -1)
+	var greedy: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_pay", "amount": LTMoney.dollars(250000.0)})
+	var pay: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_pay", "amount": LTMoney.dollars(35000.0)})
+	var take: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_take_job"})
+	var holds: bool = str(c["job"]["kind"]) == "nonprofit" and str(c["job"]["title"]) == "executive director"
+	var space: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_space", "space": "warehouse"})
+	var post: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_post", "role": "driver", "wage": 13600})
+	var hired: bool = false
+	var tries: int = 0
+	while not hired and tries < 12:
+		tries += 1
+		var apps: Array = LTNonprofit.applicants(w, f, 0)
+		if apps.is_empty():
+			break
+		var h: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_hire", "idx": 0, "cid": int(apps[tries % apps.size()]["cid"])})
+		hired = bool(h["ok"])
+	var paper_ad: bool = false
+	w.apply_action({"kind": "life", "do": "fdn", "what": "org_post", "role": "case", "wage": 16000})
+	# the opening runs in the next edition's Help Wanted
+	for st in LTCivic._build_paper(w, w.day, false)["sections"]:
+		for it in st[1]:
+			if str(it["text"]).contains("Prairie Food Bank"):
+				paper_ad = true
+	w.apply_action({"kind": "life", "do": "fdn", "what": "org_unpost", "idx": 0})
+	w.apply_action({"kind": "life", "do": "fdn", "what": "org_county", "amount": LTMoney.dollars(3000.0)})
+	var cash0: int = w.cash(c)
+	var staff_id: int = int(f["staff"][0]["cid"]) if not f["staff"].is_empty() else -1
+	var staff_cash0: int = w.cash(w.cit(staff_id)) if staff_id >= 0 else 0
+	for i in 90:
+		w.run_days(1)
+		_answer_cards(w)
+	var paid_me: bool = w.cash(c) > cash0 and int(f["yr"]["ceo"]) > 0
+	var paid_staff: bool = staff_id >= 0 and int(f["yr"]["wages"]) > int(f["yr"]["ceo"])
+	var served: bool = int(f["served"]) > 0 and int(f["yr"]["program"]) > 0
+	# grants wait for the IRS letter
+	f["status"] = "exempt"
+	var g: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_grant", "grant": "ncf"})
+	var g2: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_grant", "grant": "coc"})
+	var lay: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_lay_off", "cid": staff_id}) if staff_id >= 0 else {"ok": false}
+	var raise: Dictionary = w.apply_action({"kind": "life", "do": "raise"})
+	var ok: bool = founded and not bool(greedy["ok"]) and bool(pay["ok"]) and bool(take["ok"]) and holds and bool(space["ok"]) and bool(post["ok"]) and hired and paper_ad and paid_me and paid_staff and served and bool(g["ok"]) and not bool(g2["ok"]) and bool(lay["ok"]) and not bool(raise["ok"])
+	_check("Life: found and run a nonprofit as its paid director, with staff, programs and grants", ok, "founded %s (%s), bad mission refused %s, greedy pay refused %s (%s), pay %s, took job %s holds %s, warehouse %s, post %s, hired %s in %d tries, in the paper %s, paid me %s (%s this year), paid staff %s, served %d families, program %s, ncf grant %s, coc refused %s (%s), lay off %s, raise refused %s (%s), ratio %d%%" % [founded, r["message"], not bool(bad["ok"]), not bool(greedy["ok"]), greedy["message"], pay["ok"], take["ok"], holds, space["ok"], post["ok"], hired, tries, paper_ad, paid_me, LTMoney.fmt(int(f["yr"]["ceo"])), paid_staff, int(f["served"]), LTMoney.fmt(int(f["yr"]["program"])), g["ok"], not bool(g2["ok"]), g2["message"], lay["ok"], not bool(raise["ok"]), raise["message"], int(LTNonprofit.program_ratio(f["yr"]) * 100.0)], w)

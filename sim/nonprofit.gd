@@ -1,0 +1,682 @@
+class_name LTNonprofit
+## A nonprofit organization the player founds and runs as its paid executive
+## director: a mission of their own, a board, an office or a warehouse, paid
+## staff, programs in town and across the county, and money from donors, events
+## and grants. It works like a business with one difference the law cares about:
+## nothing is left over for an owner. Whatever comes in goes to the mission, to
+## reasonable pay for the people doing the work, and to the bills.
+##
+## How it works, as with a real regional charity (a food bank, a housing
+## program, a free clinic fund):
+## - Founding: articles with the State of Northland ($30) and the full IRS Form
+##   1023 ($600), since a staffed charity expects more than $50,000 a year.
+## - Pay: the board sets the director's salary. The IRS allows "reasonable
+##   compensation", what similar charities of similar size pay; more than that
+##   is an excess benefit, so the board will not approve it. Small charity
+##   directors earn about $45,000 to $75,000.
+## - Staff: program coordinators, case managers, drivers, a development
+##   director who raises money, a bookkeeper. Payroll taxes and workers comp
+##   add about 9% to wages.
+## - Space: work from home at first, rent an office, or a warehouse, which a
+##   food program needs to take in bulk and rescued food (a food bank turns
+##   one dollar into several dollars of groceries).
+## - Money in: neighbors, a regional donor list that grows with the work,
+##   a year end appeal, events, and grants (state contracts, FEMA's Emergency
+##   Food and Shelter Program, HUD's Continuum of Care, private foundations).
+## - The public record: the yearly Form 990 shows revenue, what share went to
+##   programs, and the director's pay. Donors and grant makers read it.
+
+const STATE_FEE: int = 3000
+const IRS_FEE: int = 60000
+const PAYROLL_LOAD: float = 0.09      # employer FICA 7.65% plus workers comp
+const INSURANCE: int = 25000          # general liability and directors and officers, a month once staffed
+const ADMIN_SPLIT: Dictionary = {"program": 0.55, "admin": 0.3, "fund": 0.15}
+
+const SPACES: Dictionary = {
+	"home": {"label": "Work from home", "rent": 0, "staff": 2, "text": "Free. Room for you and two staff at most."},
+	"office": {"label": "Rent an office", "rent": 75000, "staff": 6, "text": "$750 a month. Room for six staff."},
+	"warehouse": {"label": "Rent a warehouse", "rent": 220000, "staff": 20, "text": "$2,200 a month. Dock, cooler and shelving: a food program stretches each dollar about two and a half times."},
+}
+
+## Roles a small charity hires for. Pay is a day of 8 hours, in cents.
+const ROLES: Dictionary = {
+	"program": {"title": "program coordinator", "skill": "management", "wage": 15200, "kind": "program", "text": "Runs the program day to day. Each one lets the charity deliver about $8,000 more a month."},
+	"case": {"title": "case manager", "skill": "medicine", "wage": 16000, "kind": "program", "text": "Works with families one by one. Each one lets the charity deliver about $8,000 more a month."},
+	"driver": {"title": "driver and warehouse worker", "skill": "logistics", "wage": 13600, "kind": "program", "text": "Moves food and supplies. Each one lets the charity deliver about $5,000 more a month."},
+	"development": {"title": "development director", "skill": "finance", "wage": 20000, "kind": "fund", "text": "Raises money: donors, the year end appeal, grant writing. Pays for itself in a year or two, if good."},
+	"bookkeeper": {"title": "bookkeeper", "skill": "finance", "wage": 14400, "kind": "admin", "text": "Keeps the books and files on time. Grant makers like a clean audit."},
+}
+const DELIVERY: Dictionary = {"program": 800000, "case": 800000, "driver": 500000}
+
+## Grants a charity like this can apply for. Amounts are a year.
+const GRANTS: Dictionary = {
+	"ncf": {"label": "Northland Community Foundation", "causes": [], "min": 200000, "max": 1000000, "months": 1, "chance": 0.35, "needs_staff": 0, "needs_years": 0, "text": "Small grants for local charities. Once a year."},
+	"efsp": {"label": "Emergency Food and Shelter Program (FEMA, through the county board)", "causes": ["food", "homeless"], "min": 500000, "max": 2500000, "months": 12, "chance": 0.45, "needs_staff": 1, "needs_years": 1, "text": "Federal money for meals, shelter and one month's rent. Needs a year of operating."},
+	"state": {"label": "Northland Department of Human Services contract", "causes": ["food", "homeless", "medical"], "min": 3000000, "max": 12000000, "months": 12, "chance": 0.3, "needs_staff": 2, "needs_years": 1, "text": "A state contract to serve the county. Needs two staff, clean filings, and most of the money going to programs."},
+	"coc": {"label": "HUD Continuum of Care (through the county)", "causes": ["homeless"], "min": 4000000, "max": 15000000, "months": 12, "chance": 0.3, "needs_staff": 2, "needs_years": 2, "text": "Federal housing money for rapid rehousing. Needs a case manager and two years of record."},
+	"disaster": {"label": "Northland disaster recovery fund", "causes": ["disaster"], "min": 1000000, "max": 5000000, "months": 1, "chance": 0.4, "needs_staff": 0, "needs_years": 0, "text": "State money after a declared storm."},
+	"family": {"label": "A family foundation in the state", "causes": [], "min": 1000000, "max": 5000000, "months": 12, "chance": 0.2, "needs_staff": 1, "needs_years": 1, "text": "Competitive. A development director and a good record help a lot."},
+}
+
+
+static func is_org(f: Dictionary) -> bool:
+	return bool(f.get("org", false))
+
+
+static func acct(f: Dictionary) -> String:
+	return LTFoundations.acct(f)
+
+
+# ---------------------------------------------------------------- founding
+
+static func found_org(w: LTWorld, c: Dictionary, cause: String, fname: String, mission: String) -> Dictionary:
+	if w.age_years(c) < 18:
+		return {"ok": false, "message": "A charity needs an adult to sign its papers."}
+	if not LTLifeC.my_fund(w, c).is_empty():
+		return {"ok": false, "message": "You already run a charity."}
+	if not LTFoundations.CAUSES.has(cause):
+		return {"ok": false, "message": "Pick what the work will be."}
+	if mission.strip_edges().length() < 8:
+		return {"ok": false, "message": "Write the mission in a sentence: what need you see, and what you will do about it."}
+	if fname.strip_edges().length() < 3:
+		return {"ok": false, "message": "Give it a name."}
+	if w.cash(c) < STATE_FEE + IRS_FEE + LTMoney.dollars(200.0):
+		return {"ok": false, "message": "The state and IRS filings cost %s and you have %s." % [LTMoney.fmt(STATE_FEE + IRS_FEE), LTMoney.fmt(w.cash(c))]}
+	var f: Dictionary = LTFoundations.found(w, c, cause, fname.strip_edges().substr(0, 40))
+	# found() charged the volunteer fund's fees; a staffed charity files the full 1023
+	var extra: int = IRS_FEE - (LTFoundations.IRS_FULL_FEE if str(f["irs_form"]) == "1023" else LTFoundations.IRS_EZ_FEE)
+	if extra > 0:
+		w.ledger.pay(w.acct_p(c), "outside", extra, "charity_fees")
+	f["irs_form"] = "1023"
+	f["org"] = true
+	f["mission"] = mission.strip_edges().substr(0, 160)
+	f["space"] = "home"
+	f["staff"] = []           # [{cid, role, wage, since}]
+	f["openings"] = []        # [{role, wage, posted}]
+	f["ceo_salary"] = 0       # a year, cents, as the board approved it
+	f["ceo_pay_day"] = -1
+	f["county_budget"] = 0
+	f["reputation"] = 0.35
+	f["region_donors"] = 0
+	f["grants"] = {}          # key -> {applied, due, award, months_left, monthly, last}
+	f["yr"] = _new_year()
+	f["yr"]["start"] = w.day
+	f["last_yr"] = {}
+	f["served"] = 0
+	f["meals"] = 0
+	_flog(w, f, "Mission: %s" % f["mission"])
+	w.log_sim(c, "Founded %s as a nonprofit organization. Mission: %s" % [f["name"], f["mission"]], true)
+	return {"ok": true, "message": "You founded %s. Next: ask the board to set your pay, find a space, and hire when the money is there." % f["name"]}
+
+
+static func _new_year() -> Dictionary:
+	return {"gifts": 0, "region": 0, "grants": 0, "events": 0, "program": 0, "admin": 0, "fund": 0, "ceo": 0, "wages": 0, "start": 0}
+
+
+static func _flog(w: LTWorld, f: Dictionary, text: String) -> void:
+	LTFoundations._log(w, f, text)
+
+
+static func _spend(w: LTWorld, f: Dictionary, to: String, amount: int, cat: String, bucket: String) -> int:
+	if amount <= 0:
+		return 0
+	var paid: int = w.ledger.pay(acct(f), to, amount, cat)
+	f["yr"][bucket] = int(f["yr"][bucket]) + paid
+	return paid
+
+
+## Money that came in this year, and the last twelve months, for the board's pay rule.
+static func revenue_12m(f: Dictionary) -> int:
+	var y: Dictionary = f["yr"]
+	var now: int = int(y["gifts"]) + int(y["region"]) + int(y["grants"]) + int(y["events"])
+	var ly: Dictionary = f.get("last_yr", {})
+	if ly.is_empty():
+		return now
+	var last: int = int(ly["gifts"]) + int(ly["region"]) + int(ly["grants"]) + int(ly["events"])
+	return maxi(now, last)
+
+
+static func expenses(y: Dictionary) -> int:
+	return int(y["program"]) + int(y["admin"]) + int(y["fund"])
+
+
+## Share of spending that went to the mission itself. Donors look for 65% or more.
+static func program_ratio(y: Dictionary) -> float:
+	var e: int = expenses(y)
+	return 1.0 if e <= 0 else float(y["program"]) / float(e)
+
+
+# ---------------------------------------------------------------- the director's pay
+
+## What the board will approve: what similar charities of this size pay. Higher
+## is an excess benefit under IRS rules, and the board's members are on the hook.
+static func pay_ceiling(w: LTWorld, f: Dictionary) -> int:
+	var rev: int = revenue_12m(f)
+	var cap: int = LTMoney.dollars(32000.0) + int(float(rev) * 0.15)
+	cap = mini(cap, LTMoney.dollars(165000.0))
+	# a young charity with little coming in cannot promise much
+	cap = mini(cap, maxi(LTMoney.dollars(32000.0), int(float(rev) * 0.6)))
+	return cap
+
+
+static func set_my_pay(w: LTWorld, c: Dictionary, f: Dictionary, salary: int) -> Dictionary:
+	salary = clampi(salary, 0, LTMoney.dollars(250000.0))
+	var cap: int = pay_ceiling(w, f)
+	if salary > cap:
+		_flog(w, f, "The board turned down a director's salary of %s. Similar charities this size pay up to about %s." % [LTMoney.fmt(salary), LTMoney.fmt(cap)])
+		return {"ok": false, "message": "The board said no. With %s coming in a year, similar charities pay their director up to about %s; more would be an excess benefit the IRS can tax and the board members answer for." % [LTMoney.fmt(revenue_12m(f)), LTMoney.fmt(cap)]}
+	if salary > int(f["ceo_salary"]) and int(f["ceo_salary"]) > 0 and w.day - int(f["ceo_pay_day"]) < 330:
+		return {"ok": false, "message": "The board reviews pay once a year. Ask again after %s." % LTCalendar.short(int(f["ceo_pay_day"]) + 330)}
+	var month_bill: int = int(float(salary) / 12.0 * (1.0 + PAYROLL_LOAD)) + _staff_month(f)
+	if salary > 0 and w.ledger.bal(acct(f)) < month_bill * 2:
+		return {"ok": false, "message": "The board wants two months of payroll in the bank before it adds a salary: about %s. The charity has %s." % [LTMoney.fmt(month_bill * 2), LTMoney.fmt(w.ledger.bal(acct(f)))]}
+	f["ceo_salary"] = salary
+	f["ceo_pay_day"] = w.day
+	if salary <= 0:
+		_flog(w, f, "%s serves as director without pay." % w.full_name(c))
+		if str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"]):
+			LTPeople.clear_job(w, c)
+		return {"ok": true, "message": "You will run it as a volunteer."}
+	_flog(w, f, "The board set the executive director's salary at %s a year." % LTMoney.fmt(salary))
+	if str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"]):
+		c["job"]["daily_wage"] = salary / 260
+		return {"ok": true, "message": "The board approved %s a year." % LTMoney.fmt(salary)}
+	return {"ok": true, "message": "The board approved %s a year. Take the job full time to start drawing it." % LTMoney.fmt(salary)}
+
+
+static func take_job(w: LTWorld, c: Dictionary, f: Dictionary) -> Dictionary:
+	if int(f["ceo_salary"]) <= 0:
+		return {"ok": false, "message": "The board has not set a salary yet."}
+	if str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"]):
+		return {"ok": false, "message": "You already work there full time."}
+	if not c["owns"].is_empty() or str(c["job"]["kind"]) == "owner":
+		return {"ok": false, "message": "Running a business and a charity full time is two jobs. Sell or close the business first, or run the charity unpaid."}
+	if str(c["job"]["kind"]) != "none":
+		LTEconomy.leave_job(w, c, "to run %s full time" % f["name"])
+	LTPeople.set_job(w, c, "nonprofit", int(f["id"]), "executive director", int(f["ceo_salary"]) / 260, "management")
+	c["retired"] = false
+	_flog(w, f, "%s became the full time executive director." % w.full_name(c))
+	w.log_sim(c, "Became the full time executive director of %s at %s a year." % [f["name"], LTMoney.fmt(int(f["ceo_salary"]))], true)
+	return {"ok": true, "message": "You are the executive director of %s now, at %s a year." % [f["name"], LTMoney.fmt(int(f["ceo_salary"]))]}
+
+
+# ---------------------------------------------------------------- staff
+
+static func _staff_month(f: Dictionary) -> int:
+	var t: int = 0
+	for s in f.get("staff", []):
+		t += int(float(int(s["wage"])) * 21.7 * (1.0 + PAYROLL_LOAD))
+	return t
+
+
+static func staff_room(f: Dictionary) -> int:
+	return int(SPACES[str(f["space"])]["staff"])
+
+
+static func post_job(w: LTWorld, f: Dictionary, role: String, wage: int) -> Dictionary:
+	if not ROLES.has(role):
+		return {"ok": false, "message": "Pick a role."}
+	if f["staff"].size() + f["openings"].size() >= staff_room(f):
+		return {"ok": false, "message": "%s has room for %d staff. Rent a bigger space first." % [SPACES[str(f["space"])]["label"], staff_room(f)]}
+	var minw: int = LTCivic.min_daily_wage(w)
+	wage = maxi(wage, minw)
+	if wage > int(ROLES[role]["wage"]) * 2:
+		return {"ok": false, "message": "That is twice what the job pays around here. The board would not approve it."}
+	f["openings"].append({"role": role, "wage": wage, "posted": w.day})
+	_flog(w, f, "Posted an opening for a %s at $%.2f an hour." % [ROLES[role]["title"], float(wage) / 800.0])
+	return {"ok": true, "message": "Posted: %s at $%.2f an hour. It runs in the paper's Help Wanted; pick from who applies." % [ROLES[role]["title"], float(wage) / 800.0]}
+
+
+## Who would apply for an opening: adults in town with the skill, out of work or paid less.
+static func applicants(w: LTWorld, f: Dictionary, idx: int) -> Array:
+	var out: Array = []
+	if idx < 0 or idx >= f["openings"].size():
+		return out
+	var op: Dictionary = f["openings"][idx]
+	var role: Dictionary = ROLES[str(op["role"])]
+	for c in w.citizens:
+		if not w.is_present(c) or w.age_years(c) < 18 or bool(c["retired"]) or LTLife.plays(w, c) or LTJustice.in_jail(w, c):
+			continue
+		var kind: String = str(c["job"]["kind"])
+		if kind == "owner" or kind == "nonprofit":
+			continue
+		if kind != "none" and int(c["job"]["daily_wage"]) >= int(op["wage"]):
+			continue
+		var sk: float = float(c["skills"].get(str(role["skill"]), 0.0))
+		out.append({"cid": int(c["id"]), "skill": sk, "now": kind, "score": sk + (12.0 if kind == "none" else 0.0) - float(LTJustice.record_count(c)) * 15.0})
+	out.sort_custom(func(a, b): return float(a["score"]) > float(b["score"]))
+	return out.slice(0, 6)
+
+
+static func hire(w: LTWorld, c: Dictionary, f: Dictionary, idx: int, cid: int) -> Dictionary:
+	if idx < 0 or idx >= f["openings"].size():
+		return {"ok": false, "message": "That opening is gone."}
+	var op: Dictionary = f["openings"][idx]
+	var s: Dictionary = w.cit(cid)
+	var ok_app: bool = false
+	for ap in applicants(w, f, idx):
+		if int(ap["cid"]) == cid:
+			ok_app = true
+	if not ok_app:
+		return {"ok": false, "message": "They are not looking for this job now."}
+	var role: Dictionary = ROLES[str(op["role"])]
+	var yes: float = 0.92
+	if str(s["job"]["kind"]) != "none":
+		var gain: float = float(int(op["wage"]) - int(s["job"]["daily_wage"])) / float(maxi(1, int(s["job"]["daily_wage"])))
+		yes = clampf(0.35 + gain * 3.0 + float(s["traits"]["kindness"]) / 300.0, 0.1, 0.9)
+	if w.rng.randf() >= yes:
+		w.log_sim(c, "Offered %s the %s job at %s. They said no." % [w.full_name(s), role["title"], f["name"]], false)
+		return {"ok": false, "message": "%s said no: they will stay where they are for now." % s["first_name"]}
+	if str(s["job"]["kind"]) != "none":
+		LTEconomy.leave_job(w, s, "took a job at %s" % f["name"])
+	LTPeople.set_job(w, s, "nonprofit", int(f["id"]), str(role["title"]), int(op["wage"]), str(role["skill"]))
+	f["staff"].append({"cid": cid, "role": str(op["role"]), "wage": int(op["wage"]), "since": w.day})
+	f["openings"].remove_at(idx)
+	_flog(w, f, "Hired %s as %s." % [w.full_name(s), role["title"]])
+	w.log_sim(s, "Hired by %s as %s at $%.2f an hour." % [f["name"], role["title"], float(int(op["wage"])) / 800.0], true)
+	LTPeople.relate_event(w, s, c, "employer", 8.0, 6.0)
+	return {"ok": true, "message": "%s starts Monday as %s." % [s["first_name"], role["title"]]}
+
+
+static func lay_off(w: LTWorld, f: Dictionary, cid: int, why: String) -> Dictionary:
+	for i in f["staff"].size():
+		if int(f["staff"][i]["cid"]) == cid:
+			var s: Dictionary = w.cit(cid)
+			f["staff"].remove_at(i)
+			if str(s["job"]["kind"]) == "nonprofit" and int(s["job"]["employer"]) == int(f["id"]):
+				LTPeople.clear_job(w, s)
+			w.counters["layoffs"] = int(w.counters["layoffs"]) + 1
+			w.log_sim(s, "Laid off from %s. Reason given: %s." % [f["name"], why], true)
+			_flog(w, f, "Laid off %s. Reason: %s." % [w.full_name(s), why])
+			var me: Dictionary = w.cit(int(f["founder"]))
+			if not me.is_empty():
+				LTPeople.relate_event(w, s, me, "employer", -15.0, -10.0)
+			return {"ok": true, "message": "%s is laid off." % s["first_name"]}
+	return {"ok": false, "message": "They do not work there."}
+
+
+## Called when a staff member quits or leaves town on their own.
+static func staff_left(w: LTWorld, c: Dictionary) -> void:
+	var f: Dictionary = LTFoundations.get_f(w, int(c["job"]["employer"]))
+	if f.is_empty() or not is_org(f):
+		return
+	for i in f["staff"].size():
+		if int(f["staff"][i]["cid"]) == int(c["id"]):
+			f["staff"].remove_at(i)
+			_flog(w, f, "%s left the staff." % w.full_name(c))
+			return
+
+
+# ---------------------------------------------------------------- weekly payroll
+
+static func payday(w: LTWorld) -> void:
+	for f in LTFoundations.list(w):
+		if not is_org(f) or not LTFoundations.is_active(f):
+			continue
+		var fid: int = int(f["id"])
+		for s in f["staff"].duplicate():
+			var p: Dictionary = w.cit(int(s["cid"]))
+			if not w.is_present(p) or str(p["job"]["kind"]) != "nonprofit" or int(p["job"]["employer"]) != fid:
+				f["staff"].erase(s)
+				continue
+			_pay(w, f, p, int(s["wage"]) * 5, str(ROLES[str(s["role"])]["kind"]))
+		var me: Dictionary = w.cit(int(f["founder"]))
+		if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == fid:
+			var week: int = int(f["ceo_salary"]) / 52
+			var got: int = 0
+			for k in ADMIN_SPLIT:
+				got += _pay(w, f, me, int(float(week) * float(ADMIN_SPLIT[k])), str(k))
+			f["yr"]["ceo"] = int(f["yr"]["ceo"]) + got
+
+
+static func _pay(w: LTWorld, f: Dictionary, p: Dictionary, due: int, bucket: String) -> int:
+	var load: int = int(float(due) * PAYROLL_LOAD)
+	var paid: int = _spend(w, f, w.acct_p(p), due, "charity_wages", bucket)
+	_spend(w, f, "outside", mini(load, w.ledger.bal(acct(f))), "payroll_tax", bucket)
+	f["yr"]["wages"] = int(f["yr"]["wages"]) + paid
+	w.ledger.pay(w.acct_p(p), "city", int(float(paid) * LTCivic.income_tax_rate(w)), "income_tax")
+	if paid < due:
+		w.log_sim(p, "Paycheck from %s came up short: %s of %s." % [f["name"], LTMoney.fmt(paid), LTMoney.fmt(due)], true)
+		f["short_pay"] = int(f.get("short_pay", 0)) + 1
+		if not LTLife.plays(w, p) and (float(p["traits"]["discipline"]) < 70.0 or int(f["short_pay"]) > 2):
+			LTEconomy.leave_job(w, p, "the paychecks stopped coming in full")
+	return paid
+
+
+# ---------------------------------------------------------------- the monthly round
+
+static func monthly(w: LTWorld, f: Dictionary) -> void:
+	var played: bool = LTFoundations.played(w, f)
+	# rent and insurance
+	var rent: int = int(SPACES[str(f["space"])]["rent"])
+	if rent > 0:
+		var to_prog: int = int(float(rent) * (0.7 if str(f["space"]) == "warehouse" else 0.4))
+		_spend(w, f, "outside", to_prog, "charity_rent", "program")
+		_spend(w, f, "outside", rent - to_prog, "charity_rent", "admin")
+	if not f["staff"].is_empty() or int(f["ceo_salary"]) > 0:
+		_spend(w, f, "outside", INSURANCE, "charity_costs", "admin")
+	_region_giving(w, f)
+	_grant_payments(w, f)
+	_county_program(w, f)
+	# openings nobody filled go stale
+	for op in f["openings"].duplicate():
+		if w.day - int(op["posted"]) > 120:
+			f["openings"].erase(op)
+	# a charity whose director is gone: the board keeps what it can afford
+	if not played and not f["staff"].is_empty() and w.ledger.bal(acct(f)) < _staff_month(f):
+		var last: Dictionary = f["staff"][-1]
+		lay_off(w, f, int(last["cid"]), "the money ran short")
+	# reputation: the work done, the share to programs, the filings
+	var y: Dictionary = f["yr"]
+	var rep: float = float(f["reputation"])
+	var target: float = 0.3 + clampf(float(f["served"]) / 400.0, 0.0, 0.3) + (0.2 if program_ratio(y) >= 0.75 else (0.0 if program_ratio(y) >= 0.6 else -0.2)) + (0.1 if int(f["filings_missed"]) == 0 else -0.2)
+	if w.day < int(f["scandal_until"]):
+		target -= 0.4
+	f["reputation"] = clampf(rep + (target - rep) * 0.15, 0.05, 1.0)
+	if LTCalendar.month_index(w.day) == 0 and w.day - int(y.get("start", 0)) > 300:
+		_year_end(w, f)
+
+
+## Donors across the county: they find the charity through the work it does and
+## the person who asks them. A development director grows the list.
+static func _region_giving(w: LTWorld, f: Dictionary) -> void:
+	var dev: float = 0.0
+	for s in f["staff"]:
+		if str(s["role"]) == "development":
+			var p: Dictionary = w.cit(int(s["cid"]))
+			dev += 0.5 + float(p["skills"].get("finance", 30.0)) / 100.0
+	var me: Dictionary = w.cit(int(f["founder"]))
+	var ask: float = 0.4 + float(me.get("traits", {}).get("sociability", 50)) / 200.0 if w.is_present(me) else 0.2
+	var month: int = LTCalendar.month_index(w.day)
+	var season: float = 2.5 if month == 11 else (1.4 if month == 10 else 1.0)
+	# churches, civic clubs and families across the county (about 12,000 people)
+	# find a charity through its work and the people who ask for it; some drop off
+	var grow: float = (ask * 6.0 + dev * 30.0 + float(f["served"]) / 12.0) * (0.4 + float(f["reputation"]))
+	f["region_donors"] = mini(1500, int(float(f["region_donors"]) * 0.985) + int(round(grow)))
+	var donors: int = int(f["region_donors"])
+	# a typical donor gives $120 to $250 a year, a third of it at year end
+	var amt: int = int(float(donors) * w.rng.randf_range(0.7, 1.1) * LTMoney.dollars(13.0) * season * (0.5 + float(f["reputation"])) * (0.6 if str(f["status"]) != "exempt" else 1.0))
+	if amt <= 0:
+		return
+	var got: int = _take(w, f, amt, "region")
+	if got > 0:
+		_flog(w, f, "Gifts from donors around the county: %s from a list of %d." % [LTMoney.fmt(got), donors])
+
+
+static func _grant_payments(w: LTWorld, f: Dictionary) -> void:
+	for k in f["grants"]:
+		var g: Dictionary = f["grants"][k]
+		if int(g.get("due", -1)) >= 0 and w.day >= int(g["due"]):
+			_decide_grant(w, f, str(k), g)
+		if int(g.get("months_left", 0)) > 0:
+			g["months_left"] = int(g["months_left"]) - 1
+			_take(w, f, int(g["monthly"]), "grants")
+
+
+static func _decide_grant(w: LTWorld, f: Dictionary, key: String, g: Dictionary) -> void:
+	g["due"] = -1
+	var gr: Dictionary = GRANTS[key]
+	var chance: float = float(gr["chance"])
+	var staff: int = f["staff"].size()
+	var dev: bool = false
+	for s in f["staff"]:
+		if str(s["role"]) == "development":
+			dev = true
+	chance += 0.15 if dev else 0.0
+	chance += (float(f["reputation"]) - 0.5) * 0.5
+	chance += 0.1 if program_ratio(f.get("last_yr", {}) if not f.get("last_yr", {}).is_empty() else f["yr"]) >= 0.75 else -0.1
+	chance -= 0.3 if int(f["filings_missed"]) > 0 else 0.0
+	if w.day < int(f["scandal_until"]):
+		chance = 0.0
+	if key == "coc":
+		var cm: bool = false
+		for s2 in f["staff"]:
+			if str(s2["role"]) == "case":
+				cm = true
+		if not cm:
+			chance = 0.0
+	var me: Dictionary = w.cit(int(f["founder"]))
+	if w.rng.randf() >= clampf(chance, 0.0, 0.85) or staff < int(gr["needs_staff"]):
+		_flog(w, f, "%s turned down this year's application." % gr["label"])
+		if w.is_present(me):
+			w.log_sim(me, "%s did not get the grant from %s this year." % [f["name"], gr["label"]], true)
+		return
+	var lo: int = int(gr["min"])
+	var hi: int = int(gr["max"])
+	var amt: int = lo + int(float(hi - lo) * clampf(w.rng.randf_range(0.0, 0.6) + float(f["reputation"]) * 0.4, 0.0, 1.0))
+	amt = int(round(float(amt) / 50000.0)) * 50000
+	g["award"] = amt
+	g["months_left"] = int(gr["months"])
+	g["monthly"] = amt / int(gr["months"])
+	_flog(w, f, "Awarded %s from %s%s." % [LTMoney.fmt(amt), gr["label"], ", paid monthly over a year" if int(gr["months"]) > 1 else ""])
+	if w.is_present(me):
+		w.log_sim(me, "%s won a %s grant from %s." % [f["name"], LTMoney.fmt(amt), gr["label"]], true)
+	w.chronicle_add("%s won a %s grant from %s." % [f["name"], LTMoney.fmt(amt), gr["label"]], "charity", true, [])
+
+
+## The county program: the charity's work beyond the town line, as much as the
+## budget allows and the staff can deliver.
+static func delivery_cap(w: LTWorld, f: Dictionary) -> int:
+	var cap: int = 0
+	var me: Dictionary = w.cit(int(f["founder"]))
+	if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]):
+		cap += 300000
+	else:
+		cap += 50000
+	for s in f["staff"]:
+		cap += int(DELIVERY.get(str(s["role"]), 0))
+	return cap
+
+
+## What one family's help costs in a month, by the kind of work.
+static func cost_per_family(f: Dictionary) -> int:
+	var base: int = {"food": 22000, "medical": 60000, "disaster": 150000, "scholarship": 180000, "homeless": 120000, "park": 0, "schoolhouse": 0}.get(str(f["cause"]), 50000)
+	if str(f["cause"]) == "food" and str(f["space"]) == "warehouse":
+		base = int(float(base) / 2.5)
+	return base
+
+
+static func _county_program(w: LTWorld, f: Dictionary) -> void:
+	var per: int = cost_per_family(f)
+	if per <= 0:
+		return
+	var budget: int = mini(int(f["county_budget"]), delivery_cap(w, f))
+	budget = mini(budget, maxi(0, w.ledger.bal(acct(f)) - _staff_month(f)))
+	if budget < per:
+		return
+	var spent: int = _spend(w, f, "outside", budget, "charity_aid", "program")
+	var fam: int = spent / per
+	f["served"] = int(f["served"]) + fam
+	f["given"] = int(f["given"]) + spent
+	if str(f["cause"]) == "food":
+		f["meals"] = int(f["meals"]) + fam * 90
+	_flog(w, f, "County program: %s reached about %d %s." % [LTMoney.fmt(spent), fam, "family" if fam == 1 else "families"])
+
+
+## The year closes: the 990 goes in, and its numbers are public.
+static func _year_end(w: LTWorld, f: Dictionary) -> void:
+	var y: Dictionary = f["yr"]
+	var rev: int = int(y["gifts"]) + int(y["region"]) + int(y["grants"]) + int(y["events"])
+	var ratio: float = program_ratio(y)
+	var form: String = "990-EZ" if rev < LTMoney.dollars(200000.0) else "Form 990"
+	_flog(w, f, "Year closed: %s came in, %s spent, %d%% on programs. The %s is due in May." % [LTMoney.fmt(rev), LTMoney.fmt(expenses(y)), int(ratio * 100.0), form])
+	if rev > LTMoney.dollars(500000.0):
+		_spend(w, f, "outside", LTMoney.dollars(9000.0), "charity_costs", "admin")
+		_flog(w, f, "Paid %s for the yearly independent audit the state requires above $500,000." % LTMoney.fmt(LTMoney.dollars(9000.0)))
+	if int(f["ceo_salary"]) > 0 and rev > 0:
+		w.chronicle_add("%s's yearly report: %s raised, %d%% spent on programs, director's pay %s." % [f["name"], LTMoney.fmt(rev), int(ratio * 100.0), LTMoney.fmt(int(y["ceo"]))], "charity", false, [])
+	f["last_yr"] = y.duplicate()
+	f["yr"] = _new_year()
+	f["yr"]["start"] = w.day
+
+
+# ---------------------------------------------------------------- the player's actions
+
+static func act(w: LTWorld, c: Dictionary, f: Dictionary, a: Dictionary) -> Dictionary:
+	if not is_org(f):
+		return {"ok": false, "message": "This is an all volunteer fund. Start a nonprofit organization to hire staff."}
+	match str(a.get("what", "")):
+		"org_pay":
+			return set_my_pay(w, c, f, int(a.get("amount", 0)))
+		"org_take_job":
+			return take_job(w, c, f)
+		"org_space":
+			var sp: String = str(a.get("space", ""))
+			if not SPACES.has(sp):
+				return {"ok": false, "message": "Pick a space."}
+			if f["staff"].size() > int(SPACES[sp]["staff"]):
+				return {"ok": false, "message": "%d staff will not fit." % f["staff"].size()}
+			var first: int = int(SPACES[sp]["rent"])
+			if first > 0 and w.ledger.bal(acct(f)) < first * 2:
+				return {"ok": false, "message": "The landlord wants first month and a deposit: %s." % LTMoney.fmt(first * 2)}
+			if first > 0:
+				_spend(w, f, "outside", first, "charity_rent", "admin")
+			f["space"] = sp
+			_flog(w, f, "Moved: %s." % str(SPACES[sp]["label"]).to_lower())
+			return {"ok": true, "message": "%s. %s" % [SPACES[sp]["label"], SPACES[sp]["text"]]}
+		"org_post":
+			return post_job(w, f, str(a.get("role", "")), int(a.get("wage", 0)))
+		"org_unpost":
+			var i: int = int(a.get("idx", -1))
+			if i >= 0 and i < f["openings"].size():
+				f["openings"].remove_at(i)
+			return {"ok": true, "message": "Opening taken down."}
+		"org_hire":
+			return hire(w, c, f, int(a.get("idx", -1)), int(a.get("cid", -1)))
+		"org_lay_off":
+			return lay_off(w, f, int(a.get("cid", -1)), "the budget")
+		"org_county":
+			f["county_budget"] = clampi(int(a.get("amount", 0)), 0, LTMoney.dollars(200000.0))
+			return {"ok": true, "message": "County program budget: %s a month. Staff can deliver up to %s a month." % [LTMoney.fmt(int(f["county_budget"])), LTMoney.fmt(delivery_cap(w, f))]}
+		"org_grant":
+			var key: String = str(a.get("grant", ""))
+			if not GRANTS.has(key):
+				return {"ok": false, "message": "Pick a grant."}
+			var gr: Dictionary = GRANTS[key]
+			if not (gr["causes"] as Array).is_empty() and not (gr["causes"] as Array).has(str(f["cause"])):
+				return {"ok": false, "message": "%s does not fund this kind of work." % gr["label"]}
+			if str(f["status"]) != "exempt":
+				return {"ok": false, "message": "Grant makers wait for the IRS letter."}
+			var years: float = float(w.day - int(f["founded_day"])) / 365.0
+			if years < float(gr["needs_years"]):
+				return {"ok": false, "message": "%s wants %d year%s of record first." % [gr["label"], int(gr["needs_years"]), "" if int(gr["needs_years"]) == 1 else "s"]}
+			var g: Dictionary = f["grants"].get(key, {})
+			if w.day - int(g.get("applied", -999)) < 365:
+				return {"ok": false, "message": "One application a year. Next after %s." % LTCalendar.short(int(g["applied"]) + 365)}
+			if int(g.get("months_left", 0)) > 1:
+				return {"ok": false, "message": "This grant is still paying out."}
+			f["grants"][key] = {"applied": w.day, "due": w.day + w.rng.randi_range(45, 90), "months_left": 0, "monthly": 0, "award": 0}
+			_flog(w, f, "Applied to %s." % gr["label"])
+			return {"ok": true, "message": "Application sent to %s. The answer comes in two or three months." % gr["label"]}
+		"org_ask":
+			return ask_major_gifts(w, c, f)
+		"org_appeal":
+			var m: int = LTCalendar.month_index(w.day)
+			if m != 10 and m != 11:
+				return {"ok": false, "message": "The year end appeal goes out in November or December, when people give."}
+			if int(f.get("appeal_year", -1)) == LTCalendar.year(w.day):
+				return {"ok": false, "message": "The appeal went out this year already."}
+			var letters: int = w.households.size() + int(f["region_donors"])
+			var cost: int = letters * 120
+			if w.ledger.bal(acct(f)) < cost:
+				return {"ok": false, "message": "Printing and postage for %d letters costs %s." % [letters, LTMoney.fmt(cost)]}
+			f["appeal_year"] = LTCalendar.year(w.day)
+			_spend(w, f, "outside", cost, "charity_costs", "fund")
+			var pull: float = 0.6 + float(c["traits"]["sociability"]) / 200.0 + float(c["skills"].get("finance", 30.0)) / 300.0
+			var gifts: int = int(float(letters) * w.rng.randf_range(0.05, 0.09) * float(f["reputation"]) * pull)
+			var got: int = _take(w, f, gifts * LTMoney.dollars(w.rng.randf_range(55.0, 95.0)), "events")
+			f["region_donors"] = int(f["region_donors"]) + gifts / 3
+			_flog(w, f, "Mailed the year end appeal to %d homes: %d gifts, %s, after %s in postage." % [letters, gifts, LTMoney.fmt(got), LTMoney.fmt(cost)])
+			return {"ok": true, "message": "%d gifts came back: %s after %s in printing and postage." % [gifts, LTMoney.fmt(got), LTMoney.fmt(cost)]}
+	return {"ok": false, "message": "Unknown action."}
+
+
+## The founder sits down with people who could give a real gift: friends, the
+## well off in town, business owners, and a few names from around the county.
+## How every charity gets its start. Once a season; ask too often and people tire.
+static func ask_major_gifts(w: LTWorld, c: Dictionary, f: Dictionary) -> Dictionary:
+	if w.day - int(f.get("asked_day", -999)) < 90:
+		return {"ok": false, "message": "You made the rounds %d days ago. Give people a season; try after %s." % [w.day - int(f["asked_day"]), LTCalendar.short(int(f["asked_day"]) + 90)]}
+	f["asked_day"] = w.day
+	var people: Array = []
+	for k in c["rel"]:
+		people.append(int(k))
+	var rich: Array = []
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 25 and not people.has(int(o["id"])) and int(o["id"]) != int(c["id"]):
+			rich.append(o)
+	rich.sort_custom(func(a, b): return w.cash(a) > w.cash(b))
+	for o in rich.slice(0, 8):
+		people.append(int(o["id"]))
+	var yes: int = 0
+	var total: int = 0
+	var asked: int = 0
+	var pull: float = 0.5 + float(c["traits"]["sociability"]) / 200.0 + float(c["skills"].get("finance", 30.0)) / 400.0
+	for pid in people:
+		var o: Dictionary = w.cit(int(pid))
+		if not w.is_present(o) or w.age_years(o) < 21 or asked >= 14:
+			continue
+		asked += 1
+		var cash: int = w.cash(o)
+		if cash < LTMoney.dollars(2000.0):
+			continue
+		var trust: float = float(c["rel"].get(int(pid), {}).get("trust", 25.0))
+		var p: float = (0.1 + float(o["traits"]["kindness"]) / 250.0 + trust / 300.0) * pull * (0.5 + float(f["reputation"]))
+		if w.rng.randf() >= p:
+			continue
+		var amt: int = clampi(int(float(cash) * w.rng.randf_range(0.004, 0.025) * (0.6 + float(o["traits"]["kindness"]) / 100.0)), LTMoney.dollars(100.0), LTMoney.dollars(10000.0))
+		amt = int(round(float(amt) / 2500.0)) * 2500
+		var got: int = LTFoundations._donate(w, f, w.acct_p(o), amt, int(pid))
+		if got > 0:
+			yes += 1
+			total += got
+			w.log_sim(o, "Gave %s to %s when %s asked." % [LTMoney.fmt(got), f["name"], c["first_name"]], got >= LTMoney.dollars(1000.0))
+	# names from around the county: a church, a farm family, a retired doctor
+	var county: int = int(round(float(w.rng.randi_range(1, 4)) * pull * (0.5 + float(f["reputation"]))))
+	for i in county:
+		var amt2: int = LTMoney.dollars(float(w.rng.randi_range(2, 20)) * 250.0)
+		total += _take(w, f, amt2, "region")
+		yes += 1
+	f["region_donors"] = int(f["region_donors"]) + county
+	_flog(w, f, "%s asked %d people for gifts in person: %d said yes, %s in all." % [c["first_name"], asked + county, yes, LTMoney.fmt(total)])
+	w.log_sim(c, "Made the rounds asking for gifts for %s: %d said yes, %s." % [f["name"], yes, LTMoney.fmt(total)], true)
+	c["needs"]["social"] = minf(100.0, float(c["needs"]["social"]) + 10.0)
+	return {"ok": yes > 0, "message": "%d of %d said yes: %s in all." % [yes, asked + county, LTMoney.fmt(total)] if yes > 0 else "Nobody said yes this time. A track record and a better known name help."}
+
+
+## Money in from beyond the town: the county donor list, grants, the appeal.
+## Gifts from neighbors and events come through LTFoundations._donate, which
+## counts them as "gifts".
+static func _take(w: LTWorld, f: Dictionary, amount: int, kind: String) -> int:
+	if amount <= 0:
+		return 0
+	var got: int = w.ledger.pay("outside", acct(f), amount, "charity_gifts" if kind != "grants" else "charity_grants")
+	f["raised"] = int(f["raised"]) + got
+	f["year_in"] = int(f["year_in"]) + got
+	f["last_gift_day"] = w.day
+	f["yr"][kind] = int(f["yr"][kind]) + got
+	return got
+
+
+## When the charity closes, everyone on staff is let go.
+static func wind_down(w: LTWorld, f: Dictionary) -> void:
+	if not is_org(f):
+		return
+	for s in f["staff"].duplicate():
+		lay_off(w, f, int(s["cid"]), "the charity closed")
+	var me: Dictionary = w.cit(int(f["founder"]))
+	if not me.is_empty() and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]):
+		LTPeople.clear_job(w, me)
+	f["openings"] = []
+
+
+## For the paper's Help Wanted.
+static func openings_text(w: LTWorld) -> Array:
+	var out: Array = []
+	for f in LTFoundations.list(w):
+		if not is_org(f) or not LTFoundations.is_active(f):
+			continue
+		for op in f["openings"]:
+			var r: Dictionary = ROLES[str(op["role"])]
+			out.append("%s, a nonprofit, is hiring a %s. $%.2f an hour. Ask for the director." % [f["name"], r["title"], float(int(op["wage"])) / 800.0])
+	return out

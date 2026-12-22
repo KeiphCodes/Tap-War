@@ -247,7 +247,7 @@ static func _addiction_effects(w: LTWorld, c: Dictionary) -> void:
 	if worst < 55.0:
 		return
 	# work suffers, the family pays
-	if str(c["job"]["kind"]) in ["business", "outside", "city"] and w.rng.randf() < (worst - 55.0) * 0.00012:
+	if str(c["job"]["kind"]) in ["business", "outside", "city", "nonprofit"] and w.rng.randf() < (worst - 55.0) * 0.00012:
 		w.log_sim(c, "Lost the job as a %s. Reason: kept showing up late or not at all because of %s." % [c["job"]["title"], _kind_word(_worst_kind(a))], true)
 		w.remember(c, "fired", -1, -25.0)
 		LTEconomy.leave_job(w, c, "fired for missing work")

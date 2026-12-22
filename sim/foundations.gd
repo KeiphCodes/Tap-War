@@ -209,6 +209,8 @@ static func monthly(w: LTWorld) -> void:
 		_irs(w, f)
 		_raise(w, f)
 		_give(w, f)
+		if LTNonprofit.is_org(f):
+			LTNonprofit.monthly(w, f)
 		_treasurer(w, f)
 		_annual_filing(w, f)
 		_maybe_close(w, f)
@@ -465,6 +467,8 @@ static func _donate(w: LTWorld, f: Dictionary, from_acct: String, amount: int, d
 	f["raised"] = int(f["raised"]) + got
 	f["year_in"] = int(f["year_in"]) + got
 	f["last_gift_day"] = w.day
+	if f.has("yr"):
+		f["yr"]["gifts"] = int(f["yr"]["gifts"]) + got
 	if donor >= 0:
 		f["donors"][str(donor)] = int(f["donors"].get(str(donor), 0)) + got
 	return got
@@ -651,6 +655,9 @@ static func _spendable(w: LTWorld, f: Dictionary) -> int:
 
 static func _helped(w: LTWorld, f: Dictionary, c: Dictionary, amount: int, what: String) -> void:
 	f["given"] = int(f["given"]) + amount
+	if f.has("yr"):
+		f["yr"]["program"] = int(f["yr"]["program"]) + amount
+		f["served"] = int(f.get("served", 0)) + 1
 	if not f["helped"].has(int(c["id"])):
 		f["helped"].append(int(c["id"]))
 	c["needs"]["money_security"] = minf(100.0, float(c["needs"]["money_security"]) + 6.0)
@@ -662,7 +669,9 @@ static func _helped(w: LTWorld, f: Dictionary, c: Dictionary, amount: int, what:
 
 
 static func _give(w: LTWorld, f: Dictionary) -> void:
-	w.ledger.pay(acct(f), "outside", MONTHLY_OVERHEAD, "charity_costs")
+	var oh: int = w.ledger.pay(acct(f), "outside", MONTHLY_OVERHEAD, "charity_costs")
+	if f.has("yr"):
+		f["yr"]["admin"] = int(f["yr"]["admin"]) + oh
 	if played(w, f):
 		LTLifeC.fdn_month(w, f)
 		return
@@ -1061,6 +1070,7 @@ static func _maybe_close(w: LTWorld, f: Dictionary) -> void:
 ## A charity's money cannot go back to its founders. The board gives what is left to
 ## another charity: one in town if there is one, else a regional one.
 static func close(w: LTWorld, f: Dictionary, why: String) -> void:
+	LTNonprofit.wind_down(w, f)
 	f["status"] = "closed"
 	f["closed_day"] = w.day
 	var left: int = w.ledger.bal(acct(f))

@@ -780,7 +780,7 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 		# in, the bank would rather stretch the loan than take the house
 		var earner: bool = false
 		for m in w.household_members(w.hh(int(people[0]["household"]))):
-			if ["business", "outside", "city", "owner"].has(str(m["job"]["kind"])):
+			if ["business", "outside", "city", "owner", "nonprofit"].has(str(m["job"]["kind"])):
 				earner = true
 		if earner and w.rng.randf() < 0.65:
 			d["modified"] = true

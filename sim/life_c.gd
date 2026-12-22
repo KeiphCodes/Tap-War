@@ -652,7 +652,9 @@ static func _fdn_give(w: LTWorld, f: Dictionary, key: String, amount: int) -> in
 			var amt: int = mini(amount, spend)
 			var store: Array = w.open_businesses("grocery")
 			var paid: int = w.ledger.pay(fa, w.acct_b(store[0]) if not store.is_empty() else "outside", amt, "charity_aid")
-			h["pantry"] = float(h["pantry"]) + float(paid) / float(LTEconomy.FOOD_UNIT_PRICE)
+			# a food program with a warehouse buys in bulk and takes in rescued food
+			var stretch: float = 2.5 if LTNonprofit.is_org(f) and str(f.get("space", "")) == "warehouse" else 1.0
+			h["pantry"] = float(h["pantry"]) + float(paid) / float(LTEconomy.FOOD_UNIT_PRICE) * stretch
 			var ad: Array = w.household_adults(h)
 			if not ad.is_empty():
 				LTFoundations._helped(w, f, ad[0], paid, "bought the family groceries (%s)" % LTMoney.fmt(paid))
@@ -736,6 +738,8 @@ static func fdn_act(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 	var what: String = str(a.get("what", ""))
 	if f.is_empty():
 		return {"ok": false, "message": "You do not run a charity."}
+	if what.begins_with("org_"):
+		return LTNonprofit.act(w, c, f, a)
 	match what:
 		"invite":
 			var o: Dictionary = w.cit(int(a.get("cid", -1)))
@@ -881,6 +885,8 @@ static func _hold_event(w: LTWorld, c: Dictionary, f: Dictionary, kind: String) 
 	w.ledger.pay(LTFoundations.acct(f), w.acct_b(store[0]) if not store.is_empty() and kind == "pancake" else "outside", spent, "charity_costs")
 	f["raised"] = int(f["raised"]) - spent
 	f["year_in"] = int(f["year_in"]) - spent
+	if f.has("yr"):
+		f["yr"]["fund"] = int(f["yr"]["fund"]) + spent
 	f["fatigue"] = minf(0.6, float(f["fatigue"]) + 0.04)
 	var net: int = gross - spent
 	LTFoundations._log(w, f, "Held a %s: %d people came, %s raised after %s in costs." % [str(ev["label"]).to_lower(), came, LTMoney.fmt(net), LTMoney.fmt(spent)])
@@ -905,6 +911,8 @@ static func act_c(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 			return start_mine(w, c, a.get("plan", {}))
 		"fdn":
 			return fdn_act(w, c, a)
+		"found_org":
+			return LTNonprofit.found_org(w, c, str(a.get("cause", "")), str(a.get("name", "")), str(a.get("mission", "")))
 	return LTLifeD.act_d(w, c, a)
 
 

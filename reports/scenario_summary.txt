@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-22T15:59:25 by tests/scenarios.gd.
+Generated 2026-12-22T17:32:24 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 39 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 39 days in the county jail.
@@ -120,6 +120,9 @@ Generated 2026-12-22T15:59:25 by tests/scenarios.gd.
 
 [PASS] Life work and money: benefits counted, jobs in the next town, a plan you understand, pay yourself
   benefits $1,733 a month, 1 outside offers, took one true (You start as a construction laborer in the next town: $200 a day before the drive.); 4 good fits all profitable true, least share kept 51%, started true (You started Williams Construction.), investors 0%, owner pay drawn true
+
+[PASS] Life: found and run a nonprofit as its paid director, with staff, programs and grants
+  founded true (You founded Prairie Food Bank. Next: ask the board to set your pay, find a space, and hire when the money is there.), bad mission refused true, greedy pay refused true (The board said no. With $60,000 coming in a year, similar charities pay their director up to about $36,000; more would be an excess benefit the IRS can tax and the board members answer for.), pay true, took job true holds true, warehouse true, post true, hired true in 2 tries, in the paper true, paid me true ($8,749 this year), paid staff true, served 102 families, program $28,500, ncf grant true, coc refused true (HUD Continuum of Care (through the county) does not fund this kind of work.), lay off true, raise refused true (Your board sets your pay, once a year. Ask it on the Charity page.), ratio 75%
 
 [PASS] Growth blocked: families turned away are counted and the mayor is told
   waiting 3 (was 0), news true, next step 3 families wanted to move in lately and found no lot. Plot a new street of house lots

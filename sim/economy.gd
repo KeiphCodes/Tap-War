@@ -1629,6 +1629,8 @@ static func leave_job(w: LTWorld, c: Dictionary, why: String) -> void:
 				w.log_biz(b, "%s left. Reason: %s." % [w.full_name(c), why])
 		"city":
 			LTCivic.city_job_left(w, c)
+		"nonprofit":
+			LTNonprofit.staff_left(w, c)
 	if why != "died" and why != "moved away" and str(job["kind"]) != "none":
 		w.log_sim(c, "Left the job as %s. Reason: %s." % [job["title"], why], true)
 		w.counters["quits"] = int(w.counters["quits"]) + 1
@@ -1718,6 +1720,7 @@ static func _payday(w: LTWorld) -> void:
 			# a broke owner still has to eat: takes a small draw even when the business cannot spare it
 			w.ledger.pay(acct, w.acct_p(owner), LTMoney.dollars(200.0), "owner_draws")
 	LTCivic.city_payday(w)
+	LTNonprofit.payday(w)
 
 
 ## What the business owes on its loans each month.

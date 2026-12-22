@@ -129,7 +129,7 @@ const REVEALS: Dictionary = {
 	"biz_loan": "risk", "biz_trouble": "honesty", "biz_hire": "greed", "run_mayor": "ambition", "run_board": "ambition",
 	"knock": "sociability", "ad": "risk", "petition": "sociability", "sign": "kindness", "charity": "kindness",
 	"donate": "kindness", "volunteer": "kindness", "help": "kindness", "retire": "risk", "grown": "ambition",
-	"buy_land": "risk", "build_home": "ambition", "plan_biz": "risk", "fdn": "kindness", "c_bids": "discipline", "c_filing": "discipline"}
+	"buy_land": "risk", "build_home": "ambition", "plan_biz": "risk", "fdn": "kindness", "found_org": "kindness", "c_bids": "discipline", "c_filing": "discipline"}
 const TRAIT_WORDS: Dictionary = {"ambition": "ambitious", "risk": "a risk taker", "discipline": "disciplined", "honesty": "honest",
 	"sociability": "outgoing", "intelligence": "quick to learn", "greed": "money minded", "kindness": "kind"}
 
@@ -460,6 +460,8 @@ static func ask_raise(w: LTWorld, c: Dictionary) -> Dictionary:
 	var job: Dictionary = c["job"]
 	if ["none", "owner"].has(str(job["kind"])):
 		return {"ok": false, "message": "You have no boss to ask."}
+	if str(job["kind"]) == "nonprofit" and job["title"] == "executive director":
+		return {"ok": false, "message": "Your board sets your pay, once a year. Ask it on the Charity page."}
 	if w.day - int(lf["last_raise_ask"]) < 180:
 		return {"ok": false, "message": "You asked less than six months ago. Give it time."}
 	var tenure: int = w.day - int(job.get("since", w.day))
@@ -727,7 +729,7 @@ static func goal_progress(w: LTWorld, c: Dictionary, g: Dictionary) -> Array:
 			var s: int = int(c["credit"]["score"]) if bool(c["credit"]["has_file"]) else 0
 			return [s >= 700, "score %s" % (str(s) if s > 0 else "none yet")]
 		"local_job":
-			return [["business", "city", "owner"].has(str(c["job"]["kind"])), str(c["job"]["kind"])]
+			return [["business", "city", "owner", "nonprofit"].has(str(c["job"]["kind"])), str(c["job"]["kind"])]
 		"raise":
 			return [int(c["job"]["daily_wage"]) > int(g.get("start_wage", 0)) and int(g.get("start_wage", 0)) > 0, "%s a day" % LTMoney.fmt(int(c["job"]["daily_wage"]))]
 		"degree":

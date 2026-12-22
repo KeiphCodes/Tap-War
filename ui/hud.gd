@@ -4751,6 +4751,8 @@ func _sim_doing(c: Dictionary) -> String:
 			return "%s for the city" % _cap(str(job["title"]))
 		"owner":
 			return "Owns %s" % ww.biz(int(job["employer"])).get("name", "a business")
+		"nonprofit":
+			return "%s at %s" % [_cap(str(job["title"])), LTFoundations.get_f(ww, int(job["employer"])).get("name", "a nonprofit")]
 	var age: int = ww.age_years(c)
 	if age < 18:
 		if ["town school", "outside school"].has(str(c["student"])):
@@ -5263,10 +5265,14 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 func _life_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	var adult: bool = ww.age_years(c) >= 18
 	var mf: Dictionary = LTLifeC.my_fund(ww, c)
+	if not mf.is_empty() and LTNonprofit.is_org(mf):
+		_life_org(box, ww, c, mf)
 	if not mf.is_empty():
 		_life_my_charity(box, ww, c, mf)
+	if adult and mf.is_empty():
+		_life_org_start(box, ww, c)
 	# charity
-	var cb: VBoxContainer = _card(box, "Charity", "Give to a local fund, or start one for a need you see." if adult else "You can give now. Starting a fund takes an adult to sign the state papers, at 18.")
+	var cb: VBoxContainer = _card(box, "Give, or start a volunteer fund", "Give to a local fund. Or start an all volunteer fund: no staff, no pay, every dollar to the need." if adult else "You can give now. Starting a charity takes an adult to sign the state papers, at 18.")
 	for f in LTFoundations.list(ww):
 		if not LTFoundations.is_active(f) or int(f["id"]) == int(mf.get("id", -1)):
 			continue
@@ -5303,6 +5309,143 @@ func _life_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			cb.add_child(_btn("Start a fund: %s%s" % [str(LTFoundations.CAUSES[cs].get("label", cs)), "" if needed.has(cs) else " (little need in town now)"], func():
 				_life_act({"do": "charity", "cause": cs, "name": ne.text})
 				refresh_tab(), "State and IRS filing fees come first. Then you run it: the board, the fundraisers and who gets help."))
+
+
+## Found a nonprofit organization: a mission of your own, paid staff, you as director.
+func _life_org_start(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var ob: VBoxContainer = _card(box, "Start a nonprofit organization", "Like a food bank or a housing program: you are the executive director, the board sets your pay, you hire staff, and donors and grants pay for the work. Filing costs %s (State of Northland articles and the full IRS Form 1023)." % _money(LTNonprofit.STATE_FEE + LTNonprofit.IRS_FEE))
+	var r1: HBoxContainer = HBoxContainer.new()
+	r1.add_child(_lbl("Name:", 14))
+	var ne: LineEdit = LineEdit.new()
+	ne.placeholder_text = "e.g. Prairie Hollow Food Bank"
+	ne.max_length = 40
+	ne.custom_minimum_size = Vector2(300, 0)
+	r1.add_child(ne)
+	ob.add_child(r1)
+	var r2: HBoxContainer = HBoxContainer.new()
+	r2.add_child(_lbl("Mission:", 14))
+	var me: LineEdit = LineEdit.new()
+	me.placeholder_text = "the need you see and what you will do about it"
+	me.max_length = 160
+	me.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r2.add_child(me)
+	ob.add_child(r2)
+	var r3: HBoxContainer = HBoxContainer.new()
+	r3.add_child(_lbl("The work:", 14))
+	var op: OptionButton = OptionButton.new()
+	var keys: Array = []
+	for cause in LTFoundations.CAUSES:
+		keys.append(str(cause))
+		op.add_item(_cap(str(LTFoundations.CAUSES[cause]["label"])))
+	r3.add_child(op)
+	ob.add_child(r3)
+	ob.add_child(_btn("File the papers and start it", func():
+		_life_act({"do": "found_org", "name": ne.text, "mission": me.text, "cause": keys[maxi(0, op.selected)]})
+		refresh_tab()))
+
+
+func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) -> void:
+	var fa: Callable = func(a: Dictionary):
+		a["do"] = "fdn"
+		_life_act(a)
+		refresh_tab()
+	var y: Dictionary = f["yr"]
+	var rev: int = int(y["gifts"]) + int(y["region"]) + int(y["grants"]) + int(y["events"])
+	var hb: VBoxContainer = _card(box, "Run %s" % f["name"], "%s. Mission: %s" % [_cap(LTFoundations.status_text(f)), f.get("mission", "")])
+	hb.add_child(_lbl("In the bank %s. This year: %s in (neighbors %s, county donors %s, grants %s, appeal %s), %s out, %d%% to programs. Reputation %d of 100. Families reached %d%s." % [_money(ww.ledger.bal(LTFoundations.acct(f))), _money(rev), _money(int(y["gifts"])), _money(int(y["region"])), _money(int(y["grants"])), _money(int(y["events"])), _money(LTNonprofit.expenses(y)), int(LTNonprofit.program_ratio(y) * 100.0), int(float(f["reputation"]) * 100.0), int(f["served"]), (", about %d meals" % int(f["meals"])) if int(f["meals"]) > 0 else ""], 14))
+	var ly: Dictionary = f.get("last_yr", {})
+	if not ly.is_empty():
+		hb.add_child(_lbl("Last year's 990: %s in, %s out, %d%% to programs, director paid %s." % [_money(int(ly["gifts"]) + int(ly["region"]) + int(ly["grants"]) + int(ly["events"])), _money(LTNonprofit.expenses(ly)), int(LTNonprofit.program_ratio(ly) * 100.0), _money(int(ly["ceo"]))], 13, Color("93a1b5")))
+	# the director's job
+	var holds: bool = str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"])
+	var jb: VBoxContainer = _card(box, "Your job", "%s. Salary set by the board: %s. Similar charities this size pay up to about %s." % ["Full time executive director" if holds else "Director, unpaid", _money(int(f["ceo_salary"])) + " a year" if int(f["ceo_salary"]) > 0 else "none", _money(LTNonprofit.pay_ceiling(ww, f))])
+	var jr: HFlowContainer = HFlowContainer.new()
+	jr.add_theme_constant_override("h_separation", 6)
+	jr.add_child(_lbl("Ask the board for:", 14))
+	for k in [35000, 45000, 55000, 65000, 80000, 100000]:
+		var cents: int = LTMoney.dollars(float(k))
+		jr.add_child(_btn("$%dK" % (k / 1000), func(): fa.call({"what": "org_pay", "amount": cents}), "A year. The board approves what similar charities pay and what the bank account can carry."))
+	if int(f["ceo_salary"]) > 0 and not holds:
+		jr.add_child(_btn("Take the job full time", func(): fa.call({"what": "org_take_job"}), "You leave your current job and draw the salary every week."))
+	if int(f["ceo_salary"]) > 0:
+		jr.add_child(_btn("Serve unpaid", func(): fa.call({"what": "org_pay", "amount": 0})))
+	jb.add_child(jr)
+	# space
+	var sb: VBoxContainer = _card(box, "Space", "Now: %s. %s" % [LTNonprofit.SPACES[str(f["space"])]["label"], LTNonprofit.SPACES[str(f["space"])]["text"]])
+	var sr: HFlowContainer = HFlowContainer.new()
+	sr.add_theme_constant_override("h_separation", 6)
+	for sk in LTNonprofit.SPACES:
+		if str(sk) == str(f["space"]):
+			continue
+		var spk: String = str(sk)
+		sr.add_child(_btn(str(LTNonprofit.SPACES[sk]["label"]), func(): fa.call({"what": "org_space", "space": spk}), str(LTNonprofit.SPACES[sk]["text"])))
+	sb.add_child(sr)
+	# staff
+	var stb: VBoxContainer = _card(box, "Staff", "%d of %d desks filled. Payroll about %s a month with taxes." % [f["staff"].size(), LTNonprofit.staff_room(f), _money(LTNonprofit._staff_month(f))])
+	for st in f["staff"]:
+		var p: Dictionary = ww.cit(int(st["cid"]))
+		var row: HBoxContainer = HBoxContainer.new()
+		var l: Label = _lbl("%s, %s, $%.2f an hour, since %s" % [ww.full_name(p), LTNonprofit.ROLES[str(st["role"])]["title"], float(int(st["wage"])) / 800.0, LTCalendar.short(int(st["since"]))], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var pid: int = int(st["cid"])
+		row.add_child(_btn("Lay off", func(): fa.call({"what": "org_lay_off", "cid": pid})))
+		stb.add_child(row)
+	for i in f["openings"].size():
+		var opn: Dictionary = f["openings"][i]
+		var idx: int = i
+		stb.add_child(_lbl("Opening: %s at $%.2f an hour, posted %s." % [LTNonprofit.ROLES[str(opn["role"])]["title"], float(int(opn["wage"])) / 800.0, LTCalendar.short(int(opn["posted"]))], 14, Color("e8c170")))
+		var ar: HFlowContainer = HFlowContainer.new()
+		ar.add_theme_constant_override("h_separation", 6)
+		var apps: Array = LTNonprofit.applicants(ww, f, i)
+		for ap in apps:
+			var o: Dictionary = ww.cit(int(ap["cid"]))
+			var ocid: int = int(ap["cid"])
+			ar.add_child(_btn("Hire %s (skill %d, %s)" % [ww.full_name(o), int(ap["skill"]), "out of work" if str(ap["now"]) == "none" else "has a job"], func(): fa.call({"what": "org_hire", "idx": idx, "cid": ocid})))
+		if apps.is_empty():
+			ar.add_child(_lbl("No one has applied yet.", 13, Color("93a1b5")))
+		ar.add_child(_btn("Take it down", func(): fa.call({"what": "org_unpost", "idx": idx})))
+		stb.add_child(ar)
+	var pr: HFlowContainer = HFlowContainer.new()
+	pr.add_theme_constant_override("h_separation", 6)
+	pr.add_child(_lbl("Post a job:", 14))
+	for rk in LTNonprofit.ROLES:
+		var role: Dictionary = LTNonprofit.ROLES[rk]
+		var rkey: String = str(rk)
+		var wage: int = maxi(int(role["wage"]), LTCivic.min_daily_wage(ww))
+		pr.add_child(_btn("%s, $%.2f/hr" % [_cap(str(role["title"])), float(wage) / 800.0], func(): fa.call({"what": "org_post", "role": rkey, "wage": wage}), str(role["text"])))
+	stb.add_child(pr)
+	# programs
+	var pb: VBoxContainer = _card(box, "Programs", "In town you choose who gets help below, or set a monthly budget. Across the county, set what the program spends a month: about %s helps one family, and the staff can deliver up to %s a month." % [_money(LTNonprofit.cost_per_family(f)), _money(LTNonprofit.delivery_cap(ww, f))])
+	var cr: HFlowContainer = HFlowContainer.new()
+	cr.add_theme_constant_override("h_separation", 6)
+	cr.add_child(_lbl("County program: %s a month." % _money(int(f["county_budget"])), 14))
+	for k2 in [0, 2000, 5000, 10000, 20000, 40000]:
+		var c2: int = LTMoney.dollars(float(k2))
+		cr.add_child(_btn("$%s" % ("0" if k2 == 0 else "%dK" % (k2 / 1000)), func(): fa.call({"what": "org_county", "amount": c2})))
+	pb.add_child(cr)
+	# grants and the appeal
+	var gb: VBoxContainer = _card(box, "Grants and the appeal", "Grant makers read the record: staff, filings on time, and how much goes to programs.")
+	for gk in LTNonprofit.GRANTS:
+		var gr: Dictionary = LTNonprofit.GRANTS[gk]
+		if not (gr["causes"] as Array).is_empty() and not (gr["causes"] as Array).has(str(f["cause"])):
+			continue
+		var g: Dictionary = f["grants"].get(str(gk), {})
+		var state: String = ""
+		if int(g.get("due", -1)) >= 0:
+			state = "applied, answer by %s" % LTCalendar.short(int(g["due"]))
+		elif int(g.get("months_left", 0)) > 0:
+			state = "paying %s a month, %d months left" % [_money(int(g["monthly"])), int(g["months_left"])]
+		var gkey: String = str(gk)
+		var grow: HBoxContainer = HBoxContainer.new()
+		var gl: Label = _lbl("%s: %s to %s a year. %s%s" % [gr["label"], _money(int(gr["min"])), _money(int(gr["max"])), gr["text"], (" Now: %s." % state) if state != "" else ""], 14)
+		gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		grow.add_child(gl)
+		grow.add_child(_btn("Apply", func(): fa.call({"what": "org_grant", "grant": gkey})))
+		gb.add_child(grow)
+	gb.add_child(_btn("Ask for gifts in person", func(): fa.call({"what": "org_ask"}), "Sit down with friends, the well off in town and names around the county. Once a season. How every charity gets its start."))
+	gb.add_child(_btn("Mail the year end appeal", func(): fa.call({"what": "org_appeal"}), "November or December. A letter to every home in town and every donor on the county list."))
 
 
 # ================================================================ life part c: land, your own house, your own business, your charity
