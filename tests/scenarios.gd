@@ -1274,14 +1274,32 @@ func _daily_paper() -> void:
 	var today: Dictionary = LTCivic.daily_paper(w, w.day)
 	var stories: int = 0
 	var leads: int = 0
+	var private: Array = []
+	var kinds: Dictionary = {}
 	for ed in papers:
+		var all: Array = []
 		if not ed["lead"].is_empty():
 			leads += 1
+			all.append(ed["lead"])
+			if str(ed["lead"]["kind"]) == "crime":
+				kinds["Police Blotter"] = int(kinds.get("Police Blotter", 0)) + 1
 		for sc in ed["sections"]:
 			stories += sc[1].size()
+			kinds[str(sc[0])] = int(kinds.get(str(sc[0]), 0)) + 1
+			all.append_array(sc[1])
+		# a real paper does not print a family's private business
+		for st in all:
+			var low: String = str(st["text"]).to_lower()
+			for bad in ["as an investment", "found work", "got a job", "is struggling with", "treatment for", "divorced", "lost their house", "filed for bankruptcy", "moved to town", "left town", "expecting a baby", "dropped out"]:
+				if low.contains(bad):
+					private.append(str(st["text"]))
+	var crimes: bool = false
+	for e in w.chronicle:
+		if str(e["kind"]) == "crime" and not LTCivic.printable(e).is_empty():
+			crimes = true
 	var old: Dictionary = LTCivic.daily_paper(w, 5)
-	var ok: bool = papers.size() == 60 and int(today["day"]) == w.day and str(today["paper"]) != "" and not today["glance"].is_empty() and int(old["day"]) == 5 and leads > 0
-	_check("Daily paper: an edition every day, kept to read again", ok, "%d editions, %d with a front page story, %d section stories; today: %s, %d sections" % [papers.size(), leads, stories, today["paper"], today["sections"].size()], w)
+	var ok: bool = papers.size() == 60 and int(today["day"]) == w.day and str(today["paper"]) != "" and not today["glance"].is_empty() and int(old["day"]) == 5 and leads > 0 and private.is_empty() and (kinds.has("Police Blotter") or not crimes) and kinds.has("Help Wanted")
+	_check("Daily paper: news, jobs and crime, not people's private lives", ok, "%d editions, %d with a front page story, %d section stories; sections %s; private items printed %s; today: %s, %d sections" % [papers.size(), leads, stories, kinds, private.slice(0, 3), today["paper"], today["sections"].size()], w)
 
 
 func _foundations() -> void:

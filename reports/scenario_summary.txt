@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-21T17:24:52 by tests/scenarios.gd.
+Generated 2026-12-22T15:59:25 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 39 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 39 days in the county jail.
@@ -47,7 +47,7 @@ Generated 2026-12-21T17:24:52 by tests/scenarios.gd.
   Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 526. Residents after two years: 33. Election: Sam Carter won the town's first election with 91% of the vote against William Berg. Milestones: ["first_settler", "home", "incorporated", "balanced", "first_business"]
 
 [PASS] Real calendar: day one is today's date, and the date to match is found exactly
-  Day one reads 12-21. The game day for today is 1. Forty days later it reads month 1 of 2027.
+  Day one reads 12-22. The game day for today is 1. Forty days later it reads month 1 of 2027.
 
 [PASS] Contracts and lot details: drawn roads are drafts until the mayor presses Go live; the mayor sets surface, width, sidewalks, lights, deadline and budget, and lot price and hold, and each one changes the outcome
   Draft stayed private for 19 days: true. After Go live: "Build Main Street (60 m)" is live. Contractors have until Feb 2, Y1 to bid., 3 bids. Fair price for 6 blocks: standard $74,000, concrete avenue with sidewalks and lights $172,419, gravel lane $29,600. Built: concrete avenue quality 29, 0.1 minutes a block; gravel lane quality 18, 0.2 minutes a block. Deadline 30 days: bids promised [21, 22, 22] days. Changing terms after bids: Contract updated: Two lane street, asphalt. Budget ceiling $107,300. The bids were for the old terms, so they were set aside and the contract is a draft again. Press Go live to send it back out to bid. Signed contract: The contract is signed. Its terms can no longer change. Lots: held lot kept by the city: true, half price lot sold: true.
@@ -100,8 +100,8 @@ Generated 2026-12-21T17:24:52 by tests/scenarios.gd.
 [PASS] Farm roads join the town
   new map 5 farm roads []; old save rerouted true, problems []; plotting over a farm road refused true; preset town 5 farm roads [], 5 farm families spent $125 in a week at 1 shops
 
-[PASS] Daily paper: an edition every day, kept to read again
-  60 editions, 24 with a front page story, 48 section stories; today: The County Courier, 0 sections
+[PASS] Daily paper: news, jobs and crime, not people's private lives
+  60 editions, 22 with a front page story, 208 section stories; sections { "City Hall": 2, "Jobs in the County": 60, "Sheriff\'s Log, Past Week": 7, "Petitions Around Town": 2, "Police Blotter": 4, "Business Report": 4, "Help Wanted": 13 }; private items printed []; today: The County Courier, 1 sections
 
 [PASS] Foundations: a Sim's charity raises, gives, files, and can fail
   board true, exempt true, raised $3,310 gave $672 to 3, medical bill cleared true, city grant true, embezzlement caught true ($430), revoked true after 6 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund

@@ -3250,7 +3250,7 @@ Under Business, Plan my own business lets you pick any kind, a place zoned for i
 The Work tab lists openings in town and, under Jobs in the next town, work a commute away with the drive costed in. Unemployment benefits count toward your income for up to six months. When someone quits or retires, their employer posts the opening.
 
 [b]Charities[/b]
-When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group, a historical society for the old schoolhouse, or shelter for people with nowhere to live. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status. Living as a Sim, you can start one yourself under Town, name it, and run it by hand: invite and remove directors, choose who keeps the books, hold a pancake supper, a 5K, an auction or a raffle, ask businesses and the city, apply for a state grant, pick each family to help (for a shelter fund: a month's rent and deposit to get a family back into a home, or shelter beds tonight), or set a monthly budget and let the fund help those in most need. File the yearly IRS return when it comes due.
+When a real need lasts, a Sim may start a charity: a food fund, medical relief, storm relief, a scholarship, a park group, a historical society for the old schoolhouse, or shelter for people with nowhere to live. It files with the state and the IRS, raises money from neighbors, businesses, suppers and grants, and gives it where it is needed. The City tab shows each one's public record, and you can give city money (the council votes if one is seated). Donors tire, a treasurer can steal, and a board that skips its yearly IRS filing three years running loses its tax exempt status. Living as a Sim, you can start one yourself from 18 under My Life, Charity: name it, and run it by hand: invite and remove directors, choose who keeps the books, hold a pancake supper, a 5K, an auction or a raffle, ask businesses and the city, apply for a state grant, pick each family to help (for a shelter fund: a month's rent and deposit to get a family back into a home, or shelter beds tonight), or set a monthly budget and let the fund help those in most need. File the yearly IRS return when it comes due.
 
 [b]Money is real[/b]
 Every dollar moves between accounts. Nothing is created by a sale or deleted by a closure. Debts carry interest, late payments climb a ladder, and a Sim may file for bankruptcy when their own math says they cannot pay. When someone dies, the estate pays their debts in legal order. Children do not inherit debt.""" % w().city["name"]))
@@ -4682,7 +4682,7 @@ func _tab_life() -> void:
 	if ww.age_years(c) >= 18:
 		subs.append(["land", "Land and building"])
 		subs.append(["business", "Business"])
-	subs.append_array([["town", "Town"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]])
+	subs.append_array([["town", "Town"], ["charity", "Charity"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]])
 	if LTLife.is_mayor(ww):
 		subs.append(["mayor", "Mayor's desk"])
 	for s in subs:
@@ -4710,6 +4710,8 @@ func _tab_life() -> void:
 			_life_land(box, ww, c)
 		"town":
 			_life_town(box, ww, c)
+		"charity":
+			_life_charity(box, ww, c)
 		"mayor":
 			if LTLife.is_mayor(ww):
 				_tab_mayor()
@@ -5175,9 +5177,6 @@ func _life_business(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	var lf: Dictionary = ww.mode["life"]
 	var adult: bool = ww.age_years(c) >= 18
-	var mf: Dictionary = LTLifeC.my_fund(ww, c)
-	if not mf.is_empty():
-		_life_my_charity(box, ww, c, mf)
 	# elections
 	var eb: VBoxContainer = _card(box, "Elections", "")
 	if bool(ww.city.get("elections", false)):
@@ -5241,8 +5240,33 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 					_life_act({"do": "petition", "what": kk})
 					refresh_tab()))
 			pb.add_child(g)
+	var gob: Button = _btn("Charity: give to a fund, or start your own", func():
+		life_sub = "charity"
+		refresh_tab())
+	box.add_child(gob)
+	# volunteering
+	var vb: VBoxContainer = _card(box, "Volunteering", "Now: %s." % LTChoices.VOLUNTEER_KINDS.get(str(c.get("volunteer", "")), "nothing"))
+	var vr: HFlowContainer = HFlowContainer.new()
+	vr.add_theme_constant_override("h_separation", 6)
+	for k in LTChoices.VOLUNTEER_KINDS:
+		var kk2: String = str(k)
+		vr.add_child(_btn(_cap(str(LTChoices.VOLUNTEER_KINDS[k])), func():
+			_life_act({"do": "volunteer", "what": kk2})
+			refresh_tab()))
+	if str(c.get("volunteer", "")) != "":
+		vr.add_child(_btn("Stop volunteering", func():
+			_life_act({"do": "volunteer", "what": "stop"})
+			refresh_tab()))
+	vb.add_child(vr)
+
+
+func _life_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var adult: bool = ww.age_years(c) >= 18
+	var mf: Dictionary = LTLifeC.my_fund(ww, c)
+	if not mf.is_empty():
+		_life_my_charity(box, ww, c, mf)
 	# charity
-	var cb: VBoxContainer = _card(box, "Charity", "Give to a local fund, or start one for a need you see.")
+	var cb: VBoxContainer = _card(box, "Charity", "Give to a local fund, or start one for a need you see." if adult else "You can give now. Starting a fund takes an adult to sign the state papers, at 18.")
 	for f in LTFoundations.list(ww):
 		if not LTFoundations.is_active(f) or int(f["id"]) == int(mf.get("id", -1)):
 			continue
@@ -5279,20 +5303,6 @@ func _life_town(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			cb.add_child(_btn("Start a fund: %s%s" % [str(LTFoundations.CAUSES[cs].get("label", cs)), "" if needed.has(cs) else " (little need in town now)"], func():
 				_life_act({"do": "charity", "cause": cs, "name": ne.text})
 				refresh_tab(), "State and IRS filing fees come first. Then you run it: the board, the fundraisers and who gets help."))
-	# volunteering
-	var vb: VBoxContainer = _card(box, "Volunteering", "Now: %s." % LTChoices.VOLUNTEER_KINDS.get(str(c.get("volunteer", "")), "nothing"))
-	var vr: HFlowContainer = HFlowContainer.new()
-	vr.add_theme_constant_override("h_separation", 6)
-	for k in LTChoices.VOLUNTEER_KINDS:
-		var kk2: String = str(k)
-		vr.add_child(_btn(_cap(str(LTChoices.VOLUNTEER_KINDS[k])), func():
-			_life_act({"do": "volunteer", "what": kk2})
-			refresh_tab()))
-	if str(c.get("volunteer", "")) != "":
-		vr.add_child(_btn("Stop volunteering", func():
-			_life_act({"do": "volunteer", "what": "stop"})
-			refresh_tab()))
-	vb.add_child(vr)
 
 
 # ================================================================ life part c: land, your own house, your own business, your charity

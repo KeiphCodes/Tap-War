@@ -1461,7 +1461,9 @@ static func newspaper(w: LTWorld) -> void:
 		var e: Dictionary = w.chronicle[i]
 		if int(e["day"]) <= w.day - 7:
 			break
-		week.append(e)
+		var pe: Dictionary = printable(e)
+		if not pe.is_empty():
+			week.append(pe)
 	if week.is_empty():
 		return
 	week.sort_custom(func(a, b): return _news_weight(a) > _news_weight(b))
@@ -1495,9 +1497,9 @@ static func newspaper(w: LTWorld) -> void:
 const PAPER_SECTIONS: Array = [
 	["City Hall", ["city", "law", "project", "petition", "election", "milestone"]],
 	["Business", ["business", "bankruptcy", "debt", "work"]],
-	["Homes and Land", ["housing", "estate", "move"]],
-	["People", ["birth", "family", "health"]],
+	["Homes and Land", ["housing"]],
 	["Obituaries", ["death"]],
+	["Announcements", ["birth", "wedding"]],
 	["Community", ["charity"]],
 	["Police Blotter", ["crime", "protest"]],
 	["Weather and the County", ["region"]],
@@ -1522,9 +1524,40 @@ static func print_daily(w: LTWorld) -> void:
 		papers.remove_at(0)
 
 
-## What a small town paper prints about its people: the public things. Nothing
-## from a family's private troubles (health, debts, a crime nobody caught).
-const PEOPLE_NEWS: Array = ["got a job", "hired", "bought the", "bought a", "moved into", "moved to town", "married", "graduated", "retired", "opened", "started work", "promoted", "decided to add on", "decided to grow", "sold the", "built", "was elected", "won ", "joined", "hiked", "found work", "started a petition", "caught a", "landed a", "bagged", "shot a", "welcomed", "had a baby"]
+## What a real small town paper prints: public business, not private lives. City
+## hall, businesses opening and closing, new homes and lots on the market, crime
+## and court news from the public record, obituaries, and births and weddings as
+## announcements. Not who bought which lot, who found a job, a family's health,
+## debts, divorces or comings and goings. Returns the entry as the paper runs it,
+## or {} if the paper would not print it.
+const HOUSING_NEWS: Array = ["apartments", "for sale", "new homes for rent"]
+
+
+static func printable(e: Dictionary) -> Dictionary:
+	var kind: String = str(e["kind"])
+	var low: String = str(e["text"]).to_lower()
+	match kind:
+		"health", "life", "move", "debt", "estate", "work":
+			return {}
+		"bankruptcy":
+			return {}
+		"family":
+			if low.contains("got married"):
+				var m: Dictionary = e.duplicate()
+				m["kind"] = "wedding"
+				return m
+			return {}
+		"housing":
+			for kw in HOUSING_NEWS:
+				if low.contains(kw):
+					return e
+			return {}
+		"crime":
+			if low.contains("released from"):
+				return {}
+	return e
+
+
 const COURT_NEWS: Array = ["charged with", "found guilty", "found not guilty"]
 
 
@@ -1535,7 +1568,9 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 		if int(e["day"]) < day:
 			break
 		if int(e["day"]) == day:
-			today.append(e)
+			var pe: Dictionary = printable(e)
+			if not pe.is_empty():
+				today.append(pe)
 	today.reverse()
 	var paper: Dictionary = LTEconomy.local_paper(w)
 	var out: Dictionary = {"day": day, "local": not paper.is_empty(), "editor": -1,
@@ -1568,7 +1603,7 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 			rest.append(_story(e))
 	var court: Array = []
 	if fresh:
-		# the people's own news, from what each of them did today
+		# court news from the public record
 		for c in w.citizens:
 			var h: Array = c["history"]
 			for k in range(h.size() - 1, maxi(-1, h.size() - 6), -1):
@@ -1576,13 +1611,7 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 				if int(he["day"]) != day:
 					break
 				var low: String = str(he["text"]).to_lower()
-				var bit: Dictionary = {}
-				for kw in PEOPLE_NEWS:
-					if low.begins_with(kw):
-						bit = _story({"text": "%s %s" % [w.full_name(c), low.substr(0, 1) + str(he["text"]).substr(1)], "kind": "people", "refs": [int(c["id"])], "important": false})
-						rest.append(bit)
-						break
-				if bit.is_empty() and w.age_years(c) >= 18:
+				if w.age_years(c) >= 18:
 					for kw2 in COURT_NEWS:
 						if low.begins_with(kw2):
 							court.append(_story({"text": "%s, %d, %s" % [w.full_name(c), w.age_years(c), low.substr(0, 1) + str(he["text"]).substr(1)], "kind": "crime", "refs": [int(c["id"])], "important": false}))
@@ -1604,7 +1633,7 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 		if LTCalendar.weekday(day) == "Monday":
 			var report: Array = []
 			for p in w.projects:
-				if str(p["status"]) == "building":
+				if str(p["status"]) == "building" and not bool(p.get("private", false)):
 					report.append(_story({"text": "%s is %d%% done on \"%s\". %s" % [p["winner_name"], int(float(p["progress"]) * 100.0), p["title"], ("Due about %s." % LTCalendar.short(int(p["start_day"]) + int(p["days_promised"]))) if p.has("days_promised") else ""], "kind": "project", "refs": [], "important": false}))
 			if not report.is_empty():
 				out["sections"].append(["Building Report", report.slice(0, 6)])
@@ -1629,16 +1658,43 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 	for ed in w.city.get("newspapers", []):
 		if int(ed["day"]) == day and str(ed.get("editorial", "")) != "":
 			out["editorial"] = str(ed["editorial"])
-	# classifieds: help wanted and land for sale
+	# job listings, the way the paper runs them: who is hiring, for what, at what pay
+	var jobs: Array = _job_listings(w)
+	if not jobs.is_empty():
+		out["sections"].append(["Help Wanted", jobs.slice(0, 8)])
+	var county: Array = _county_jobs(w, day)
+	if not county.is_empty():
+		out["sections"].append(["Jobs in the County", county])
+	# the sheriff's weekly log runs on Tuesdays: every call from the past week
+	if LTCalendar.weekday(day) == "Tuesday":
+		var log: Array = []
+		for i in range(w.chronicle.size() - 1, -1, -1):
+			var ce: Dictionary = w.chronicle[i]
+			if int(ce["day"]) < day - 7:
+				break
+			if int(ce["day"]) < day and str(ce["kind"]) == "crime" and not printable(ce).is_empty():
+				log.append(_story({"text": "%s: %s" % [LTCalendar.short(int(ce["day"])), ce["text"]], "kind": "crime", "refs": ce["refs"], "important": false}))
+		log.reverse()
+		out["sections"].append(["Sheriff's Log, Past Week", log if not log.is_empty() else [_story({"text": "A quiet week. Deputies logged no thefts, break-ins or fights in town.", "kind": "crime", "refs": [], "important": false})]])
+	var coming: Array = _coming_up(w, day)
+	if not coming.is_empty():
+		out["sections"].append(["Coming Up", coming])
+	# a slow news day still has a front page: the paper leads with its best section story
+	if out["lead"].is_empty():
+		for sec3 in out["sections"]:
+			if ["Help Wanted", "Jobs in the County", "Coming Up"].has(str(sec3[0])) or sec3[1].is_empty() or str(sec3[1][0]["text"]).begins_with("A quiet week"):
+				continue
+			out["lead"] = sec3[1].pop_front()
+			out["quiet"] = false
+			if sec3[1].is_empty():
+				out["sections"].erase(sec3)
+			break
+	# classifieds: land and homes for sale
 	var wanted: Array = []
-	for b in w.open_businesses():
-		var short: int = int(b["target_staff"]) - b["staff"].size()
-		if short > 0:
-			wanted.append("HELP WANTED. %s is hiring %d %s%s." % [b["name"], short, str(LTEconomy.tcfg(str(b["type"])).get("title", "worker")), "" if short == 1 else "s"])
-	var cj: int = open_city_jobs(w)
-	if cj > 0:
-		wanted.append("CITY JOBS. The city has %d opening%s. Apply at the city clerk." % [cj, "" if cj == 1 else "s"])
-	out["classifieds"] = wanted.slice(0, 6)
+	for l in w.lots:
+		if int(l.get("for_sale", 0)) > 0 and not l.get("home", {}).is_empty() and wanted.size() < 3:
+			wanted.append("HOUSE FOR SALE. %s, %s. Asking %s." % [LTGeography.lot_street(w, int(l["id"]))["name"], LTGeography.home_text(l["home"]), LTMoney.fmt(int(l["for_sale"]))])
+	out["classifieds"] = wanted
 	var lots: Array = LTGeography.vacant_lots(w, ["residential", "commercial", "mixed"])
 	if not lots.is_empty():
 		var lo: int = -1
@@ -1648,6 +1704,79 @@ static func _build_paper(w: LTWorld, day: int, fresh: bool) -> Dictionary:
 				lo = pr
 		out["classifieds"].append("LAND FOR SALE. %d lot%s in town, from %s. See the city clerk." % [lots.size(), "" if lots.size() == 1 else "s", LTMoney.fmt(lo)])
 	return out
+
+
+static func _job_listings(w: LTWorld) -> Array:
+	var out: Array = []
+	for b in w.open_businesses():
+		var short: int = int(b["target_staff"]) - b["staff"].size()
+		if short <= 0 or str(b["type"]) == "landlord":
+			continue
+		var cfg: Dictionary = LTEconomy.tcfg(str(b["type"]))
+		var hourly: float = float(maxi(int(cfg.get("wage", 0)), min_daily_wage(w))) / 100.0 / 8.0
+		var title: String = str(cfg.get("title", "worker"))
+		out.append(_story({"text": "%s is hiring %s%s. %s an hour to start. Ask for the owner at %s." % [b["name"], (("an " if "aeiou".contains(title.substr(0, 1)) else "a ") if short == 1 else "%d " % short), title + ("" if short == 1 else "s"), "$%.2f" % hourly, LTGeography.lot_street(w, int(b["lot"]))["name"] if int(b.get("lot", -1)) >= 0 else "the shop"], "kind": "jobs", "refs": [], "important": false}))
+	var cj: int = open_city_jobs(w)
+	if cj > 0:
+		out.append(_story({"text": "The city has %d opening%s. Apply with the city clerk." % [cj, "" if cj == 1 else "s"], "kind": "jobs", "refs": [], "important": false}))
+	return out
+
+
+## Openings at the employers in the county, as the paper's job page lists them.
+## Picked the same for a whole week, so a past edition reads the same again.
+static func _county_jobs(w: LTWorld, day: int) -> Array:
+	var out: Array = []
+	var emps: Array = []
+	for e in w.region.get("employers", []):
+		if bool(e.get("open", true)) and not e.get("titles", []).is_empty():
+			emps.append(e)
+	if emps.is_empty():
+		return out
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = hash([w.seed_value, day / 7])
+	var n: int = clampi(int(round(3.0 * LTRegion.index(w))), 1, 5)
+	var seen: Dictionary = {}
+	for i in n * 3:
+		if out.size() >= n:
+			break
+		var e: Dictionary = emps[r.randi_range(0, emps.size() - 1)]
+		var title: String = str(e["titles"][r.randi_range(0, e["titles"].size() - 1)])
+		if seen.has(str(e["name"]) + title):
+			continue
+		seen[str(e["name"]) + title] = true
+		var wage: float = 120.0
+		for j in LTPeople.OUTSIDE_JOBS:
+			if str(j["title"]) == title:
+				wage = float(j["wage"])
+		out.append(_story({"text": "%s is hiring %s %s. $%.2f an hour. A commute from town." % [e["name"], "an" if "aeiou".contains(title.substr(0, 1)) else "a", title, wage / 8.0], "kind": "jobs", "refs": [], "important": false}))
+	return out
+
+
+## The town calendar: what is coming in the next two weeks, from the city's own dates.
+static func _coming_up(w: LTWorld, day: int) -> Array:
+	var out: Array = []
+	if day != w.day:
+		return out
+	for p in w.projects:
+		if str(p["status"]) == "bidding" and not bool(p.get("private", false)):
+			var close: int = int(p.get("bid_close_day", -1))
+			if close >= day and close <= day + 14:
+				out.append(_story({"text": "Bids close %s on \"%s\". Contractors can bid at city hall." % [LTCalendar.short(close), p["title"]], "kind": "city", "refs": [], "important": false}))
+	if bool(w.city.get("elections", false)):
+		var eday: int = int(w.city.get("next_election_day", -1))
+		if eday >= day and eday <= day + 14:
+			out.append(_story({"text": "Election day is %s. Polls are open at the community room." % LTCalendar.short(eday), "kind": "election", "refs": [], "important": false}))
+		elif eday - 60 >= day and eday - 60 <= day + 14:
+			out.append(_story({"text": "Filing for mayor opens %s, 60 days before the %s election." % [LTCalendar.short(eday - 60), LTCalendar.short(eday)], "kind": "election", "refs": [], "important": false}))
+	var month: int = LTCalendar.month_index(day)
+	for f in LTFoundations.list(w):
+		if not LTFoundations.is_active(f):
+			continue
+		if month == 3 or month == 9:
+			out.append(_story({"text": "%s holds its pancake supper this month. Tickets $10 at the door." % f["name"], "kind": "charity", "refs": [], "important": false}))
+		elif month == 6:
+			out.append(_story({"text": "%s runs its 5K fun run this month. Entry $25." % f["name"], "kind": "charity", "refs": [], "important": false}))
+	return out.slice(0, 6)
 
 
 ## A story: a headline from its first sentence and the rest as its body.
@@ -1662,7 +1791,7 @@ static func _story(e: Dictionary) -> Dictionary:
 
 
 static func _news_weight(e: Dictionary) -> int:
-	return {"bankruptcy": 9, "business": 8, "death": 7, "crime": 7, "protest": 8, "region": 6, "project": 6, "law": 6, "petition": 5, "estate": 5, "election": 10, "birth": 3, "family": 4, "health": 4, "housing": 4, "city": 5}.get(str(e["kind"]), 2) + (3 if bool(e["important"]) else 0)
+	return {"bankruptcy": 9, "business": 8, "death": 7, "crime": 7, "protest": 8, "region": 6, "project": 6, "law": 6, "petition": 5, "estate": 5, "election": 10, "birth": 3, "family": 4, "health": 4, "housing": 4, "city": 5, "wedding": 2, "charity": 4}.get(str(e["kind"]), 2) + (3 if bool(e["important"]) else 0)
 
 
 static func _headline(e: Dictionary) -> String:

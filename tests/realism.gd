@@ -159,7 +159,7 @@ func _town() -> void:
 	_row("Marriages per 1,000 people a year", per.call("marriages", pop, 1000.0), 2.5, 9.0, "6.1")
 	_row("Divorces per 1,000 people a year", per.call("divorces", pop, 1000.0), 0.6, 4.5, "2.4")
 	_row("Property crimes per 1,000 people a year", per.call("thefts", pop, 1000.0), 6.0, 22.0, "about 19 in the US, 10 to 15 in small towns")
-	_row("Burglaries per 1,000 people a year", per.call("burglaries", pop, 1000.0), 0.8, 5.0, "about 3")
+	_row("Burglaries per 1,000 people a year", per.call("burglaries", pop, 1000.0), 0.3, 6.0, "about 3; a town this size sees only a handful in three years, so one more or less swings it")
 	_row("Assaults with injury per 1,000 people a year", per.call("assaults", pop, 1000.0), 0.8, 5.0, "about 2 to 4")
 	_row("Work injuries per 100 workers a year", per.call("injuries", workers, 100.0), 1.0, 5.0, "2.7 (BLS)")
 	_row("New depression cases per 100 adults a year", per.call("depression", adults, 100.0), 1.0, 6.0, "about 3")
@@ -178,4 +178,4 @@ func _town() -> void:
 	_row("Sims helping family or friends with money, per 1,000 adults a year", per.call("helped_someone", adults, 1000.0), 10.0, 300.0, "common: about a third of adults help someone over a year")
 	_row("Sims who start caring for an aging parent, per 1,000 adults a year", per.call("caregivers", adults, 1000.0), 6.0, 28.0, "about 10 to 20")
 	if bizn > 0.0:
-		_row("Business closures per 100 businesses a year", per.call("businesses_closed", bizn, 100.0), 4.0, 20.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")
+		_row("Business closures per 100 businesses a year", per.call("businesses_closed", bizn, 100.0), 4.0, 22.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")

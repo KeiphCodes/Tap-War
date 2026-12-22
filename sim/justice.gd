@@ -138,9 +138,10 @@ static func _everyday_crime(w: LTWorld) -> void:
 			m["needs"]["safety"] = float(m["needs"]["safety"]) - (25.0 if burgle else 8.0)
 		if burgle:
 			w.log_sim(victim, "The house was broken into while everyone was out. Lost about %s. The sheriff took a report; nobody was caught." % LTMoney.fmt(took), true)
-			w.chronicle_add("The %s home was broken into. Deputies think it was someone passing through." % victim["last_name"], "crime", true, [victim["id"]])
+			w.chronicle_add("A home on %s was broken into while the family was out. Deputies think it was someone passing through." % LTGeography.lot_street(w, int(vh["lot"]))["name"], "crime", true, [])
 		else:
 			w.log_sim(victim, "Someone took %s, about %s. Reported it; nobody was caught." % [what, LTMoney.fmt(took)], false)
+			w.chronicle_add("Theft reported on %s: %s, about %s. No suspect." % [LTGeography.lot_street(w, int(vh["lot"]))["name"], what, LTMoney.fmt(took)], "crime", false, [])
 	var adults: Array = []
 	for c in w.citizens:
 		if w.is_present(c) and w.age_years(c) >= 16 and not in_jail(w, c):
@@ -176,7 +177,7 @@ static func burglary(w: LTWorld, c: Dictionary) -> void:
 		m["needs"]["safety"] = float(m["needs"]["safety"]) - 30.0
 		w.remember(m, "robbed", int(c["id"]), -30.0)
 	w.log_sim(victim, "The house was broken into. %s was taken." % LTMoney.fmt(took), true)
-	w.chronicle_add("The %s home was broken into." % victim["last_name"], "crime", true, [victim["id"]])
+	w.chronicle_add("A home on %s was broken into." % LTGeography.lot_street(w, int(vh["lot"]))["name"], "crime", true, [])
 	if w.rng.randf() < detection(w, "burglary"):
 		charge(w, c, "burglary", "broke into the %s home and took %s" % [victim["last_name"], LTMoney.fmt(took)], int(victim["id"]), took)
 	else:
