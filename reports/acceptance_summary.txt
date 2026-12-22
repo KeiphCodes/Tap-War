@@ -1,11 +1,11 @@
 LIVING TOWN V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-22T17:28:40 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 12569 ms.
+Generated 2026-12-22T17:49:58 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 10596 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
-  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 118, "transfers": 19660 }.
+  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 115, "transfers": 19763 }.
 
 [PASS] At least one business was started by a Sim decision, with its start reason readable
-  5 businesses started by Sims. First: Anderson Day Care, opened day 34 by Beth Anderson. Reason in its history: "Opened by Beth Anderson from home on Lot 22 (Prairie Street, residential). Reason: the town spent $5,406 last month on child care out of town, teaching skill is 41, expects about $3,008 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $615 of savings, a $5,854 SBA microloan at 11.6%. Run from home: a licensed home daycare."
+  4 businesses started by Sims. First: Anderson Day Care, opened day 34 by Beth Anderson. Reason in its history: "Opened by Beth Anderson from home on Lot 22 (Prairie Street, residential). Reason: the town spent $5,406 last month on child care out of town, teaching skill is 41, expects about $3,008 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $615 of savings, a $5,854 SBA microloan at 11.6%. Run from home: a licensed home daycare."
 
 [PASS] At least one debt spiral reached a realistic resolution (repaying the arrears, bankruptcy, charge off, or estate) with its paper trail
   Debt #62: home equity owed by Beth Anderson to Prairie State Bank. Status: paid off.
@@ -16,17 +16,17 @@ Generated 2026-12-22T17:28:40 by tests/acceptance.gd. Seed 20261120, 365 days. M
     Day 135: Missed payment. Paid $200 of $272. Late fee added. Now 60 days late.
     Day 166: Missed payment. Paid $200 of $272. Late fee added. Now 90 days late.
     Day 196: Missed payment. Paid $186 of $272. Late fee added. Now in collections.
-    Day 227: Missed payment. Paid $200 of $272. Late fee added. Now in collections.
+    Day 227: Missed payment. Paid $186 of $272. Late fee added. Now in collections.
     Day 258: Missed payment. Paid $200 of $272. Late fee added. Now in collections.
     Day 258: Foreclosed. The house sold for $153,671.
 
 [PASS] A petition came from real unmet need data, and the mayor's response measurably changed what happened next
   Petition: "We need a grocery store in town". Why: 30 of 30 households drive to the next town for groceries, about 109 minutes round trip, and the gas money leaves town. Started by Linda Martinez, 18 signatures, suggested site Lot 26 (Main Street, commercial).
-    With the response (run A): groceries: Miller Foods opened day 334. Sims who ran the numbers on the city's offer: 0. Petition status: published. Signers' trust in the city: 64.9.
-    Without a response (run B, same seed): groceries: none. Sims who ran the numbers on the city's offer: 0. Petition status: submitted. Signers' trust in the city: 59.2.
+    With the response (run A): groceries: none. Sims who ran the numbers on the city's offer: 3 (Linda Thompson, William Davis, Carol Hernandez). Petition status: published. Signers' trust in the city: 64.9.
+    Without a response (run B, same seed): groceries: none. Sims who ran the numbers on the city's offer: 0. Petition status: submitted. Signers' trust in the city: 58.9.
 
 [PASS] A contract was bid, awarded, and built in stages, and its quality persists and sets the next repair need
-  Run A awarded the cheapest bid: Riverbend Contractors, quality 22, finished day 87, expected to need repair about 180 days later; it actually needed repair on day 264.
+  Run A awarded the cheapest bid: Riverbend Contractors, quality 22, finished day 87, expected to need repair about 180 days later; it actually needed repair on day 276.
     Run C awarded the best record instead: Prairie Road Builders, quality 62, finished day 75, expected to need repair about 759 days later.
     The street segments store the finished quality (0.22) and wear at a rate set by it. Paper trail of run A:
       Day 3: The mayor sent it out to bid for 14 days on these terms: Standard. Budget ceiling $130,500.
@@ -39,15 +39,15 @@ Generated 2026-12-22T17:28:40 by tests/acceptance.gd. Seed 20261120, 365 days. M
       Day 81: Stage: striping and cleanup.
       Day 87: Finished. Quality 22 of 100 (grade F). Finished 15 days late. Cost $14,936 over the bid in change orders.
       Day 87: At this quality the street should need repair again in about 180 days.
-      Day 264: County Road 12 needs repair again, 177 days after Riverbend Contractors finished it at quality 22. It is still under warranty, so Riverbend Contractors must fix it at its own cost.
-      Day 264: Warranty repair done by Riverbend Contractors at its own cost.
+      Day 276: County Road 12 needs repair again, 189 days after Riverbend Contractors finished it at quality 22. It is still under warranty, so Riverbend Contractors must fix it at its own cost.
+      Day 276: Warranty repair done by Riverbend Contractors at its own cost.
   
 
 [PASS] Replaying the seed plus the logged mayor actions gives the same town
-  Run A hash 2497813596, replay hash 2497813596, 3 actions replayed.
+  Run A hash 2109234590, replay hash 2109234590, 3 actions replayed.
 
 [PASS] Saving on day 180 and loading the save reaches the same day 365 town
-  Save OK, load OK, loaded run hash 2497813596, straight run hash 2497813596.
+  Save OK, load OK, loaded run hash 2109234590, straight run hash 2109234590.
 
 [PASS] No em dashes in generated player facing text
   0 lines checked problems: []
@@ -67,88 +67,84 @@ LIVING TOWN RUN SUMMARY
 Town: Prairie Hollow. Seed 20261120. Day 365 (Monday, December 31, Year 1).
 
 PEOPLE
-  Population: 73 at start, 93 now.
-  Births 0, deaths 0, moved in 23, moved out 3, marriages 1.
-  Working age adults 55, employed 54, unemployment 1%, local jobs 7 (was 0).
-  Hires 71, layoffs 8, quits 73. Homeless now: 0. Evictions: 1.
-  Average happiness 85.3, approval of the city 71.1.
+  Population: 73 at start, 95 now.
+  Births 0, deaths 1, moved in 23, moved out 0, marriages 1.
+  Working age adults 56, employed 52, unemployment 7%, local jobs 7 (was 0).
+  Hires 51, layoffs 5, quits 55. Homeless now: 0. Evictions: 0.
+  Average happiness 83.3, approval of the city 70.2.
 
 BUSINESSES
-  Opened 4, closed 1, open now 5. Founding attempts that could not raise money: 7. Times a Sim looked and said no: 118.
-  - Anderson Day Care (childcare, sole), opened day 34 by Beth Anderson. Open, 2 staff, cash $16,568, reputation 64.
+  Opened 4, closed 1, open now 5. Founding attempts that could not raise money: 6. Times a Sim looked and said no: 126.
+  - Anderson Day Care (childcare, sole), opened day 34 by Beth Anderson. Open, 2 staff, cash $13,508, reputation 66.
       Start reason: the town spent $5,406 last month on child care out of town, teaching skill is 41, expects about $3,008 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $615 of savings, a $5,854 SBA microloan at 11.6%. Run from home: a licensed home daycare.
   - Taylor Construction (construction, sole), opened day 78 by Ryan Taylor. Closed day 274: Ryan decided to cut losses after 7 losing months.
       Start reason: the city and landlords hire outside builders for everything, construction skill is 50, expects about $1,130 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $12,870 of savings, a $35,699 bank loan at 9.7%. Run from home: a used truck, a trailer and tools, run from home.
-  - Perez Auto and Repair (repair_shop, sole), opened day 168 by Diane Perez. Open, 0 staff, cash $5,281, reputation 56.
+  - Perez Auto and Repair (repair_shop, sole), opened day 168 by Diane Perez. Open, 0 staff, cash $2,729, reputation 56.
       Start reason: the town spent $6,498 last month on car and home repairs out of town, repair skill is 37, expects about $2,337 a month after costs. It cost $24,470 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $270, license $200. Funded with $7,357 of savings, a $17,112 bank loan at 9.8%. Run from home: tools and a lift in the home garage.
-  - Smith Contracting (construction, sole), opened day 293 by Robert Smith. Open, 2 staff, cash $0, reputation 55.
-      Start reason: the city and landlords hire outside builders for everything, construction skill is 38, expects about $2,246 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $22,979 of savings, a $25,590 bank loan at 9.6%. Run from home: a used truck, a trailer and tools, run from home.
-  - Miller Foods (grocery, sole), opened day 334 by Walt Miller. Open, 0 staff, cash $34,392, reputation 55.
-      Start reason: 34 of 34 households drive about 113 minutes round trip for groceries, retail skill is 34, expects about $3,330 a month after costs, the city published this need with incentives. It cost $369,742 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $13,392, license $250. Funded with $347,438 of savings, a $10,000 city grant, a $12,303 bank loan at 9.4%.
+  - Smith Repair (repair_shop, sole), opened day 335 by Robert Smith. Open, 1 staff, cash $3,375, reputation 55.
+      Start reason: the town spent $3,287 last month on car and home repairs out of town, repair skill is 39, expects about $1,794 a month after costs. It cost $24,470 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $270, license $200. Funded with $24,470 of savings. Run from home: tools and a lift in the home garage.
 
 DEBT AND CREDIT
-  Debt records: 104 total, 89 active, $4,999,024 owed now.
-  By status: current 87, in collections 1, paid off 5, followed the debtor out of town 9, charged off 1, 30 days late 1.
-  Loans made 5, denied 17. Paid off 0. Charged off 1. Repossessions 0. Foreclosures 2.
-  Bankruptcies 0 (liquidation 0, repayment plan 0). Estates settled 0.
-  Prairie State Bank: lending tightness 0.23, losses in the last year about $37,913.
+  Debt records: 107 total, 101 active, $4,917,542 owed now.
+  By status: current 96, in collections 1, paid off 5, 30 days late 2, 60 days late 2, charged off 1.
+  Loans made 4, denied 20. Paid off 0. Charged off 1. Repossessions 0. Foreclosures 1.
+  Bankruptcies 0 (liquidation 0, repayment plan 0). Estates settled 1.
+  Prairie State Bank: lending tightness 0.20, losses in the last year about $0.
 
 CITY
-  City cash $143,169 (was $150,000). Income last 12 months $203,800, spending $226,700. Credit standing A.
-  Petitions 5. Projects finished 12. Protests 0. Thefts 0.
+  City cash $151,927 (was $150,000). Income last 12 months $222,272, spending $217,354. Credit standing A.
+  Petitions 5. Projects finished 11. Protests 0. Thefts 0.
   - Petition "We need a grocery store in town": 18 signers, status published.
   - Petition "Build a school here so our kids stop riding the bus for an hour": 11 signers, status submitted.
   - Petition "We need a clinic close to home": 12 signers, status submitted.
   - Petition "Fix Main Street": 26 signers, status submitted.
-  - Petition "Give the kids a park": 10 signers, status submitted.
+  - Petition "Give the kids a park": 12 signers, status submitted.
   - Project "Rebuild County Road 12": done, quality 22.
   - Project "The Lewis family's house": done, quality 23.
   - Project "The Rodriguez family's house": done, quality 23.
   - Project "The Anderson family: add a workshop to the garage": done, quality 69.
   - Project "The Davis family's house": done, quality 22.
   - Project "The Anderson family: add a bathroom": done, quality 72.
-  - Project "The Miller family: add a bathroom": done, quality 59.
-  - Project "The Thomas family's house": done, quality 28.
-  - Project "The Hernandez family's house": done, quality 41.
+  - Project "The Miller family: add a bathroom": done, quality 62.
+  - Project "The Thomas family's house": done, quality 29.
   - Project "The Hernandez family's house": done, quality 25.
-  - Project "The Clark family: put in central air": done, quality 71.
-  - Project "The Hernandez family's house": done, quality 22.
+  - Project "The Peterson family's house": done, quality 24.
+  - Project "The Williams family's house": done, quality 18.
+  - Project "The Jackson family's house": building.
   - Project "The Robinson family: build a back deck": building.
-  - Project "Miller Foods: a 1400 square foot building": building.
-  - Project "The Peterson family's house": building.
 
 MONEY CHECK
-  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 19660.
-  Across the town line this run: $1,082,940 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
+  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 19763.
+  Across the town line this run: $1,285,572 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
 
 SAMPLE LIVES (last entries of their history logs)
 Diane Perez, adult ordinary, 50. alive.
-  Day 56: Looked at starting a lumber and decided against it. Reason: the start up cost of $491,720 is more than savings, family money, and what the bank would lend.
   Day 56: Hired at Anderson Day Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
   Day 105: Looked at starting a farm and decided against it. Reason: the start up cost of $202,940 is more than savings, family money, and what the bank would lend.
   Day 126: Started planning to open a repair shop. Reason: the town spent $4,941 last month on car and home repairs out of town, repair skill is 37, expects about $1,824 a month after costs. Will look at the numbers again for a few weeks before deciding.
   Day 168: Left the job as child care worker. Reason: started a business.
   Day 168: Opened Perez Auto and Repair. the town spent $6,498 last month on car and home repairs out of town, repair skill is 37, expects about $2,337 a month after costs. It cost $24,470 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $270, license $200. Funded with $7,357 of savings, a $17,112 bank loan at 9.8%. Run from home: tools and a lift in the home garage.
   Day 220: Missed the credit card payment to Prairie State Bank (paid $314 of $316). The debt is now 30 days late.
-  Day 244: Asked for a loan to keep Perez Auto and Repair afloat and was refused: payments would take 63% of income, the bank allows 40%.
+  Day 244: Asked for a loan to keep Perez Auto and Repair afloat and was refused: payments would take 65% of income, the bank allows 40%.
   Day 251: Missed the credit card payment to Prairie State Bank (paid $200 of $310). The debt is now 60 days late.
   Day 281: Missed the credit card payment to Prairie State Bank (paid $200 of $308). The debt is now 90 days late.
-  Day 312: Missed the credit card payment to Prairie State Bank (paid $186 of $307). The debt is now in collections.
-  Day 342: Missed the credit card payment to Prairie State Bank (paid $200 of $306). The debt is now in collections.
+  Day 312: Missed the credit card payment to Prairie State Bank (paid $200 of $307). The debt is now in collections.
+  Day 322: Got a deer in the Elk Ridge State Forest. The freezer is full for a while.
+  Day 342: Missed the credit card payment to Prairie State Bank (paid $200 of $305). The debt is now in collections.
 
 Robert Smith, adult ordinary, 51. alive.
-  Day 160: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 72, expects about $1,183 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 167: Started planning to open a repair shop. Reason: the town spent $6,498 last month on car and home repairs out of town, repair skill is 39, expects about $1,794 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 168: Hired at Anderson Day Care as a child care worker. Reason: needed work, and Beth picked them from the people looking.
-  Day 181: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 72, expects about $652 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 188: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 45, expects about $3,115 a month after costs. Will look at the numbers again for a few weeks before deciding.
   Day 195: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 72, expects about $827 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 202: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 45, expects about $3,475 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 223: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 38, expects about $1,252 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 237: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 45, expects about $2,821 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 251: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 38, expects about $858 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 293: Kept the job as child care worker while Smith Contracting gets going. Reason: it expects about $2,246 a month and the job pays about $2,420.
-  Day 293: Opened Smith Contracting. the city and landlords hire outside builders for everything, construction skill is 38, expects about $2,246 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $22,979 of savings, a $25,590 bank loan at 9.6%. Run from home: a used truck, a trailer and tools, run from home.
+  Day 209: Looked at starting a motel and decided against it. Reason: 1 like it closed here in the last three years.
+  Day 216: Looked at starting a motel and decided against it. Reason: 1 like it closed here in the last three years.
+  Day 230: Looked at starting a farm and decided against it. Reason: farm prices are thin unless a local grocery buys the produce.
+  Day 254: Lost their child Andrew Smith, who died of old age. Grieving.
+  Day 279: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 38, expects about $4,859 a month after costs. Will look at the numbers again for a few weeks before deciding.
+  Day 293: Looked at starting a cafe and decided against it. Reason: 2 of them closed here in the last three years.
+  Day 307: Started planning to open a repair shop. Reason: the town spent $3,644 last month on car and home repairs out of town, repair skill is 39, expects about $1,228 a month after costs. Will look at the numbers again for a few weeks before deciding.
+  Day 322: Got a deer in the Elk Ridge State Forest. The freezer is full for a while.
+  Day 335: Left the job as child care worker. Reason: started a business.
+  Day 335: Opened Smith Repair. the town spent $3,287 last month on car and home repairs out of town, repair skill is 39, expects about $1,794 a month after costs. It cost $24,470 in all: equipment $20,000, opening stock $4,000, three months of cash to get started $270, license $200. Funded with $24,470 of savings. Run from home: tools and a lift in the home garage.
+  Day 335: Borrowed $5,000 more to keep Smith Repair going. Reason: sure it will turn around.
 
 Beth Anderson, adult ordinary, 38. alive.
   Day 46: Caught up on the home equity. It is current again.
@@ -159,23 +155,9 @@ Beth Anderson, adult ordinary, 38. alive.
   Day 135: Missed the home equity payment to Prairie State Bank (paid $200 of $272). The debt is now 60 days late.
   Day 166: Missed the home equity payment to Prairie State Bank (paid $200 of $272). The debt is now 90 days late.
   Day 196: Missed the home equity payment to Prairie State Bank (paid $186 of $272). The debt is now in collections.
-  Day 227: Missed the home equity payment to Prairie State Bank (paid $200 of $272). The debt is now in collections.
+  Day 227: Missed the home equity payment to Prairie State Bank (paid $186 of $272). The debt is now in collections.
   Day 258: Missed the home equity payment to Prairie State Bank (paid $200 of $272). The debt is now in collections.
   Day 258: Lost the house on Lot 22 (Prairie Street, residential) to foreclosure. The bank sold it for $153,671.
   Day 258: Stayed in the house as a renter of the new owner.
-
-Walt Miller, adult founder, 64. alive.
-  Day 222: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 41, expects about $4,493 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 229: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 44, expects about $2,250 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 236: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 41, expects about $7,938 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 243: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 37, expects about $3,313 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 250: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 44, expects about $1,290 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 264: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 40, expects about $2,780 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 292: Tried to start a motel and could not raise the money. The bank said no: the bank loan would need the business to earn 1.25 times the payments, the plan shows 0.82; the SBA 7(a) loan would need the business to earn 1.15 times the payments, the plan shows 0.82. The banker's advice: start smaller or show more income.
-  Day 299: Started planning to open a grocery. Reason: 34 of 34 households drive about 74 minutes round trip for groceries, retail skill is 34, expects about $2,293 a month after costs, the city published this need with incentives. Will look at the numbers again for a few weeks before deciding.
-  Day 306: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 40, expects about $6,983 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 313: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 52, expects about $2,476 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 320: Started planning to open a grocery. Reason: 35 of 35 households drive about 112 minutes round trip for groceries, retail skill is 34, expects about $1,360 a month after costs, the city published this need with incentives. Will look at the numbers again for a few weeks before deciding.
-  Day 334: Decided to start Miller Foods and hired builders for the building. Reason: 34 of 34 households drive about 113 minutes round trip for groceries, retail skill is 34, expects about $3,330 a month after costs, the city published this need with incentives. It cost $369,742 in all: a 1400 square foot building $254,100, equipment $81,000, opening stock $21,000, three months of cash to get started $13,392, license $250. Funded with $347,438 of savings, a $10,000 city grant, a $12,303 bank loan at 9.4%.
 
 RESULT: ALL GATES PASS

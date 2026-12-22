@@ -51,9 +51,9 @@ const DELIVERY: Dictionary = {"program": 800000, "case": 800000, "driver": 50000
 ## Grants a charity like this can apply for. Amounts are a year.
 const GRANTS: Dictionary = {
 	"ncf": {"label": "Northland Community Foundation", "causes": [], "min": 200000, "max": 1000000, "months": 1, "chance": 0.35, "needs_staff": 0, "needs_years": 0, "text": "Small grants for local charities. Once a year."},
-	"efsp": {"label": "Emergency Food and Shelter Program (FEMA, through the county board)", "causes": ["food", "homeless"], "min": 500000, "max": 2500000, "months": 12, "chance": 0.45, "needs_staff": 1, "needs_years": 1, "text": "Federal money for meals, shelter and one month's rent. Needs a year of operating."},
-	"state": {"label": "Northland Department of Human Services contract", "causes": ["food", "homeless", "medical"], "min": 3000000, "max": 12000000, "months": 12, "chance": 0.3, "needs_staff": 2, "needs_years": 1, "text": "A state contract to serve the county. Needs two staff, clean filings, and most of the money going to programs."},
-	"coc": {"label": "HUD Continuum of Care (through the county)", "causes": ["homeless"], "min": 4000000, "max": 15000000, "months": 12, "chance": 0.3, "needs_staff": 2, "needs_years": 2, "text": "Federal housing money for rapid rehousing. Needs a case manager and two years of record."},
+	"efsp": {"label": "Emergency Food and Shelter Program (FEMA, through the county board)", "causes": ["food", "homeless"], "min": 500000, "max": 2500000, "months": 12, "reimburse": true, "chance": 0.45, "needs_staff": 1, "needs_years": 1, "text": "Federal money for meals, shelter and one month's rent. Needs a year of operating."},
+	"state": {"label": "Northland Department of Human Services contract", "causes": ["food", "homeless", "medical"], "min": 3000000, "max": 12000000, "months": 12, "reimburse": true, "chance": 0.3, "needs_staff": 2, "needs_years": 1, "text": "A state contract to serve the county. Needs two staff, clean filings, and most of the money going to programs."},
+	"coc": {"label": "HUD Continuum of Care (through the county)", "causes": ["homeless"], "min": 4000000, "max": 15000000, "months": 12, "reimburse": true, "chance": 0.3, "needs_staff": 2, "needs_years": 2, "text": "Federal housing money for rapid rehousing. Needs a case manager and two years of record."},
 	"disaster": {"label": "Northland disaster recovery fund", "causes": ["disaster"], "min": 1000000, "max": 5000000, "months": 1, "chance": 0.4, "needs_staff": 0, "needs_years": 0, "text": "State money after a declared storm."},
 	"family": {"label": "A family foundation in the state", "causes": [], "min": 1000000, "max": 5000000, "months": 12, "chance": 0.2, "needs_staff": 1, "needs_years": 1, "text": "Competitive. A development director and a good record help a lot."},
 }
@@ -122,6 +122,9 @@ static func _spend(w: LTWorld, f: Dictionary, to: String, amount: int, cat: Stri
 		return 0
 	var paid: int = w.ledger.pay(acct(f), to, amount, cat)
 	f["yr"][bucket] = int(f["yr"][bucket]) + paid
+	f["month_out"] = int(f.get("month_out", 0)) + paid
+	if bucket == "program":
+		f["prog_month"] = int(f.get("prog_month", 0)) + paid
 	return paid
 
 
@@ -355,9 +358,20 @@ static func monthly(w: LTWorld, f: Dictionary) -> void:
 		_spend(w, f, "outside", rent - to_prog, "charity_rent", "admin")
 	if not f["staff"].is_empty() or int(f["ceo_salary"]) > 0:
 		_spend(w, f, "outside", INSURANCE, "charity_costs", "admin")
+	_benefits(w, f)
 	_region_giving(w, f)
+	_volunteer_upkeep(w, f)
+	if str(f["cause"]) == "food":
+		_food_ops(w, f)
+	else:
+		_county_program(w, f)
+	# government grants pay back what was spent on the program this month
 	_grant_payments(w, f)
-	_county_program(w, f)
+	_staff_upkeep(w, f, played)
+	_board_meeting(w, f, played)
+	f["prog_month"] = 0
+	f["last_month_out"] = int(f.get("month_out", 0))
+	f["month_out"] = 0
 	# openings nobody filled go stale
 	for op in f["openings"].duplicate():
 		if w.day - int(op["posted"]) > 120:
@@ -410,7 +424,19 @@ static func _grant_payments(w: LTWorld, f: Dictionary) -> void:
 			_decide_grant(w, f, str(k), g)
 		if int(g.get("months_left", 0)) > 0:
 			g["months_left"] = int(g["months_left"]) - 1
-			_take(w, f, int(g["monthly"]), "grants")
+			if bool(GRANTS[str(k)].get("reimburse", false)):
+				# cost reimbursement: the agency pays back program costs already spent, up to the award
+				var claim: int = mini(int(g.get("left", 0)), int(f.get("prog_month", 0)))
+				var got: int = _take(w, f, claim, "grants")
+				g["left"] = int(g.get("left", 0)) - got
+				f["prog_month"] = int(f.get("prog_month", 0)) - got
+				if got > 0:
+					_flog(w, f, "Claimed %s from %s for program costs spent this month." % [LTMoney.fmt(got), GRANTS[str(k)]["label"]])
+				if int(g["months_left"]) == 0 and int(g["left"]) > 0:
+					_flog(w, f, "The %s grant year ended with %s unspent; it went back to the agency." % [GRANTS[str(k)]["label"], LTMoney.fmt(int(g["left"]))])
+					g["left"] = 0
+			else:
+				_take(w, f, int(g["monthly"]), "grants")
 
 
 static func _decide_grant(w: LTWorld, f: Dictionary, key: String, g: Dictionary) -> void:
@@ -448,7 +474,8 @@ static func _decide_grant(w: LTWorld, f: Dictionary, key: String, g: Dictionary)
 	g["award"] = amt
 	g["months_left"] = int(gr["months"])
 	g["monthly"] = amt / int(gr["months"])
-	_flog(w, f, "Awarded %s from %s%s." % [LTMoney.fmt(amt), gr["label"], ", paid monthly over a year" if int(gr["months"]) > 1 else ""])
+	g["left"] = amt
+	_flog(w, f, "Awarded %s from %s%s." % [LTMoney.fmt(amt), gr["label"], ", paid back each month against program costs already spent (cost reimbursement), for a year" if bool(gr.get("reimburse", false)) else (", paid monthly over a year" if int(gr["months"]) > 1 else "")])
 	if w.is_present(me):
 		w.log_sim(me, "%s won a %s grant from %s." % [f["name"], LTMoney.fmt(amt), gr["label"]], true)
 	w.chronicle_add("%s won a %s grant from %s." % [f["name"], LTMoney.fmt(amt), gr["label"]], "charity", true, [])
@@ -464,8 +491,17 @@ static func delivery_cap(w: LTWorld, f: Dictionary) -> int:
 	else:
 		cap += 50000
 	for s in f["staff"]:
-		cap += int(DELIVERY.get(str(s["role"]), 0))
+		cap += int(float(int(DELIVERY.get(str(s["role"]), 0))) * skill_factor(w, s))
+	cap += volunteers(w, f).size() * 40000
 	return cap
+
+
+## How good a staff member is at the job: 0.6 for a beginner to 1.6 for a master.
+static func skill_factor(w: LTWorld, s: Dictionary) -> float:
+	var p: Dictionary = w.cit(int(s["cid"]))
+	if p.is_empty():
+		return 0.6
+	return 0.6 + float(p["skills"].get(str(ROLES[str(s["role"])]["skill"]), 0.0)) / 100.0
 
 
 ## What one family's help costs in a month, by the kind of work.
@@ -491,6 +527,201 @@ static func _county_program(w: LTWorld, f: Dictionary) -> void:
 	if str(f["cause"]) == "food":
 		f["meals"] = int(f["meals"]) + fam * 90
 	_flog(w, f, "County program: %s reached about %d %s." % [LTMoney.fmt(spent), fam, "family" if fam == 1 else "families"])
+
+
+# ---------------------------------------------------------------- operations
+
+const BENEFITS: int = 65000           # employer share of a health plan, a staff member a month
+const VOLUNTEER_HOUR: float = 34.79   # what a volunteer hour is worth (Independent Sector)
+const LB_PER_MEAL: float = 1.2        # Feeding America's conversion
+const VISIT_LBS: float = 35.0         # one pantry visit
+const ROLE_LBS: Dictionary = {"program": 12000.0, "driver": 10000.0, "case": 4000.0}
+const FOOD_PRICE: Dictionary = {"warehouse": 0.65, "office": 1.8, "home": 1.8}   # dollars a pound
+
+
+static func volunteers(w: LTWorld, f: Dictionary) -> Array:
+	var out: Array = []
+	for c in w.citizens:
+		if int(c.get("volunteer_org", -1)) == int(f["id"]) and w.is_present(c):
+			out.append(c)
+	return out
+
+
+## Ask people to give a few hours a month. Those who already volunteer at the
+## church pantry or for shut-ins say yes most often.
+static func recruit(w: LTWorld, c: Dictionary, f: Dictionary) -> Dictionary:
+	if w.day - int(f.get("recruit_day", -999)) < 60:
+		return {"ok": false, "message": "You put out the call %d days ago. Try again after %s." % [w.day - int(f["recruit_day"]), LTCalendar.short(int(f["recruit_day"]) + 60)]}
+	f["recruit_day"] = w.day
+	var asked: Array = []
+	for k in c["rel"]:
+		asked.append(w.cit(int(k)))
+	for o in w.citizens:
+		if asked.size() >= 30:
+			break
+		if w.is_present(o) and not asked.has(o) and float(o["traits"]["kindness"]) > 55.0:
+			asked.append(o)
+	var yes: int = 0
+	for o in asked:
+		if o.is_empty() or not w.is_present(o) or w.age_years(o) < 16 or int(o.get("volunteer_org", -1)) >= 0 or int(o["id"]) == int(c["id"]) or LTJustice.in_jail(w, o):
+			continue
+		var p: float = (float(o["traits"]["kindness"]) + float(o["traits"]["sociability"])) / 400.0 - 0.1
+		if ["pantry", "seniors"].has(str(o.get("volunteer", ""))):
+			p += 0.25
+		if c["rel"].has(int(o["id"])):
+			p += float(c["rel"][int(o["id"])]["trust"]) / 300.0
+		if str(o["job"]["kind"]) == "owner":
+			p -= 0.15
+		if w.rng.randf() < clampf(p, 0.02, 0.8):
+			o["volunteer_org"] = int(f["id"])
+			yes += 1
+			w.log_sim(o, "Started volunteering a few hours a month at %s." % f["name"], false)
+	_flog(w, f, "Put out a call for volunteers: %d signed up." % yes)
+	return {"ok": yes > 0, "message": ("%d signed up to volunteer. Each gives about 8 hours a month." % yes) if yes > 0 else "Nobody signed up this time."}
+
+
+static func _volunteer_upkeep(w: LTWorld, f: Dictionary) -> void:
+	var left: int = 0
+	for v in volunteers(w, f):
+		# about half of new volunteers stop within a year
+		var p: float = 0.05 + (0.04 if str(v["job"]["kind"]) == "owner" else 0.0) - float(v["traits"]["kindness"]) / 4000.0
+		if w.rng.randf() < p:
+			v["volunteer_org"] = -1
+			left += 1
+		else:
+			v["needs"]["social"] = minf(100.0, float(v["needs"]["social"]) + 4.0)
+	if left > 0:
+		_flog(w, f, "%d %s stopped coming." % [left, "volunteer" if left == 1 else "volunteers"])
+
+
+static func _benefits(w: LTWorld, f: Dictionary) -> void:
+	if not bool(f.get("benefits", false)):
+		return
+	for s in f["staff"]:
+		_spend(w, f, "outside", BENEFITS, "charity_benefits", str(ROLES[str(s["role"])]["kind"]))
+
+
+## Nonprofit staff turn over about one in five a year; low pay and no health plan
+## make it worse. People get better at the job the longer they stay.
+static func _staff_upkeep(w: LTWorld, f: Dictionary, played: bool) -> void:
+	for s in f["staff"].duplicate():
+		var p: Dictionary = w.cit(int(s["cid"]))
+		if p.is_empty():
+			continue
+		var sk: String = str(ROLES[str(s["role"])]["skill"])
+		p["skills"][sk] = minf(100.0, float(p["skills"].get(sk, 0.0)) + 0.4)
+		var quit: float = 0.012 + (0.015 if int(s["wage"]) < int(ROLES[str(s["role"])]["wage"]) else 0.0) + (-0.004 if bool(f.get("benefits", false)) else 0.01)
+		if w.rng.randf() < quit:
+			LTEconomy.leave_job(w, p, "took a job that paid more" if not bool(f.get("benefits", false)) else "moved on to something new")
+
+
+## The pantry side of a food program: food in, food out, in pounds.
+static func _food_ops(w: LTWorld, f: Dictionary) -> void:
+	if not f.has("food_ops"):
+		f["food_ops"] = {"lbs": 0.0, "tefap": false, "tefap_due": -1, "out_total": 0.0, "last": {}}
+	var fo: Dictionary = f["food_ops"]
+	var m: Dictionary = {"bought": 0.0, "rescued": 0.0, "tefap": 0.0, "spoiled": 0.0, "out": 0.0, "town_families": 0, "county_households": 0}
+	var space: String = str(f["space"])
+	# 1. bought with the food budget: wholesale through the food bank network with a dock, retail without
+	var budget: int = mini(int(f["county_budget"]), maxi(0, w.ledger.bal(acct(f)) - _staff_month(f)))
+	if budget > 0:
+		var spent: int = _spend(w, f, "outside", budget, "charity_aid", "program")
+		f["given"] = int(f["given"]) + spent
+		m["bought"] = float(spent) / 100.0 / float(FOOD_PRICE[space])
+	# 2. rescued: stores give food near its date to a charity with a truck and a cooler
+	var drivers: float = 0.0
+	for s in f["staff"]:
+		if str(s["role"]) == "driver":
+			drivers += skill_factor(w, s)
+	if drivers > 0.0 and space == "warehouse":
+		m["rescued"] = float(w.open_businesses("grocery").size()) * w.rng.randf_range(900.0, 1500.0) + drivers * w.rng.randf_range(1800.0, 3000.0)
+	# 3. USDA commodities for a partner agency
+	if int(fo.get("tefap_due", -1)) >= 0 and w.day >= int(fo["tefap_due"]):
+		fo["tefap_due"] = -1
+		fo["tefap"] = true
+		_flog(w, f, "The state approved %s as a TEFAP partner agency: USDA food every month." % f["name"])
+	if bool(fo["tefap"]) and space == "warehouse":
+		m["tefap"] = w.rng.randf_range(3000.0, 6000.0)
+		# the state pays a storage and handling allowance per pound
+		_take(w, f, int(float(m["tefap"]) * 8.0), "grants")
+	fo["lbs"] = float(fo["lbs"]) + float(m["bought"]) + float(m["rescued"]) + float(m["tefap"])
+	# what the people can move in a month
+	var cap: float = 0.0
+	var me: Dictionary = w.cit(int(f["founder"]))
+	cap += 5000.0 if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]) else 1500.0
+	for s2 in f["staff"]:
+		cap += float(ROLE_LBS.get(str(s2["role"]), 0.0)) * skill_factor(w, s2)
+	cap += float(volunteers(w, f).size()) * 900.0
+	# some spoils on the shelf, much less with a cooler
+	m["spoiled"] = float(fo["lbs"]) * (0.03 if space == "warehouse" else 0.08)
+	fo["lbs"] = float(fo["lbs"]) - float(m["spoiled"])
+	var out: float = minf(float(fo["lbs"]), cap)
+	var left: float = out
+	# town families who ran short come first
+	for h in LTFoundations._food_households(w, 60):
+		var mem: Array = w.household_members(h)
+		var lbs: float = float(mem.size()) * 7.0 * 3.0
+		if left < lbs:
+			break
+		left -= lbs
+		h["pantry"] = float(h["pantry"]) + float(mem.size()) * 7.0
+		m["town_families"] = int(m["town_families"]) + 1
+		var ad: Array = w.household_adults(h)
+		if not ad.is_empty():
+			if not f["helped"].has(int(ad[0]["id"])):
+				f["helped"].append(int(ad[0]["id"]))
+			ad[0]["needs"]["money_security"] = minf(100.0, float(ad[0]["needs"]["money_security"]) + 4.0)
+			w.log_sim(ad[0], "Picked up a week of groceries for the family at the %s pantry." % f["name"], false)
+	# the rest goes out through partner pantries and mobile pantry days in the county
+	m["county_households"] = int(left / VISIT_LBS / 2.0)
+	m["out"] = out
+	fo["lbs"] = float(fo["lbs"]) - out
+	fo["out_total"] = float(fo["out_total"]) + out
+	f["meals"] = int(f["meals"]) + int(out / LB_PER_MEAL)
+	f["served"] = int(f["served"]) + int(m["town_families"]) + int(m["county_households"])
+	fo["last"] = m
+	if out > 0.0:
+		_flog(w, f, "Food: %s lb in (%s bought, %s rescued, %s USDA), %s lb out to %d town families and about %d households in the county, %s lb spoiled. %s lb on the shelves." % [_n(float(m["bought"]) + float(m["rescued"]) + float(m["tefap"])), _n(m["bought"]), _n(m["rescued"]), _n(m["tefap"]), _n(out), int(m["town_families"]), int(m["county_households"]), _n(m["spoiled"]), _n(fo["lbs"])])
+
+
+static func _n(x: float) -> String:
+	var s: String = str(int(round(x)))
+	var out: String = ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+## Every three months the board meets: the money, the work, and what to do.
+static func _board_meeting(w: LTWorld, f: Dictionary, played: bool) -> void:
+	var month: int = LTCalendar.month_index(w.day)
+	if not [0, 3, 6, 9].has(month):
+		return
+	var bal: int = w.ledger.bal(acct(f))
+	var burn: int = maxi(1, int(f.get("month_out", 0)) + _staff_month(f))
+	var months: float = float(bal) / float(burn)
+	var y: Dictionary = f["yr"]
+	var line: String = "Board met: %s in the bank, about %.1f months of spending. This year %d%% to programs, %d volunteers, %d staff." % [LTMoney.fmt(bal), months, int(program_ratio(y) * 100.0), volunteers(w, f).size(), f["staff"].size()]
+	if month == 9:
+		line += " The board adopted next year's budget."
+	_flog(w, f, line)
+	if played and months < 1.5 and (not f["staff"].is_empty() or int(f["county_budget"]) > 0):
+		LTLife.add_card(w, "c_org_board", "The board is worried about cash at %s" % f["name"], "There is %s in the bank, about %.1f months of spending. The treasurer wants a plan before a payroll is missed." % [LTMoney.fmt(bal), months], [["cut", "Cut the program budget in half", "The work shrinks for now."], ["layoff", "Lay off the newest hire", "Hard on them, and on the work."], ["hold", "Hold steady and raise more", "Make the rounds; risky if it does not come in."]], {"fid": int(f["id"])})
+
+
+static func resolve_board(w: LTWorld, c: Dictionary, f: Dictionary, key: String) -> Dictionary:
+	match key:
+		"cut":
+			f["county_budget"] = int(f["county_budget"]) / 2
+			_flog(w, f, "The board cut the program budget to %s a month." % LTMoney.fmt(int(f["county_budget"])))
+			return {"ok": true, "message": "Program budget cut to %s a month." % LTMoney.fmt(int(f["county_budget"]))}
+		"layoff":
+			if f["staff"].is_empty():
+				return {"ok": false, "message": "There is no one on staff."}
+			return lay_off(w, f, int(f["staff"][-1]["cid"]), "the board cut costs")
+	_flog(w, f, "The board held steady and asked the director to raise more.")
+	return {"ok": true, "message": "The board will hold steady, and watch."}
 
 
 ## The year closes: the 990 goes in, and its numbers are public.
@@ -570,6 +801,24 @@ static func act(w: LTWorld, c: Dictionary, f: Dictionary, a: Dictionary) -> Dict
 			return {"ok": true, "message": "Application sent to %s. The answer comes in two or three months." % gr["label"]}
 		"org_ask":
 			return ask_major_gifts(w, c, f)
+		"org_recruit":
+			return recruit(w, c, f)
+		"org_benefits":
+			f["benefits"] = not bool(f.get("benefits", false))
+			_flog(w, f, "The board %s a health plan for staff." % ("added" if bool(f["benefits"]) else "dropped"))
+			return {"ok": true, "message": "Staff health plan %s: %s a person a month. Fewer people leave with one." % ["on" if bool(f["benefits"]) else "off", LTMoney.fmt(BENEFITS)]}
+		"org_tefap":
+			if str(f["cause"]) != "food":
+				return {"ok": false, "message": "TEFAP is for food programs."}
+			if str(f["space"]) != "warehouse" or f["staff"].is_empty() or str(f["status"]) != "exempt":
+				return {"ok": false, "message": "The state wants a 501(c)(3) with a warehouse, a cooler and paid staff before it signs a partner agency."}
+			if not f.has("food_ops"):
+				f["food_ops"] = {"lbs": 0.0, "tefap": false, "tefap_due": -1, "out_total": 0.0, "last": {}}
+			if bool(f["food_ops"]["tefap"]) or int(f["food_ops"]["tefap_due"]) >= 0:
+				return {"ok": false, "message": "Already applied."}
+			f["food_ops"]["tefap_due"] = w.day + 75
+			_flog(w, f, "Applied to the state to be a TEFAP partner agency.")
+			return {"ok": true, "message": "Application in. The state inspects the warehouse and answers in about two and a half months."}
 		"org_appeal":
 			var m: int = LTCalendar.month_index(w.day)
 			if m != 10 and m != 11:
@@ -668,6 +917,8 @@ static func wind_down(w: LTWorld, f: Dictionary) -> void:
 	if not me.is_empty() and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]):
 		LTPeople.clear_job(w, me)
 	f["openings"] = []
+	for v in volunteers(w, f):
+		v["volunteer_org"] = -1
 
 
 ## For the paper's Help Wanted.

@@ -129,7 +129,7 @@ const REVEALS: Dictionary = {
 	"biz_loan": "risk", "biz_trouble": "honesty", "biz_hire": "greed", "run_mayor": "ambition", "run_board": "ambition",
 	"knock": "sociability", "ad": "risk", "petition": "sociability", "sign": "kindness", "charity": "kindness",
 	"donate": "kindness", "volunteer": "kindness", "help": "kindness", "retire": "risk", "grown": "ambition",
-	"buy_land": "risk", "build_home": "ambition", "plan_biz": "risk", "fdn": "kindness", "found_org": "kindness", "c_bids": "discipline", "c_filing": "discipline"}
+	"buy_land": "risk", "build_home": "ambition", "plan_biz": "risk", "fdn": "kindness", "found_org": "kindness", "c_bids": "discipline", "c_filing": "discipline", "c_org_board": "discipline"}
 const TRAIT_WORDS: Dictionary = {"ambition": "ambitious", "risk": "a risk taker", "discipline": "disciplined", "honesty": "honest",
 	"sociability": "outgoing", "intelligence": "quick to learn", "greed": "money minded", "kindness": "kind"}
 

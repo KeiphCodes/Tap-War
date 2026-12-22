@@ -924,6 +924,11 @@ static func resolve_c(w: LTWorld, c: Dictionary, card: Dictionary, key: String) 
 			if p.is_empty() or str(p["status"]) != "review":
 				return {"ok": false, "message": "That job has moved on."}
 			return _pick_bid(w, c, p, key)
+		"c_org_board":
+			var of: Dictionary = LTFoundations.get_f(w, int(d.get("fid", -1)))
+			if of.is_empty() or not LTFoundations.is_active(of):
+				return {"ok": true, "message": "Done."}
+			return LTNonprofit.resolve_board(w, c, of, key)
 		"c_filing":
 			var f: Dictionary = LTFoundations.get_f(w, int(d.get("fid", -1)))
 			if f.is_empty() or not f.has("filing_due"):

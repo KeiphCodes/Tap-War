@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-22T17:32:24 by tests/scenarios.gd.
+Generated 2026-12-22T17:53:08 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 39 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 39 days in the county jail.
@@ -38,7 +38,7 @@ Generated 2026-12-22T17:32:24 by tests/scenarios.gd.
   Twenty ordinary thunderstorms: average loss 3.0 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 21.3 on weak, 1.4 on sound. Repairs paid: $123,965. Insurance claims: 23.
 
 [PASS] Saves carry every new system (cases, region, spend book, pregnancies, addictions) and continue identically
-  Hashes after 100 more days: 910875362 and 910875362.
+  Hashes after 100 more days: 1980970329 and 1980970329.
 
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, newspaper, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 29.
@@ -110,7 +110,7 @@ Generated 2026-12-22T17:32:24 by tests/scenarios.gd.
   started true, mayor powers off true, application: no openings, classes true, early raise refused (You have been there 20 days. Most bosses will not talk raises before six months.), still in town true, rent: owner, card answered true, heir George Martin (spouse was 19) card true, save and load true
 
 [PASS] Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life
-  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Timber Co.), trouble card true, filed true (You filed. The race starts 60 days before the election, on Oct 16, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
+  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Lodge.), trouble card true, filed true (You filed. The race starts 60 days before the election, on Sep 11, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
 
 [PASS] Life start of your own making: a child of any age in a town family, points under 10
   over budget refused true (That spends 440 points; you have 400.), child true, parent link true, points at 12 refused true (By 10 a child's nature is set; it rolls from the family.)
@@ -122,13 +122,13 @@ Generated 2026-12-22T17:32:24 by tests/scenarios.gd.
   benefits $1,733 a month, 1 outside offers, took one true (You start as a construction laborer in the next town: $200 a day before the drive.); 4 good fits all profitable true, least share kept 51%, started true (You started Williams Construction.), investors 0%, owner pay drawn true
 
 [PASS] Life: found and run a nonprofit as its paid director, with staff, programs and grants
-  founded true (You founded Prairie Food Bank. Next: ask the board to set your pay, find a space, and hire when the money is there.), bad mission refused true, greedy pay refused true (The board said no. With $60,000 coming in a year, similar charities pay their director up to about $36,000; more would be an excess benefit the IRS can tax and the board members answer for.), pay true, took job true holds true, warehouse true, post true, hired true in 2 tries, in the paper true, paid me true ($8,749 this year), paid staff true, served 102 families, program $28,500, ncf grant true, coc refused true (HUD Continuum of Care (through the county) does not fund this kind of work.), lay off true, raise refused true (Your board sets your pay, once a year. Ask it on the Charity page.), ratio 75%
+  founded true (You founded Prairie Food Bank. Next: ask the board to set your pay, find a space, and hire when the money is there.), bad mission refused true, greedy pay refused true (The board said no. With $60,000 coming in a year, similar charities pay their director up to about $36,000; more would be an excess benefit the IRS can tax and the board members answer for.), pay true, took job true holds true, warehouse true, post true, hired true in 2 tries, in the paper true, paid me true ($8,749 this year), paid staff true, served 303 families, program $30,450, ncf grant true, coc refused true (HUD Continuum of Care (through the county) does not fund this kind of work.), lay off true, raise refused true (Your board sets your pay, once a year. Ask it on the Charity page.), ratio 76%; volunteers true (10 signed up to volunteer. Each gives about 8 hours a month.), health plan true, food out 21,321 lb and 17766 meals, board minutes true, reimbursement true, TEFAP true (Application in. The state inspects the warehouse and answers in about two and a half months.)
 
 [PASS] Growth blocked: families turned away are counted and the mayor is told
   waiting 3 (was 0), news true, next step 3 families wanted to move in lately and found no lot. Plot a new street of house lots
 
 [PASS] City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size
-  $5M asked: Prairie State Bank will lend at most $105,898 now. State law caps city debt at 5% of the taxable property in town ($4,676,000), and lenders keep payments under a quarter of regular income ($3,342 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $105,654. Sim mayor town after 2 years: 118 people, owes $0 of a $595,840 limit, cash $89,456, doctor on payroll false.
+  $5M asked: Prairie State Bank will lend at most $105,898 now. State law caps city debt at 5% of the taxable property in town ($4,676,000), and lenders keep payments under a quarter of regular income ($3,342 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $105,654. Sim mayor town after 2 years: 125 people, owes $0 of a $610,618 limit, cash $90,531, doctor on payroll false.
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 21% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 11.7%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.

@@ -1889,6 +1889,13 @@ func _life_nonprofit() -> void:
 				paper_ad = true
 	w.apply_action({"kind": "life", "do": "fdn", "what": "org_unpost", "idx": 0})
 	w.apply_action({"kind": "life", "do": "fdn", "what": "org_county", "amount": LTMoney.dollars(3000.0)})
+	var rec: Dictionary = {}
+	for i in 4:
+		f.erase("recruit_day")
+		rec = w.apply_action({"kind": "life", "do": "fdn", "what": "org_recruit"})
+		if bool(rec["ok"]):
+			break
+	var ben: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_benefits"})
 	var cash0: int = w.cash(c)
 	var staff_id: int = int(f["staff"][0]["cid"]) if not f["staff"].is_empty() else -1
 	var staff_cash0: int = w.cash(w.cit(staff_id)) if staff_id >= 0 else 0
@@ -1898,11 +1905,25 @@ func _life_nonprofit() -> void:
 	var paid_me: bool = w.cash(c) > cash0 and int(f["yr"]["ceo"]) > 0
 	var paid_staff: bool = staff_id >= 0 and int(f["yr"]["wages"]) > int(f["yr"]["ceo"])
 	var served: bool = int(f["served"]) > 0 and int(f["yr"]["program"]) > 0
+	var fo: Dictionary = f.get("food_ops", {})
+	var food_ok: bool = float(fo.get("out_total", 0.0)) > 0.0 and int(f["meals"]) > 0
+	var minutes: bool = false
+	for e in f["log"]:
+		if str(e["text"]).begins_with("Board met"):
+			minutes = true
+	# cost reimbursement: a government grant pays back only what was spent on the program
+	f["grants"]["state"] = {"applied": w.day, "due": -1, "award": LTMoney.dollars(60000.0), "months_left": 12, "monthly": LTMoney.dollars(5000.0), "left": LTMoney.dollars(60000.0)}
+	f["prog_month"] = LTMoney.dollars(3200.0)
+	var bal0: int = w.ledger.bal(LTFoundations.acct(f))
+	LTNonprofit._grant_payments(w, f)
+	var reimb: bool = w.ledger.bal(LTFoundations.acct(f)) - bal0 == LTMoney.dollars(3200.0) and int(f["grants"]["state"]["left"]) == LTMoney.dollars(56800.0)
+	f["grants"].erase("state")
 	# grants wait for the IRS letter
 	f["status"] = "exempt"
+	var tefap: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_tefap"})
 	var g: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_grant", "grant": "ncf"})
 	var g2: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_grant", "grant": "coc"})
 	var lay: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_lay_off", "cid": staff_id}) if staff_id >= 0 else {"ok": false}
 	var raise: Dictionary = w.apply_action({"kind": "life", "do": "raise"})
-	var ok: bool = founded and not bool(greedy["ok"]) and bool(pay["ok"]) and bool(take["ok"]) and holds and bool(space["ok"]) and bool(post["ok"]) and hired and paper_ad and paid_me and paid_staff and served and bool(g["ok"]) and not bool(g2["ok"]) and bool(lay["ok"]) and not bool(raise["ok"])
-	_check("Life: found and run a nonprofit as its paid director, with staff, programs and grants", ok, "founded %s (%s), bad mission refused %s, greedy pay refused %s (%s), pay %s, took job %s holds %s, warehouse %s, post %s, hired %s in %d tries, in the paper %s, paid me %s (%s this year), paid staff %s, served %d families, program %s, ncf grant %s, coc refused %s (%s), lay off %s, raise refused %s (%s), ratio %d%%" % [founded, r["message"], not bool(bad["ok"]), not bool(greedy["ok"]), greedy["message"], pay["ok"], take["ok"], holds, space["ok"], post["ok"], hired, tries, paper_ad, paid_me, LTMoney.fmt(int(f["yr"]["ceo"])), paid_staff, int(f["served"]), LTMoney.fmt(int(f["yr"]["program"])), g["ok"], not bool(g2["ok"]), g2["message"], lay["ok"], not bool(raise["ok"]), raise["message"], int(LTNonprofit.program_ratio(f["yr"]) * 100.0)], w)
+	var ok: bool = founded and not bool(greedy["ok"]) and bool(pay["ok"]) and bool(take["ok"]) and holds and bool(space["ok"]) and bool(post["ok"]) and hired and paper_ad and paid_me and paid_staff and served and bool(g["ok"]) and not bool(g2["ok"]) and bool(lay["ok"]) and not bool(raise["ok"]) and bool(rec["ok"]) and bool(ben["ok"]) and food_ok and minutes and reimb and bool(tefap["ok"])
+	_check("Life: found and run a nonprofit as its paid director, with staff, programs and grants", ok, "founded %s (%s), bad mission refused %s, greedy pay refused %s (%s), pay %s, took job %s holds %s, warehouse %s, post %s, hired %s in %d tries, in the paper %s, paid me %s (%s this year), paid staff %s, served %d families, program %s, ncf grant %s, coc refused %s (%s), lay off %s, raise refused %s (%s), ratio %d%%; volunteers %s (%s), health plan %s, food out %s lb and %d meals, board minutes %s, reimbursement %s, TEFAP %s (%s)" % [founded, r["message"], not bool(bad["ok"]), not bool(greedy["ok"]), greedy["message"], pay["ok"], take["ok"], holds, space["ok"], post["ok"], hired, tries, paper_ad, paid_me, LTMoney.fmt(int(f["yr"]["ceo"])), paid_staff, int(f["served"]), LTMoney.fmt(int(f["yr"]["program"])), g["ok"], not bool(g2["ok"]), g2["message"], lay["ok"], not bool(raise["ok"]), raise["message"], int(LTNonprofit.program_ratio(f["yr"]) * 100.0), rec["ok"], rec["message"], ben["ok"], LTNonprofit._n(float(fo.get("out_total", 0.0))), int(f["meals"]), minutes, reimb, tefap["ok"], tefap["message"]], w)

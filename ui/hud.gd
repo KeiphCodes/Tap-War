@@ -5415,11 +5415,31 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 		var wage: int = maxi(int(role["wage"]), LTCivic.min_daily_wage(ww))
 		pr.add_child(_btn("%s, $%.2f/hr" % [_cap(str(role["title"])), float(wage) / 800.0], func(): fa.call({"what": "org_post", "role": rkey, "wage": wage}), str(role["text"])))
 	stb.add_child(pr)
+	# operations
+	var vols: Array = LTNonprofit.volunteers(ww, f)
+	var opb: VBoxContainer = _card(box, "Operations", "%d volunteers give about %d hours a month (worth %s). Staff health plan: %s." % [vols.size(), vols.size() * 8, _money(int(float(vols.size() * 8) * LTNonprofit.VOLUNTEER_HOUR * 100.0)), "yes, %s a person a month" % _money(LTNonprofit.BENEFITS) if bool(f.get("benefits", false)) else "none"])
+	var orow: HFlowContainer = HFlowContainer.new()
+	orow.add_theme_constant_override("h_separation", 6)
+	orow.add_child(_btn("Recruit volunteers", func(): fa.call({"what": "org_recruit"}), "Every two months. Each volunteer moves about 900 lb of food or $400 of program work a month."))
+	orow.add_child(_btn("Drop the health plan" if bool(f.get("benefits", false)) else "Add a staff health plan", func(): fa.call({"what": "org_benefits"}), "About one in five nonprofit staff leave each year; low pay and no health plan push that up."))
+	if str(f["cause"]) == "food":
+		orow.add_child(_btn("Apply to be a USDA (TEFAP) partner", func(): fa.call({"what": "org_tefap"}), "Federal commodities each month for a 501(c)(3) with a warehouse and staff, plus a handling allowance."))
+	opb.add_child(orow)
+	if str(f["cause"]) == "food":
+		var fo: Dictionary = f.get("food_ops", {})
+		var lm: Dictionary = fo.get("last", {})
+		opb.add_child(_lbl("On the shelves: %s lb.%s%s" % [LTNonprofit._n(float(fo.get("lbs", 0.0))), (" Last month: %s lb bought, %s lb rescued from stores, %s lb from USDA; %s lb went out to %d town families and about %d county households; %s lb spoiled." % [LTNonprofit._n(float(lm["bought"])), LTNonprofit._n(float(lm["rescued"])), LTNonprofit._n(float(lm["tefap"])), LTNonprofit._n(float(lm["out"])), int(lm["town_families"]), int(lm["county_households"]), LTNonprofit._n(float(lm["spoiled"]))]) if not lm.is_empty() else "", " TEFAP partner." if bool(fo.get("tefap", false)) else ""], 14))
+	var mins: Array = []
+	for e in f["log"]:
+		if str(e["text"]).begins_with("Board met"):
+			mins.append("%s: %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+	for mline in mins.slice(maxi(0, mins.size() - 2)):
+		opb.add_child(_lbl(str(mline), 13, Color("93a1b5")))
 	# programs
-	var pb: VBoxContainer = _card(box, "Programs", "In town you choose who gets help below, or set a monthly budget. Across the county, set what the program spends a month: about %s helps one family, and the staff can deliver up to %s a month." % [_money(LTNonprofit.cost_per_family(f)), _money(LTNonprofit.delivery_cap(ww, f))])
+	var pb: VBoxContainer = _card(box, "Programs", ("Food is bought by the pound: $%.2f a pound %s. Town families who run short get a week of groceries first; the rest goes out through partner pantries in the county, as far as staff and volunteers can move it." % [float(LTNonprofit.FOOD_PRICE[str(f["space"])]), "wholesale from the warehouse dock" if str(f["space"]) == "warehouse" else "at retail, without a warehouse"]) if str(f["cause"]) == "food" else ("In town you choose who gets help below, or set a monthly budget. Across the county, set what the program spends a month: about %s helps one family, and the staff and volunteers can deliver up to %s a month." % [_money(LTNonprofit.cost_per_family(f)), _money(LTNonprofit.delivery_cap(ww, f))]))
 	var cr: HFlowContainer = HFlowContainer.new()
 	cr.add_theme_constant_override("h_separation", 6)
-	cr.add_child(_lbl("County program: %s a month." % _money(int(f["county_budget"])), 14))
+	cr.add_child(_lbl("%s: %s a month." % ["Food purchases" if str(f["cause"]) == "food" else "County program", _money(int(f["county_budget"]))], 14))
 	for k2 in [0, 2000, 5000, 10000, 20000, 40000]:
 		var c2: int = LTMoney.dollars(float(k2))
 		cr.add_child(_btn("$%s" % ("0" if k2 == 0 else "%dK" % (k2 / 1000)), func(): fa.call({"what": "org_county", "amount": c2})))

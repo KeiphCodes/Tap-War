@@ -241,6 +241,14 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 		# a plan that will not pay its founder something is a hobby, not a business
 		if int(plan["est_monthly"]) < LTMoney.dollars(600.0):
 			continue
+		# nobody opens a second one beside a rival that is already losing money:
+		# the owner down the street says how slow it is, and it shows
+		var rival_struggling: bool = false
+		for rb in w.open_businesses(btype):
+			if int(rb.get("loss_months", 0)) >= 2 or int(rb.get("last_month_revenue", 1)) == 0:
+				rival_struggling = true
+		if rival_struggling:
+			continue
 		# people notice when the last one failed here and grow warier
 		var fails: int = recent_failures(w, btype)
 		if fails > 0:

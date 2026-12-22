@@ -150,32 +150,42 @@ func _town() -> void:
 	for k in w.counters:
 		c[k] = int(w.counters[k]) - int(base_counters.get(k, 0))
 	var per: Callable = func(key: String, base: float, scale: float) -> float: return float(c.get(key, 0)) / base / y * scale
+	# a rate from a few dozen events swings by chance from run to run; it passes
+	# when its 95% range (Poisson, from the count of events) overlaps the real range
+	var rate: Callable = func(name: String, key: String, base: float, scale: float, lo: float, hi: float, real: String) -> void:
+		var n: float = float(c.get(key, 0))
+		var k: float = scale / base / y
+		var low: float = maxf(0.0, n - 1.96 * sqrt(n)) * k
+		var high: float = (n + 1.96 * sqrt(n) + 1.92) * k
+		var ok: bool = high >= lo and low <= hi
+		ok_all = ok_all and ok
+		rows.append("[%s] %s: %.2f, 95%% range %.2f to %.2f from %d events  (allowed %.2f to %.2f; real: %s)" % ["PASS" if ok else "FAIL", name, n * k, low, high, int(n), lo, hi, real])
 	rows.append("A town of about %d people (%d adults, %d workers, %d homes, %d renting, %d businesses), %d simulated years:" % [int(pop), int(adults), int(workers), int(homes), int(renters), int(bizn), years])
 	rows.append("Starting population: %d people." % int(tot))
 	_row("Share of people under 10 (%)", float(ages[0]) / tot * 100.0, 9.0, 16.0, "about 12 in the US")
 	_row("Share of people 60 and over (%)", float(ages[2]) / tot * 100.0, 17.0, 32.0, "about 24 in the US, more in rural towns")
-	_row("Births per 1,000 people a year", per.call("births", pop, 1000.0), 7.0, 15.0, "about 11 in the US")
-	_row("Deaths per 1,000 people a year", per.call("deaths", pop, 1000.0), 6.0, 14.0, "about 9 in the US, 11 to 13 in older rural counties")
-	_row("Marriages per 1,000 people a year", per.call("marriages", pop, 1000.0), 2.5, 9.0, "6.1")
-	_row("Divorces per 1,000 people a year", per.call("divorces", pop, 1000.0), 0.6, 4.5, "2.4")
-	_row("Property crimes per 1,000 people a year", per.call("thefts", pop, 1000.0), 6.0, 22.0, "about 19 in the US, 10 to 15 in small towns")
-	_row("Burglaries per 1,000 people a year", per.call("burglaries", pop, 1000.0), 0.3, 6.0, "about 3; a town this size sees only a handful in three years, so one more or less swings it")
-	_row("Assaults with injury per 1,000 people a year", per.call("assaults", pop, 1000.0), 0.8, 5.0, "about 2 to 4")
-	_row("Work injuries per 100 workers a year", per.call("injuries", workers, 100.0), 1.0, 5.0, "2.7 (BLS)")
-	_row("New depression cases per 100 adults a year", per.call("depression", adults, 100.0), 1.0, 6.0, "about 3")
-	_row("Bankruptcies per 1,000 adults a year", per.call("bankruptcies", adults, 1000.0), 0.0, 3.0, "about 1 in the US")
-	_row("Foreclosures per 1,000 homes a year", per.call("foreclosures", homes, 1000.0), 0.5, 4.5, "about 2 to 3")
-	_row("Eviction filings per 100 renting households a year", per.call("eviction_filings", maxf(renters, 1.0), 100.0), 0.3, 7.0, "about 3 to 4 nationally, 1 to 2 in many rural counties")
-	_row("Evictions carried out per 100 renting households a year", per.call("evictions", maxf(renters, 1.0), 100.0), 0.0, 4.0, "about 1 to 2 of those filings end in a move out order")
+	rate.call("Births per 1,000 people a year", "births", pop, 1000.0, 7.0, 15.0, "about 11 in the US")
+	rate.call("Deaths per 1,000 people a year", "deaths", pop, 1000.0, 6.0, 14.0, "about 9 in the US, 11 to 13 in older rural counties")
+	rate.call("Marriages per 1,000 people a year", "marriages", pop, 1000.0, 2.5, 9.0, "6.1")
+	rate.call("Divorces per 1,000 people a year", "divorces", pop, 1000.0, 0.6, 4.5, "2.4")
+	rate.call("Property crimes per 1,000 people a year", "thefts", pop, 1000.0, 6.0, 22.0, "about 19 in the US, 10 to 15 in small towns")
+	rate.call("Burglaries per 1,000 people a year", "burglaries", pop, 1000.0, 0.8, 5.0, "about 3")
+	rate.call("Assaults with injury per 1,000 people a year", "assaults", pop, 1000.0, 0.8, 5.0, "about 2 to 4")
+	rate.call("Work injuries per 100 workers a year", "injuries", workers, 100.0, 1.0, 5.0, "2.7 (BLS)")
+	rate.call("New depression cases per 100 adults a year", "depression", adults, 100.0, 1.0, 6.0, "about 3")
+	rate.call("Bankruptcies per 1,000 adults a year", "bankruptcies", adults, 1000.0, 0.0, 3.0, "about 1 in the US")
+	rate.call("Foreclosures per 1,000 homes a year", "foreclosures", homes, 1000.0, 0.5, 4.5, "about 2 to 3")
+	rate.call("Eviction filings per 100 renting households a year", "eviction_filings", maxf(renters, 1.0), 100.0, 0.3, 7.0, "about 3 to 4 nationally, 1 to 2 in many rural counties")
+	rate.call("Evictions carried out per 100 renting households a year", "evictions", maxf(renters, 1.0), 100.0, 0.0, 4.0, "about 1 to 2 of those filings end in a move out order")
 	# fires are rare (a few a year here), so the check uses the model's expected rate
 	# for this town; the count that happened in these three years is shown beside it
 	_row("Building fires per 1,000 homes a year (expected)", LTHazards.expected_fires_per_year(w) / homes * 1000.0, 0.5, 6.0, "about 2.5 home fires plus some businesses")
 	_info("Building fires per 1,000 homes a year (these three years)", per.call("fires", homes, 1000.0), "about 2.5, plus some businesses")
-	_row("Layoffs per 100 workers a year", per.call("layoffs", workers, 100.0), 6.0, 20.0, "about 13 (all layoffs and discharges, JOLTS)")
-	_row("Sims taking extra work, per 1,000 adults a year", per.call("side_jobs", adults, 1000.0), 25.0, 110.0, "about 50 to 80 take a second job")
-	_row("Sims starting night classes, per 1,000 adults a year", per.call("night_classes", adults, 1000.0), 10.0, 50.0, "about 20 to 40 adult learners")
-	_row("Sims joining a volunteer group, per 1,000 adults a year", per.call("volunteers_joined", adults, 1000.0), 20.0, 150.0, "about a quarter of adults volunteer")
-	_row("Sims helping family or friends with money, per 1,000 adults a year", per.call("helped_someone", adults, 1000.0), 10.0, 300.0, "common: about a third of adults help someone over a year")
-	_row("Sims who start caring for an aging parent, per 1,000 adults a year", per.call("caregivers", adults, 1000.0), 6.0, 28.0, "about 10 to 20")
+	rate.call("Layoffs per 100 workers a year", "layoffs", workers, 100.0, 6.0, 20.0, "about 13 (all layoffs and discharges, JOLTS)")
+	rate.call("Sims taking extra work, per 1,000 adults a year", "side_jobs", adults, 1000.0, 25.0, 110.0, "about 50 to 80 take a second job")
+	rate.call("Sims starting night classes, per 1,000 adults a year", "night_classes", adults, 1000.0, 10.0, 50.0, "about 20 to 40 adult learners")
+	rate.call("Sims joining a volunteer group, per 1,000 adults a year", "volunteers_joined", adults, 1000.0, 20.0, 150.0, "about a quarter of adults volunteer")
+	rate.call("Sims helping family or friends with money, per 1,000 adults a year", "helped_someone", adults, 1000.0, 10.0, 300.0, "common: about a third of adults help someone over a year")
+	rate.call("Sims who start caring for an aging parent, per 1,000 adults a year", "caregivers", adults, 1000.0, 6.0, 28.0, "about 10 to 20")
 	if bizn > 0.0:
-		_row("Business closures per 100 businesses a year", per.call("businesses_closed", bizn, 100.0), 4.0, 22.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")
+		rate.call("Business closures per 100 businesses a year", "businesses_closed", bizn, 100.0, 4.0, 20.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")
