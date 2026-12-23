@@ -249,7 +249,7 @@ static func _estimate(w: LTWorld, btype: String) -> Dictionary:
 			if int(w.city["laws"].get("mining", 1)) < 1:
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city has banned mining"}
 			gross = 22.0 * 4.0 * float(QUARRY_UNIT) * LTRegion.index(w)
-			return {"gross": gross / float(count + 1), "margin": 0.45, "why": "there is good granite and gravel in the hills and the county always needs it for roads", "doubt": "a quarry costs more than anyone here can raise"}
+			return {"gross": gross / float(count + 1), "margin": 0.22, "why": "there is good granite and gravel in the hills and the county always needs it for roads", "doubt": "a quarry costs more than anyone here can raise"}
 		"gold_mine":
 			if int(w.city["laws"].get("mining", 1)) < 2:
 				return {"gross": 0.0, "margin": 0.0, "why": "", "doubt": "the city does not allow gold mining"}
@@ -377,7 +377,9 @@ static func daily(w: LTWorld) -> void:
 			"sawmill":
 				_land_industry_day(w, b, SAW_UNIT, 0.74, "logs from the state forest, fuel, power and saw blades", 0.0)
 			"quarry":
-				_land_industry_day(w, b, QUARRY_UNIT, 0.3, "fuel and blasting", 0.4)
+				# a rural quarry: fuel, explosives, wear parts and power come to a bit over half its sales
+				# (Vulcan, the biggest US quarry company, spends about 48% of each ton on cash costs, labor included; Q3 2026)
+				_land_industry_day(w, b, QUARRY_UNIT, 0.55, "fuel, blasting, wear parts and power", 0.4)
 			"gold_mine":
 				_land_industry_day(w, b, GOLD_UNIT, 0.5, "fuel, reagents and power", 1.0)
 		if TYPES.has(str(b["type"])) and int(b["owners"][0]) % 7 == w.day % 7:
