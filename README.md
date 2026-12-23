@@ -1,6 +1,6 @@
 # Living Town downloads
 
-Built from `main` (commit bacda1a).
+Built from `main` (commit 33e5cef).
 
 - Android: LivingTown_Android.apk. Open it on the phone and allow "install unknown apps" for your browser or Files app when asked.
   **This build is signed with a new key.** If an older Living Town is installed, uninstall it first, then install this one. Android will not update an app across keys, and uninstalling deletes the towns saved on the phone.
