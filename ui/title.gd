@@ -82,7 +82,9 @@ func setup(p_main: Node) -> void:
 	# the footer
 	var foot: Label = Label.new()
 	foot.text = "Living Town  ·  early access  ·  made with Godot"
-	foot.add_theme_color_override("font_color", Color(TEXT_2, 0.8))
+	foot.add_theme_color_override("font_color", TEXT_2)
+	foot.add_theme_constant_override("outline_size", 6)
+	foot.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.85))
 	foot.add_theme_font_size_override("font_size", 13)
 	foot.anchor_left = 1.0
 	foot.anchor_right = 1.0
@@ -261,8 +263,7 @@ func _page_main() -> void:
 	spacer.custom_minimum_size = Vector2(0, 30)
 	body.add_child(spacer)
 	var t: Label = LTPal.heading(_label("Living Town", 76, GOLD), 76, GOLD)
-	t.add_theme_constant_override("outline_size", 10)
-	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+
 	body.add_child(t)
 	body.add_child(_label("Found a town, run it, or live in one. Every Sim has a life, and a reason for everything they do.", 18, TEXT_2))
 	var gap: Control = Control.new()

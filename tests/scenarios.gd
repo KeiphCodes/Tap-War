@@ -50,6 +50,7 @@ func _init() -> void:
 	_life_build()
 	_life_work_money()
 	_life_nonprofit()
+	_sim_nonprofit()
 	_growth_blocked()
 	_city_debt_limits()
 	_property_lines_and_bank()
@@ -1843,6 +1844,39 @@ func _city_debt_limits() -> void:
 			doctor = true
 	var ok: bool = not bool(big["ok"]) and bool(small["ok"]) and by_law and owed <= cap + LTMoney.dollars(1000.0) and not doctor and a.ledger.bal("city") < LTMoney.dollars(1500000.0)
 	_check("City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size", ok, "$5M asked: %s Small loan: %s Room now %s. Sim mayor town after 2 years: %d people, owes %s of a %s limit, cash %s, doctor on payroll %s." % [big["message"], small["message"], LTMoney.fmt(most), a.residents(), LTMoney.fmt(owed), LTMoney.fmt(cap), LTMoney.fmt(a.ledger.bal("city")), doctor], w)
+
+
+func _sim_nonprofit() -> void:
+	# a Sim, not the player, founds a food bank and runs it: the board sets pay
+	# once money comes in, they take the job, post openings, hire, rent space,
+	# apply for grants, recruit volunteers and set the program budget
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic"})
+	w.run_days(20)
+	var c: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 30 and w.age_years(o) <= 55 and o["owns"].is_empty() and str(o["job"]["kind"]) != "owner" and o.get("founded", {}).is_empty():
+			c = o
+			break
+	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(150000.0), "test")
+	var f: Dictionary = LTNonprofit.sim_found(w, c, "food")
+	var founded: bool = not f.is_empty() and LTNonprofit.is_org(f) and int(f["raised"]) > 0
+	# a strong first year of support, as a funded start-up gets
+	LTFoundations._donate(w, f, "outside", LTMoney.dollars(90000.0), -1)
+	f["status"] = "exempt"
+	w.run_days(240)
+	var director: bool = str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"])
+	var hired: int = f["staff"].size()
+	var applied: bool = not f["grants"].is_empty()
+	var vols: int = LTNonprofit.volunteers(w, f).size()
+	var fo: Dictionary = f.get("food_ops", {})
+	var food: float = float(fo.get("out_total", 0.0))
+	var in_paper: bool = false
+	for e in w.chronicle:
+		if str(e["text"]).contains(str(f["name"])) and str(e["text"]).contains("nonprofit"):
+			in_paper = true
+	var ok: bool = founded and int(f["ceo_salary"]) > 0 and director and hired >= 1 and applied and food > 0.0 and in_paper and LTFoundations.is_active(f)
+	_check("Sims: a Sim founds a nonprofit and runs it, with paid staff, grants and a program", ok, "founded %s (%s), director pay %s, holds the job %s, staff %d, openings %d, space %s, grants %s, volunteers %d, food out %s lb, served %d, bank %s, in the news %s" % [founded, f.get("name", ""), LTMoney.fmt(int(f.get("ceo_salary", 0))), director, hired, f.get("openings", []).size(), f.get("space", ""), str(f.get("grants", {}).keys()), vols, LTNonprofit._n(food), int(f.get("served", 0)), LTMoney.fmt(w.ledger.bal(LTFoundations.acct(f))) if not f.is_empty() else "-", in_paper], w)
 
 
 func _life_nonprofit() -> void:

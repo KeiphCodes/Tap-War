@@ -481,10 +481,10 @@ func _build_env() -> void:
 	# a sky that fades from blue overhead to a warm haze at the horizon
 	env.background_mode = Environment.BG_SKY
 	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.45, 0.66, 0.88)
-	sky_mat.sky_horizon_color = Color(0.93, 0.87, 0.76)
-	sky_mat.ground_horizon_color = Color(0.86, 0.8, 0.7)
-	sky_mat.ground_bottom_color = Color(0.55, 0.5, 0.42)
+	sky_mat.sky_top_color = Color(0.22, 0.52, 0.92)
+	sky_mat.sky_horizon_color = Color(0.78, 0.89, 0.99)
+	sky_mat.ground_horizon_color = Color(0.74, 0.84, 0.92)
+	sky_mat.ground_bottom_color = Color(0.45, 0.55, 0.4)
 	sky_mat.sky_curve = 0.12
 	sky_mat.sun_angle_max = 20.0
 	var skyr: Sky = Sky.new()
@@ -492,19 +492,19 @@ func _build_env() -> void:
 	env.sky = skyr
 	# the sky colors the background only; light comes from the sun and the ambient color
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.background_color = Color(0.62, 0.78, 0.92)
+	env.background_color = Color(0.5, 0.74, 0.98)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.84, 0.8, 0.74)
+	env.ambient_light_color = Color(0.82, 0.86, 0.92)
 	env.ambient_light_energy = 0.5
 	# filmic tone so bright roofs and snow keep detail, a touch more color, and a
 	# light haze that gives distance
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.15
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.0
+	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.03
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.9, 0.85, 0.76)
+	env.fog_light_color = Color(0.85, 0.91, 0.98)
 	env.fog_density = 0.0002
 	env.fog_sky_affect = 0.0
 	we.environment = env
@@ -518,7 +518,7 @@ func _build_env() -> void:
 	sun.shadow_normal_bias = 2.5
 	sun.shadow_blur = 1.5
 	# a warm afternoon sun
-	sun.light_color = Color(1.0, 0.91, 0.76)
+	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.light_energy = 1.2
 	sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(35.0), 0.0)
 	add_child(sun)
@@ -854,19 +854,19 @@ func _apply_season() -> void:
 	var leaf: Color = Color(0.25, 0.5, 0.2)
 	match _season:
 		"Winter":
-			g = Color(0.8, 0.82, 0.85) if _snow else Color(0.46, 0.47, 0.36)
+			g = Color(0.86, 0.89, 0.93) if _snow else Color(0.5, 0.53, 0.36)
 			leaf = Color(0.4, 0.33, 0.25)
 		"Spring":
-			g = Color(0.45, 0.65, 0.32)
+			g = Color(0.42, 0.72, 0.3)
 			leaf = Color(0.4, 0.65, 0.3)
 		"Summer":
-			g = Color(0.45, 0.6, 0.28)
+			g = Color(0.42, 0.68, 0.26)
 			leaf = Color(0.22, 0.48, 0.18)
 		"Fall":
-			g = Color(0.52, 0.52, 0.32)
+			g = Color(0.58, 0.6, 0.3)
 			leaf = Color(0.8, 0.45, 0.15)
 	if _snow:
-		g = Color(0.8, 0.82, 0.85)
+		g = Color(0.86, 0.89, 0.93)
 	_ground_color = g
 	_build_land()
 
@@ -1242,7 +1242,7 @@ func _build_lot(l: Dictionary) -> void:
 	_collect_mass = true
 	var pad_col: Color = _zone_color(str(l["zone"]))
 	if _snow:
-		pad_col = pad_col.lerp(Color(0.9, 0.92, 0.95), 0.3)
+		pad_col = pad_col.lerp(Color(0.9, 0.92, 0.95), 0.7)
 	_box(root, Vector3(_lw - 0.6, 0.1, _ld - 0.6), Vector3(0, 0.0, 0), pad_col)
 	var use: String = str(l["use"])
 	var cond: float = float(l["condition"]) / 100.0
@@ -1319,8 +1319,8 @@ const SIDING: Dictionary = {
 	"stone": [Color(0.66, 0.63, 0.58), Color(0.72, 0.68, 0.6), Color(0.6, 0.58, 0.55), Color(0.7, 0.64, 0.55), Color(0.62, 0.6, 0.56), Color(0.75, 0.72, 0.66)],
 }
 const ROOFS: Dictionary = {
-	"shingle": [Color(0.35, 0.2, 0.18), Color(0.25, 0.27, 0.3), Color(0.45, 0.3, 0.2), Color(0.3, 0.3, 0.28)],
-	"metal": [Color(0.3, 0.42, 0.32), Color(0.55, 0.2, 0.18), Color(0.45, 0.48, 0.52), Color(0.2, 0.25, 0.35)],
+	"shingle": [Color(0.55, 0.2, 0.16), Color(0.27, 0.33, 0.44), Color(0.6, 0.36, 0.2), Color(0.36, 0.36, 0.34)],
+	"metal": [Color(0.22, 0.52, 0.36), Color(0.75, 0.2, 0.16), Color(0.5, 0.56, 0.62), Color(0.18, 0.36, 0.62)],
 }
 
 
@@ -2714,7 +2714,7 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 	sun.rotation = Vector3(-deg_to_rad(8.0 + 62.0 * elev), deg_to_rad(-60.0 + 120.0 * clampf(day_t, 0.0, 1.0)), 0.0)
 	var night: bool = hour < 6.0 or hour > 19.5
 	sun.light_energy = (0.05 if night else 0.35 + elev * 0.9) * sun_scale
-	var sky: Color = Color(0.62, 0.78, 0.92)
+	var sky: Color = Color(0.5, 0.74, 0.98)
 	if w.weather == "Rain" or w.weather == "Storm":
 		sky = Color(0.5, 0.55, 0.6)
 	elif w.weather == "Snow":
@@ -2725,8 +2725,8 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 		sky = sky.lerp(Color(0.95, 0.6, 0.4), 0.45)
 	env.background_color = env.background_color.lerp(sky, clampf(delta * 2.0, 0.0, 1.0))
 	# overhead the sky's own color; toward the horizon a warm haze, gold at dawn and dusk
-	var haze: Color = env.background_color.lerp(Color(0.96, 0.88, 0.74), 0.0 if night else 0.55)
-	sky_mat.sky_top_color = env.background_color.darkened(0.12)
+	var haze: Color = env.background_color.lerp(Color(0.86, 0.93, 1.0), 0.0 if night else 0.6)
+	sky_mat.sky_top_color = env.background_color.darkened(0.3)
 	sky_mat.sky_horizon_color = haze
 	sky_mat.ground_horizon_color = haze.darkened(0.06)
 	env.fog_light_color = haze

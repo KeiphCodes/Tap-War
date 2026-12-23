@@ -209,6 +209,7 @@ static func monthly(w: LTWorld) -> void:
 		_irs(w, f)
 		_raise(w, f)
 		_give(w, f)
+		LTNonprofit.maybe_grow_up(w, f)
 		if LTNonprofit.is_org(f):
 			LTNonprofit.monthly(w, f)
 		_treasurer(w, f)
@@ -248,6 +249,9 @@ static func _maybe_found(w: LTWorld) -> void:
 		var founder: Dictionary = _pick_founder(w, cause)
 		if founder.is_empty():
 			continue
+		# some founders build a staffed nonprofit; most start a volunteer fund
+		if LTNonprofit.sim_wants_org(w, founder, cause) and not LTNonprofit.sim_found(w, founder, cause).is_empty():
+			return
 		found(w, founder, cause)
 		return
 

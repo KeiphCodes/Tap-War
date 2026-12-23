@@ -1,62 +1,69 @@
 class_name LTPal
 extends RefCounted
-## The game's one palette and theme: "Main Street". Warm paper panels, a dark
-## walnut bar and rail, raised keys you press down, Bitter for headings and
-## Source Sans 3 for everything else, Lucide stroke icons. Every screen takes
-## its colors from here.
+## The game's one palette and theme: "Bright Town". White panels and a white bar
+## and rail with soft shadows, raised keys you press down, sky blue for what is
+## selected, six bright section colors, Nunito for all text, Lucide stroke icons.
+## Every screen takes its colors from here; the newspaper and paper documents
+## keep their own paper look.
 
 # ---------------------------------------------------------------- the bar and rail
-const BAR: Color = Color("2a2119")
-const BAR_2: Color = Color("3d3127")
-const BAR_LINE: Color = Color("4a3c2f")
-const BAR_TEXT: Color = Color("f6efdf")
-const BAR_SUB: Color = Color("d2c4a8")
-const TOWN: Color = Color("f3c36b")
+const BAR: Color = Color("ffffff")
+const BAR_2: Color = Color("f2f6fb")
+const BAR_LINE: Color = Color("e1e7f0")
+const BAR_TEXT: Color = Color("1b2433")
+const BAR_SUB: Color = Color("556274")
+const TOWN: Color = Color("e8532f")
 
 # ---------------------------------------------------------------- panels and cards
-const PANEL: Color = Color("f3ead6")
-const PANEL_LINE: Color = Color("d9caa8")
-const CARD: Color = Color("fbf6ea")
-const CARD_LINE: Color = Color("e0d3b6")
-const TRACK: Color = Color("e3d6ba")
-const TEXT: Color = Color("2a2119")
-const SUB: Color = Color("6a5843")
-const MUTED: Color = Color("8a7a63")
+const PANEL: Color = Color("ffffff")
+const PANEL_LINE: Color = Color("e1e7f0")
+const CARD: Color = Color("f2f6fb")
+const CARD_LINE: Color = Color("e1e7f0")
+const TRACK: Color = Color("e1e7f0")
+const TEXT: Color = Color("1b2433")
+const SUB: Color = Color("556274")
+const MUTED: Color = Color("5f6b7c")
 
 # ---------------------------------------------------------------- keys
-const KEY: Color = Color("fbf6ea")
-const KEY_HOVER: Color = Color("fffbf2")
-const KEY_LINE: Color = Color("d9caa8")
-const KEY_LIP: Color = Color("c7b48d")
-const KEY_DOWN: Color = Color("efe4cc")
-const SEL: Color = Color("b0432e")
-const SEL_HOVER: Color = Color("bd4c36")
-const SEL_LIP: Color = Color("7c2c1d")
-const SEL_TEXT: Color = Color("fff8ec")
+const KEY: Color = Color("ffffff")
+const KEY_HOVER: Color = Color("f5f9ff")
+const KEY_LINE: Color = Color("dbe3ee")
+const KEY_LIP: Color = Color("c5d0df")
+const KEY_DOWN: Color = Color("eef3f9")
+const SEL: Color = Color("1a73e8")
+const SEL_HOVER: Color = Color("2b7ff0")
+const SEL_LIP: Color = Color("1257b8")
+const SEL_TEXT: Color = Color("ffffff")
 
 # ---------------------------------------------------------------- sections
-const WORK: Color = Color("2f5f8a")
-const MONEY: Color = Color("2f6b4f")
-const HOME: Color = Color("b0432e")
-const FAMILY: Color = Color("9c4772")
-const LAND: Color = Color("6f6326")
-const BUSINESS: Color = Color("8a5a1e")
+const WORK: Color = Color("2b8cff")
+const MONEY: Color = Color("2fb36b")
+const HOME: Color = Color("ff6b4a")
+const FAMILY: Color = Color("f2588f")
+const LAND: Color = Color("14b8a6")
+const BUSINESS: Color = Color("ffc23d")
 
-# ---------------------------------------------------------------- meaning
-const GOOD: Color = Color("2f6b4f")
-const BAD: Color = Color("b3261e")
-const WARN: Color = Color("8a5a1e")
-const ACCENT_TEXT: Color = Color("a3402c")
+# ---------------------------------------------------------------- meaning, as text (each 4.5:1 or better on white and on cards)
+const GOOD: Color = Color("1b7a45")
+const BAD: Color = Color("c62828")
+const WARN: Color = Color("94600a")
+const ACCENT_TEXT: Color = Color("c2410c")
+const LINK: Color = Color("1765cc")
 
 ## The same colors as BBCode hex, for rich text.
-const H_TEXT: String = "#2a2119"
-const H_SUB: String = "#6a5843"
-const H_MUTED: String = "#8a7a63"
-const H_GOOD: String = "#2f6b4f"
-const H_BAD: String = "#b3261e"
-const H_WARN: String = "#8a5a1e"
-const H_LINK: String = "#2f5f8a"
-const H_ACCENT: String = "#a3402c"
+const H_TEXT: String = "#1b2433"
+const H_SUB: String = "#556274"
+const H_MUTED: String = "#5f6b7c"
+const H_GOOD: String = "#1b7a45"
+const H_BAD: String = "#c62828"
+const H_WARN: String = "#94600a"
+const H_LINK: String = "#1765cc"
+const H_ACCENT: String = "#c2410c"
+
+
+## Text and icons that sit on a section color: dark on the yellow, white on the rest.
+static func on(col: Color) -> Color:
+	return TEXT if col.get_luminance() > 0.55 else Color.WHITE
 
 
 static func hex(c: Color) -> String:
@@ -71,7 +78,7 @@ static var _fonts: Dictionary = {}
 static func font(kind: String) -> Font:
 	if _fonts.has(kind):
 		return _fonts[kind]
-	var file: String = {"body": "SourceSans3-Regular", "semi": "SourceSans3-SemiBold", "bold": "SourceSans3-Bold", "head": "Bitter-ExtraBold", "head_bold": "Bitter-Bold"}.get(kind, "SourceSans3-Regular")
+	var file: String = {"body": "Nunito-Regular", "semi": "Nunito-SemiBold", "bold": "Nunito-Bold", "head": "Nunito-ExtraBold", "head_bold": "Nunito-Bold"}.get(kind, "Nunito-Regular")
 	var f: FontFile = load("res://ui/fonts/%s.woff2" % file)
 	if f == null:
 		return ThemeDB.fallback_font
@@ -154,7 +161,7 @@ static func key(bg: Color, lip: Color, down: bool = false, radius: int = 10, pad
 	s.border_width_bottom = 1 if down else 4
 	s.set_corner_radius_all(radius)
 	s.anti_aliasing = true
-	s.shadow_color = Color(0, 0, 0, 0.10 if down else 0.18)
+	s.shadow_color = Color(0.1, 0.2, 0.35, 0.08 if down else 0.14)
 	s.shadow_size = 2 if down else 5
 	s.shadow_offset = Vector2(0, 1 if down else 3)
 	s.content_margin_left = pad_h
@@ -199,7 +206,7 @@ static func style_key(b: Button, radius: int = 10, pad_h: int = 12, pad_v: int =
 ## A small rounded chip with a colored dot, for the bar's numbers.
 static func dot_chip(text: String, dot: Color, on_dark: bool = true) -> PanelContainer:
 	var pc: PanelContainer = PanelContainer.new()
-	var s: StyleBoxFlat = box(BAR_2 if on_dark else CARD, 14, Color(0, 0, 0, 0) if on_dark else CARD_LINE, 0)
+	var s: StyleBoxFlat = box(BAR_2, 14, BAR_LINE, 0)
 	s.content_margin_left = 10
 	s.content_margin_right = 12
 	s.content_margin_top = 4
@@ -231,8 +238,8 @@ static func make_theme() -> Theme:
 	t.default_font_size = 17
 	# panels and cards
 	var panel: StyleBoxFlat = box(PANEL, 14, PANEL_LINE, 12)
-	panel.shadow_color = Color(0, 0, 0, 0.28)
-	panel.shadow_size = 14
+	panel.shadow_color = Color(0.1, 0.2, 0.35, 0.16)
+	panel.shadow_size = 16
 	panel.shadow_offset = Vector2(0, 6)
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_stylebox("panel", "Panel", box(PANEL, 14, PANEL_LINE, 0))
@@ -289,7 +296,7 @@ static func make_theme() -> Theme:
 	var field: StyleBoxFlat = box(CARD, 9, KEY_LINE, 8)
 	field.content_margin_left = 10
 	field.content_margin_right = 10
-	var field_f: StyleBoxFlat = box(Color("fffdf7"), 9, SEL, 8)
+	var field_f: StyleBoxFlat = box(Color("ffffff"), 9, SEL, 8)
 	field_f.content_margin_left = 10
 	field_f.content_margin_right = 10
 	for type in ["LineEdit", "TextEdit"]:
@@ -306,7 +313,7 @@ static func make_theme() -> Theme:
 	pop.shadow_color = Color(0, 0, 0, 0.25)
 	pop.shadow_size = 10
 	t.set_stylebox("panel", "PopupMenu", pop)
-	var pop_h: StyleBoxFlat = box(Color("efe1c3"), 8, Color(0, 0, 0, 0), 4)
+	var pop_h: StyleBoxFlat = box(Color("e8f0fe"), 8, Color(0, 0, 0, 0), 4)
 	t.set_stylebox("hover", "PopupMenu", pop_h)
 	t.set_color("font_color", "PopupMenu", TEXT)
 	t.set_color("font_hover_color", "PopupMenu", TEXT)
@@ -316,9 +323,9 @@ static func make_theme() -> Theme:
 	t.set_constant("v_separation", "PopupMenu", 16)
 	t.set_stylebox("panel", "PopupPanel", pop)
 	# tooltips are small dark slips
-	var tip: StyleBoxFlat = box(BAR, 8, Color(0, 0, 0, 0), 8)
+	var tip: StyleBoxFlat = box(TEXT, 8, Color(0, 0, 0, 0), 8)
 	t.set_stylebox("panel", "TooltipPanel", tip)
-	t.set_color("font_color", "TooltipLabel", BAR_TEXT)
+	t.set_color("font_color", "TooltipLabel", Color.WHITE)
 	t.set_font_size("font_size", "TooltipLabel", 15)
 	# bars and lines
 	t.set_stylebox("background", "ProgressBar", box(TRACK, 5, Color(0, 0, 0, 0), 0))
@@ -330,7 +337,7 @@ static func make_theme() -> Theme:
 	t.set_stylebox("separator", "HSeparator", line)
 	t.set_constant("separation", "HSeparator", 10)
 	# scroll bars about a finger wide, with a grabber that is easy to hit
-	var track: StyleBoxFlat = box(Color("e8dcc2"), 8, Color(0, 0, 0, 0), 0)
+	var track: StyleBoxFlat = box(Color("edf1f6"), 8, Color(0, 0, 0, 0), 0)
 	track.content_margin_left = 11
 	track.content_margin_right = 11
 	var grab: StyleBoxFlat = box(KEY_LIP, 8, Color(0, 0, 0, 0), 0)

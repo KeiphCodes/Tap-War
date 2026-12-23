@@ -200,7 +200,7 @@ func _paper_style() -> StyleBoxFlat:
 
 ## Light panel colors swapped for inks that read on paper.
 func _inkify(bb: String) -> String:
-	return bb.replace("#6a5843", INK_SOFT).replace("#8a7a63", INK_SOFT)
+	return bb.replace("#556274", INK_SOFT).replace("#5f6b7c", INK_SOFT)
 
 
 ## Recolors everything inside a paper so it reads as ink.
@@ -312,20 +312,20 @@ func sim_link(cid: int) -> String:
 	var c: Dictionary = w().cit(cid)
 	if c.is_empty():
 		return "nobody"
-	return "[url=sim:%d][color=#2f5f8a]%s[/color][/url]" % [cid, w().full_name(c)]
+	return "[url=sim:%d][color=#1765cc]%s[/color][/url]" % [cid, w().full_name(c)]
 
 
 func biz_link(bid: int) -> String:
 	var b: Dictionary = w().biz(bid)
 	if b.is_empty():
 		return "a business"
-	return "[url=biz:%d][color=#2f5f8a]%s[/color][/url]" % [bid, b["name"]]
+	return "[url=biz:%d][color=#1765cc]%s[/color][/url]" % [bid, b["name"]]
 
 
 func lot_link(lid: int) -> String:
 	if lid < 0:
 		return "no site"
-	return "[url=lot:%d][color=#2f5f8a]%s[/color][/url]" % [lid, LTGeography.lot_label(w(), lid)]
+	return "[url=lot:%d][color=#1765cc]%s[/color][/url]" % [lid, LTGeography.lot_label(w(), lid)]
 
 
 func _money(c: int) -> String:
@@ -334,8 +334,8 @@ func _money(c: int) -> String:
 
 func _bar(v: float) -> String:
 	var n: int = int(clampf(v, 0.0, 100.0) / 10.0)
-	var col: String = "#2f6b4f" if v >= 60.0 else ("#8a5a1e" if v >= 35.0 else "#b3261e")
-	return "[color=%s]%s[/color][color=#ddd0b2]%s[/color] %d" % [col, "|".repeat(n * 2), "|".repeat((10 - n) * 2), int(v)]
+	var col: String = "#1b7a45" if v >= 60.0 else ("#94600a" if v >= 35.0 else "#c62828")
+	return "[color=%s]%s[/color][color=#e1e7f0]%s[/color] %d" % [col, "|".repeat(n * 2), "|".repeat((10 - n) * 2), int(v)]
 
 
 func _on_meta(meta) -> void:
@@ -384,7 +384,7 @@ func _build_top() -> void:
 	tsb.content_margin_right = 8
 	tsb.content_margin_top = 5
 	tsb.content_margin_bottom = 5
-	tsb.shadow_color = Color(0, 0, 0, 0.25)
+	tsb.shadow_color = Color(0.1, 0.2, 0.35, 0.14)
 	tsb.shadow_size = 10
 	tsb.shadow_offset = Vector2(0, 4)
 	top_bar.add_theme_stylebox_override("panel", tsb)
@@ -434,6 +434,12 @@ func _build_top() -> void:
 				_ask_turbo()
 			else:
 				main.set_speed(i), tip)
+		# the key says how fast it really runs, so it reads on a phone with no hover
+		b.text = _speed_label(sp)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_override("font", LTPal.font("bold"))
+		b.add_theme_constant_override("h_separation", 5)
 		b.toggle_mode = true
 		speed_btns.append(b)
 		hb.add_child(b)
@@ -457,6 +463,29 @@ func _build_top() -> void:
 	pm.id_pressed.connect(_on_menu)
 	menu_popup = pm
 	hb.add_child(menu)
+
+
+## A speed's real rate: game time per real second, in the shortest form.
+## Live is real time (1x); the rest go too fast for a plain multiplier to mean much.
+func _speed_label(sp: Dictionary) -> String:
+	var days: float = float(sp["days"])
+	var secs: float = float(sp["seconds"])
+	if days <= 0.0 or secs <= 0.0:
+		return ""
+	var game_s: float = days * 86400.0 / secs
+	if is_equal_approx(game_s, 1.0):
+		return "1x"
+	var mins: float = game_s / 60.0
+	if mins < 60.0:
+		return "%s min/s" % _short_num(mins)
+	var hrs: float = mins / 60.0
+	if hrs < 24.0:
+		return "%s hr/s" % _short_num(hrs)
+	return "%s days/s" % _short_num(hrs / 24.0)
+
+
+func _short_num(x: float) -> String:
+	return str(int(round(x))) if x >= 10.0 or is_equal_approx(x, round(x)) else "%.1f" % x
 
 
 ## A square key with only an icon, for the bar.
@@ -498,7 +527,10 @@ func _build_follow_bar() -> void:
 	follow_bar.offset_right = 260
 	follow_bar.offset_top = -64
 	follow_bar.offset_bottom = -12
-	follow_bar.add_theme_stylebox_override("panel", LTPal.box(LTPal.BAR, 14, Color(0, 0, 0, 0), 8))
+	var fsb: StyleBoxFlat = LTPal.box(LTPal.BAR, 14, LTPal.PANEL_LINE, 8)
+	fsb.shadow_color = Color(0.1, 0.2, 0.35, 0.18)
+	fsb.shadow_size = 10
+	follow_bar.add_theme_stylebox_override("panel", fsb)
 	root.add_child(follow_bar)
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
@@ -568,12 +600,12 @@ func refresh_steps() -> void:
 		if bool(st["done"]):
 			done_n += 1
 			continue
-		lines.append(("[color=#8a5a1e]> %s[/color]" if lines.is_empty() else "[color=#6a5843]- %s[/color]") % st["text"])
+		lines.append(("[color=#94600a]> %s[/color]" if lines.is_empty() else "[color=#556274]- %s[/color]") % st["text"])
 		if lines.size() >= 3:
 			break
 	if lines.is_empty():
 		lines.append("Every goal reached. The town is yours to keep growing.")
-	steps_text.text = "\n".join(lines) + "\n[color=#8a7a63][font_size=12]%d of %d done[/font_size][/color]" % [done_n, all.size()]
+	steps_text.text = "\n".join(lines) + "\n[color=#5f6b7c][font_size=12]%d of %d done[/font_size][/color]" % [done_n, all.size()]
 	steps_card.visible = not steps_hidden and not w().mode.has("life")
 	steps_card.offset_left = _left_edge()
 	steps_card.offset_right = steps_card.offset_left + 380
@@ -646,7 +678,7 @@ func _build_left() -> void:
 	rsb.content_margin_top = 10
 	rsb.content_margin_left = 7
 	rsb.content_margin_right = 7
-	rsb.shadow_color = Color(0, 0, 0, 0.22)
+	rsb.shadow_color = Color(0.1, 0.2, 0.35, 0.14)
 	rsb.shadow_size = 10
 	rsb.shadow_offset = Vector2(0, 4)
 	rail.add_theme_stylebox_override("panel", rsb)
@@ -914,7 +946,11 @@ func _build_feed() -> void:
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var tsb: StyleBoxFlat = StyleBoxFlat.new()
-	tsb.bg_color = Color(LTPal.BAR, 0.94)
+	tsb.bg_color = Color(LTPal.BAR, 0.97)
+	tsb.border_color = LTPal.PANEL_LINE
+	tsb.set_border_width_all(1)
+	tsb.shadow_color = Color(0.1, 0.2, 0.35, 0.18)
+	tsb.shadow_size = 10
 	tsb.set_corner_radius_all(12)
 	tsb.set_content_margin_all(10)
 	toast.add_theme_stylebox_override("normal", tsb)
@@ -1059,7 +1095,7 @@ func feed(events: Array) -> void:
 	for e in events:
 		if not bool(e["important"]):
 			continue
-		var r: RichTextLabel = _rtl("[bgcolor=#fbf6eaf0] %s: %s [/bgcolor]" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		var r: RichTextLabel = _rtl("[bgcolor=#fffffff0] %s: %s [/bgcolor]" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 		r.mouse_filter = Control.MOUSE_FILTER_PASS
 		feed_box.add_child(r)
 	while feed_box.get_child_count() > 4:
@@ -1128,7 +1164,7 @@ func _ask_turbo() -> void:
 func show_interrupt(events: Array) -> void:
 	var linked: Array = []
 	for e in events.slice(0, 6):
-		linked.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		linked.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 	notice_text.text = "[b]Time stopped because:[/b]\n" + "\n".join(linked)
 	notice.visible = true
 	refresh_top()
@@ -1449,19 +1485,19 @@ func _gov_card(parent: Control, ww: LTWorld) -> void:
 		gc.add_child(_lbl("The county governs the settlement until it incorporates at %d residents." % LTFounder.INCORPORATE_AT, 13, LTPal.SUB))
 		return
 	var lim: int = int(gv["term_limit"])
-	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#6a5843]%s[/color]" % [ww.player["name"], ("serves for life, no elections" if not bool(ww.city.get("elections", false)) else ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits")]))
+	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#556274]%s[/color]" % [ww.player["name"], ("serves for life, no elections" if not bool(ww.city.get("elections", false)) else ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits")]))
 	# the board
 	if not gv["board"].is_empty():
 		var names: Array = []
 		for st in gv["board"]:
-			names.append("%s [color=#6a5843](to %s)[/color]" % [sim_link(int(st["cid"])), LTCalendar.short(int(st["ends"]))])
+			names.append("%s [color=#556274](to %s)[/color]" % [sim_link(int(st["cid"])), LTCalendar.short(int(st["ends"]))])
 		gc.add_child(_rtl("[b]Town board[/b]  " + ", ".join(names)))
 		if int(gv["board_next"]) >= 0:
 			gc.add_child(_lbl("Next board election %s. It votes on laws, bonds, city loans and the mayor's appointments." % LTCalendar.short(int(gv["board_next"])), 13, LTPal.SUB))
 		var vt: String = ""
 		for i in range(gv["votes"].size() - 1, maxi(-1, gv["votes"].size() - 6), -1):
 			var v: Dictionary = gv["votes"][i]
-			vt += "%s %s  %d to %d  [color=#6a5843]%s[/color]\n" % ["[color=#2f6b4f]passed[/color]" if bool(v["passed"]) else "[color=#b3261e]failed[/color]", str(v["what"]), int(v["yes"]), int(v["no"]), LTCalendar.short(int(v["day"]))]
+			vt += "%s %s  %d to %d  [color=#556274]%s[/color]\n" % ["[color=#1b7a45]passed[/color]" if bool(v["passed"]) else "[color=#c62828]failed[/color]", str(v["what"]), int(v["yes"]), int(v["no"]), LTCalendar.short(int(v["day"]))]
 		if vt != "":
 			gc.add_child(_rtl(vt.strip_edges()))
 	elif bool(ww.city.get("elections", false)):
@@ -1472,9 +1508,9 @@ func _gov_card(parent: Control, ww: LTWorld) -> void:
 		var cfg: Dictionary = LTGov.ROLES[role]
 		var cid: int = int(gv["officials"].get(role, -1))
 		if cid >= 0:
-			gc.add_child(_rtl("%s: %s  [color=#6a5843]%d%% qualified, %s[/color]" % [cfg["label"], sim_link(cid), int(LTGov.quality(ww.cit(cid), role) * 100.0), cfg["does"]]))
+			gc.add_child(_rtl("%s: %s  [color=#556274]%d%% qualified, %s[/color]" % [cfg["label"], sim_link(cid), int(LTGov.quality(ww.cit(cid), role) * 100.0), cfg["does"]]))
 		else:
-			gc.add_child(_rtl("%s: [color=#8a5a1e]vacant[/color]  [color=#6a5843]%s[/color]" % [cfg["label"], cfg["does"]]))
+			gc.add_child(_rtl("%s: [color=#94600a]vacant[/color]  [color=#556274]%s[/color]" % [cfg["label"], cfg["does"]]))
 			if mine:
 				var hb: HBoxContainer = HBoxContainer.new()
 				gc.add_child(hb)
@@ -1536,9 +1572,9 @@ func _rail_card(parent: Control, ww: LTWorld) -> void:
 		rc.add_child(_btn("Ask the passenger trains to stop here", func():
 			show_toast(str(main.act({"kind": "rail_stop"})["message"]))
 			_tab_mayor(), "They answer in about 90 days, on expected riders: townspeople and visitors."))
-	rc.add_child(_rtl("%s.\n[color=#6a5843]Cars last year:[/color] %d   [color=#6a5843]Town shippers would load:[/color] about %d a year" % ["A light branch line" if bool(rr["branch"]) else "A busy main line", int(rr["cars_last"]) if int(rr["cars_last"]) > 0 else int(rr["base_cars"]), int(LTRail.expected_cars(ww))]))
+	rc.add_child(_rtl("%s.\n[color=#556274]Cars last year:[/color] %d   [color=#556274]Town shippers would load:[/color] about %d a year" % ["A light branch line" if bool(rr["branch"]) else "A busy main line", int(rr["cars_last"]) if int(rr["cars_last"]) > 0 else int(rr["base_cars"]), int(LTRail.expected_cars(ww))]))
 	if int(rr["abandon_day"]) >= 0:
-		rc.add_child(_rtl("[color=#b3261e][b]The railroad has filed to abandon this line.[/b][/color] The rails come up %s unless the state buys it." % LTCalendar.short(int(rr["abandon_day"]))))
+		rc.add_child(_rtl("[color=#c62828][b]The railroad has filed to abandon this line.[/b][/color] The rails come up %s unless the state buys it." % LTCalendar.short(int(rr["abandon_day"]))))
 		if mine and rr["state_request"].is_empty():
 			rc.add_child(_btn("Ask the state to buy the line", func():
 				show_toast(str(main.act({"kind": "rail_state"})["message"]))
@@ -1552,7 +1588,7 @@ func _rail_card(parent: Control, ww: LTWorld) -> void:
 	]
 	var st: String = ""
 	for s2 in steps:
-		st += "%s %s\n" % ["[color=#2f6b4f]●[/color]" if bool(s2[1]) else "[color=#b8a888]○[/color]", s2[0]]
+		st += "%s %s\n" % ["[color=#1b7a45]●[/color]" if bool(s2[1]) else "[color=#aab6c6]○[/color]", s2[0]]
 	rc.add_child(_rtl(st.strip_edges()))
 	if mine and LTRail.has_line(ww) and not LTRail.has_depot(ww):
 		if str(rr["agreement"]) != "signed" and rr["request"].is_empty() and bool(ww.city.get("incorporated", true)):
@@ -1602,10 +1638,10 @@ func _tab_mayor() -> void:
 	var you: VBoxContainer = _card(row, "You")
 	var where: String = "the mayor's house" if int(pl.get("home_lot", -1)) >= 0 else "a camper by the county road"
 	you.add_child(_rtl("[b]%s[/b] (%s), %d, from %s.\nMayor of %s, living in %s." % [pl["name"], {"they": "they/them", "he": "he/him", "she": "she/her"}.get(str(pl.get("pronouns", "they")), "they/them"), ww.player_age(), pl.get("hometown", "somewhere"), ww.city["name"], where]))
-	you.add_child(_rtl("[color=#6a5843]Game:[/color] %s, %s.%s" % ["founded from nothing" if str(ww.mode.get("start", "")) == "founder" else "Prairie Hollow", "elected mayor" if bool(ww.city.get("elections", false)) else "permanent mayor", "" if bool(ww.city.get("incorporated", true)) else " Not incorporated yet: %d of %d residents. The county taxes and serves the settlement until then." % [ww.residents(), LTFounder.INCORPORATE_AT]]))
+	you.add_child(_rtl("[color=#556274]Game:[/color] %s, %s.%s" % ["founded from nothing" if str(ww.mode.get("start", "")) == "founder" else "Prairie Hollow", "elected mayor" if bool(ww.city.get("elections", false)) else "permanent mayor", "" if bool(ww.city.get("incorporated", true)) else " Not incorporated yet: %d of %d residents. The county taxes and serves the settlement until then." % [ww.residents(), LTFounder.INCORPORATE_AT]]))
 	you.add_child(_btn("Edit your profile", func(): show_profile(), "Your name, pronouns, age, hometown, color, and the town's name."))
 	if bool(ww.mode.get("autonomous", false)):
-		you.add_child(_rtl("[color=#8a5a1e]Sim mayor[/color] [b]%s[/b], %d, from %s: %s. [color=#6a5843]Mayor seed[/color] [b]%d[/b]. %s" % [pl["name"], int(pl.get("age", 40)), pl.get("hometown", ""), LTMayorAI.describe(pl), int(pl.get("mayor_seed", 0)), "[color=#a8541f]You have taken over. Hand it back from the Menu.[/color]" if bool(pl.get("player_took_over", false)) else "Every decision is in the town history. Take over from the Menu."]))
+		you.add_child(_rtl("[color=#94600a]Sim mayor[/color] [b]%s[/b], %d, from %s: %s. [color=#556274]Mayor seed[/color] [b]%d[/b]. %s" % [pl["name"], int(pl.get("age", 40)), pl.get("hometown", ""), LTMayorAI.describe(pl), int(pl.get("mayor_seed", 0)), "[color=#c2410c]You have taken over. Hand it back from the Menu.[/color]" if bool(pl.get("player_took_over", false)) else "Every decision is in the town history. Take over from the Menu."]))
 	# elections
 	var el: VBoxContainer = _card(row, "Elections")
 	if bool(ww.city.get("elections", false)) and not bool(ww.city.get("incorporated", true)):
@@ -1622,7 +1658,7 @@ func _tab_mayor() -> void:
 	else:
 		el.add_child(_lbl("You are mayor for as long as you like. Elections can be turned on when starting a new town.", 13, LTPal.SUB))
 	if bool(ww.city.get("player_out", false)) or not bool(ww.city.get("mayor_in_office", true)):
-		el.add_child(_rtl("[color=#b3261e][b]You are out of office.[/b] %s is mayor now and runs the town. You can keep watching, or start a new town.[/color]" % ww.player["name"]))
+		el.add_child(_rtl("[color=#c62828][b]You are out of office.[/b] %s is mayor now and runs the town. You can keep watching, or start a new town.[/color]" % ww.player["name"]))
 	_gov_card(row, ww)
 	_rail_card(row, ww)
 	# milestones
@@ -1630,7 +1666,7 @@ func _tab_mayor() -> void:
 	var mg: GridContainer = _cols(mc, 2 if wide else 1)
 	for m in ms:
 		var ok: bool = got.has(m[0])
-		mg.add_child(_rtl("%s %s%s" % ["[color=#2f6b4f]●[/color]" if ok else "[color=#b8a888]○[/color]", m[1], "  [color=#6a5843]%s[/color]" % LTCalendar.short(int(got[m[0]])) if ok else ""]))
+		mg.add_child(_rtl("%s %s%s" % ["[color=#1b7a45]●[/color]" if ok else "[color=#aab6c6]○[/color]", m[1], "  [color=#556274]%s[/color]" % LTCalendar.short(int(got[m[0]])) if ok else ""]))
 	# the land
 	var tt: Dictionary = LTTerrain.t(ww)
 	if not tt.is_empty():
@@ -1646,12 +1682,12 @@ func _tab_mayor() -> void:
 		for k in [["forest", "no forest"], ["mountain", "no mountain"], ["lake", "no lake"], ["rail", "no railroad"]]:
 			if not LTTerrain.has(ww, k[0]):
 				missing.append(k[1])
-		land.add_child(_rtl("%s.%s\n[color=#6a5843]Map seed[/color] [b]%d[/b]: type it in New town to play this map again." % [LTHomes._join(feats) if not feats.is_empty() else "Open prairie in every direction", (" This map has %s, so it plays harder." % LTHomes._join(missing)) if not missing.is_empty() else "", int(tt["seed"])]))
+		land.add_child(_rtl("%s.%s\n[color=#556274]Map seed[/color] [b]%d[/b]: type it in New town to play this map again." % [LTHomes._join(feats) if not feats.is_empty() else "Open prairie in every direction", (" This map has %s, so it plays harder." % LTHomes._join(missing)) if not missing.is_empty() else "", int(tt["seed"])]))
 		var named: Array = []
 		for m in LTTerrain.landmarks(ww):
 			if ["farmstead", "elevator", "church", "schoolhouse"].has(str(m["kind"])):
 				named.append(str(m["name"]))
-		var rail: String = "[color=#6a5843]Railroad:[/color] %s" % ("the old grade is a trail now; the rails came up." if not LTRail.has_line(ww) else "%s line. %s " % [LTRail.operator(ww), LTRail.next_step(ww)])
+		var rail: String = "[color=#556274]Railroad:[/color] %s" % ("the old grade is a trail now; the rails came up." if not LTRail.has_line(ww) else "%s line. %s " % [LTRail.operator(ww), LTRail.next_step(ww)])
 		var spurs: Array = []
 		for b in ww.businesses:
 			if bool(b.get("rail_spur", false)) and str(b["status"]) == "open":
@@ -1660,7 +1696,7 @@ func _tab_mayor() -> void:
 			rail += ("Spurs: %s." % ", ".join(spurs)) if not spurs.is_empty() else "No business has its own spur yet."
 		land.add_child(_rtl(rail))
 		if not named.is_empty():
-			land.add_child(_rtl("[color=#6a5843]Here before the town:[/color] %s, the railroad and the power line along the county road, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
+			land.add_child(_rtl("[color=#556274]Here before the town:[/color] %s, the railroad and the power line along the county road, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
 
 
 # ================================================================ Budget
@@ -1823,7 +1859,7 @@ func _tab_laws() -> void:
 				var e: Dictionary = ww.laws_log[i]
 				if str(e["law"]) == str(key):
 					var tr: String = str(e["tracked"][e["tracked"].size() - 1]) if not e["tracked"].is_empty() else "tracking starts after a month"
-					card.add_child(_rtl("[color=#6a5843]Changed %s from %s. Since then: %s[/color]" % [LTCalendar.short(int(e["day"])), LTCivic.law_text(str(key), float(e["old"])), tr]))
+					card.add_child(_rtl("[color=#556274]Changed %s from %s. Since then: %s[/color]" % [LTCalendar.short(int(e["day"])), LTCivic.law_text(str(key), float(e["old"])), tr]))
 					break
 	box.add_child(_h("Every law passed: estimate against what happened"))
 	if ww.laws_log.is_empty():
@@ -1831,7 +1867,7 @@ func _tab_laws() -> void:
 	for i in range(ww.laws_log.size() - 1, -1, -1):
 		var e2: Dictionary = ww.laws_log[i]
 		var lc: VBoxContainer = _card(box, "%s, %s" % [e2["label"], LTCalendar.short(int(e2["day"]))], "%s to %s" % [LTCivic.law_text(str(e2["law"]), float(e2["old"])), LTCivic.law_text(str(e2["law"]), float(e2["new"]))])
-		lc.add_child(_rtl("[color=#6f6326]Estimate:[/color] %s\n[color=#2f5f8a]Tracked:[/color] %s" % [e2["estimate"]["hits"], "\n".join(e2["tracked"]) if not e2["tracked"].is_empty() else "Tracking starts after a month."]))
+		lc.add_child(_rtl("[color=#0f766e]Estimate:[/color] %s\n[color=#1765cc]Tracked:[/color] %s" % [e2["estimate"]["hits"], "\n".join(e2["tracked"]) if not e2["tracked"].is_empty() else "Tracking starts after a month."]))
 
 
 # ================================================================ Contractors (on Projects)
@@ -1952,7 +1988,7 @@ func _law_row(key: String) -> VBoxContainer:
 		pass_b.disabled = not changed
 		if changed:
 			var e: Dictionary = LTCivic.law_estimate(w(), key, v)
-			est_l.text = "[color=#6f6326]Estimate if passed:[/color] %s" % e["hits"]
+			est_l.text = "[color=#0f766e]Estimate if passed:[/color] %s" % e["hits"]
 		else:
 			est_l.text = "")
 	hb2.add_child(sl)
@@ -2078,7 +2114,7 @@ func _civic_record(lot_id: int) -> void:
 			for i in n:
 				labels.append(("%d month%s ago" % [n - 1 - i, "" if n - 1 - i == 1 else "s"]) if i < n - 1 else "Last month")
 			ch.as_line(str(lr[0]), lr[1], labels, lr[2], DashScript.SERIES[int(lr[3])])
-	var t: String = "\n[b]PUBLIC RECORD[/b]\n[color=#6a5843]A city building: its records are open to every resident.[/color]\n"
+	var t: String = "\n[b]PUBLIC RECORD[/b]\n[color=#556274]A city building: its records are open to every resident.[/color]\n"
 	t += "Opened %s. Condition %d of 100.\n" % [LTCalendar.short(int(rp["opened"])), int(rp["condition"])]
 	if rp.has("builder"):
 		t += "Built by %s for %s under [url=proj:%d]a public contract[/url]%s.\n" % [rp["builder"], _money(int(rp["contract_price"])), int(rp["project_id"]), (", finished %s" % LTCalendar.short(int(rp["built_on"]))) if int(rp.get("built_on", -1)) >= 0 else ""]
@@ -2091,7 +2127,7 @@ func _civic_record(lot_id: int) -> void:
 	if (rp["staff"] as Array).is_empty():
 		t += "None: the town contracts the work out.\n"
 	for st in rp["staff"]:
-		var who: String = sim_link(int(st["holder"])) if int(st["holder"]) >= 0 else "[color=#6a5843]open position[/color]"
+		var who: String = sim_link(int(st["holder"])) if int(st["holder"]) >= 0 else "[color=#556274]open position[/color]"
 		t += "- %s: %s, %s a day (%s a year)\n" % [str(st["title"]).capitalize(), who, _money(int(st["wage"])), _money(int(st["wage"]) * 5 * 52)]
 	var fees: Array = rp["fees_hist"]
 	if not fees.is_empty() and int(fees[-1]) > 0:
@@ -2112,7 +2148,7 @@ func _apt_plans(l: Dictionary, spec: Dictionary, title: String) -> void:
 			var ad: Array = ww.household_adults(hh)
 			who = "  %s household of %d" % [sim_link(int(ad[0]["id"])) if not ad.is_empty() else "a", ww.household_members(hh).size()]
 		elif i < l["units"].size():
-			who = "  [color=#6a5843]empty[/color]"
+			who = "  [color=#556274]empty[/color]"
 		t += "Apt %d: %s, %d sq ft, %s bath%s, %s a month%s%s\n" % [i + 1, str(LTApartments.TYPES[str(u["type"])]["label"]).to_lower(), int(u["sqft"]), str(u["baths"]).trim_suffix(".0"), "" if float(u["baths"]) == 1.0 else "s", _money(int(u["rent"])), ", accessible" if bool(spec.get("accessible", false)) and i < int(ceil(float(spec["units"].size()) / float(maxi(1, int(spec["stories"]))))) else "", who]
 	t += "\n[b]Cost to build[/b]\n"
 	for ln in LTApartments.price_list(spec):
@@ -2158,7 +2194,7 @@ func _biz_plans(l: Dictionary, plan: Dictionary, title: String) -> void:
 	if not code.is_empty():
 		t += "\n[b]Built to code[/b]\n"
 		for c in code:
-			t += "[color=#2f6b4f]✓[/color] %s  [color=#6a5843](%s)[/color]\n" % [c[0], c[1]]
+			t += "[color=#1b7a45]✓[/color] %s  [color=#556274](%s)[/color]\n" % [c[0], c[1]]
 	if not plan.get("why", []).is_empty():
 		t += "\n[b]Why the owner built it this way[/b]\n"
 		for y in plan["why"]:
@@ -2245,12 +2281,12 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
 	var ready: bool = str(p["status"]) == "submitted"
-	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#6a5843](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
+	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#556274](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
 	t += "%s\nStarted by %s on %s. %s. Rough cost: %s." % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), _pet_site(p), _money(LTCivic.petition_cost_estimate(ww, p))]
 	for o in p["offers"]:
 		t += "\nOffer: " + str(o["text"])
 	for o in p["outcome"]:
-		t += "\n[color=#6f6326]%s[/color]" % o
+		t += "\n[color=#0f766e]%s[/color]" % o
 	vb.add_child(_rtl(t))
 	if actions:
 		var hb: HFlowContainer = HFlowContainer.new()
@@ -2386,10 +2422,10 @@ func _tab_projects() -> void:
 func _project_card(p: Dictionary) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
-	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#6a5843]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
-	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#8a5a1e]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
+	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#556274]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
+	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#94600a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
 	if p.has("spec") and not bool(p["private"]):
-		t += "\n[color=#6a5843]Terms: %s.[/color]" % LTProjects.spec_text(p)
+		t += "\n[color=#556274]Terms: %s.[/color]" % LTProjects.spec_text(p)
 	match str(p["status"]):
 		"building":
 			var stg: String = str(p["stage"]) if str(p["stage"]) != "" else LTProjects._stage_name(str(p["ptype"]), float(p["progress"]))
@@ -2459,11 +2495,11 @@ func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
 			tags.append("fastest")
 		if i == best:
 			tags.append("best record")
-		var t: String = "[b]%s[/b]\n[color=#6a5843]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
+		var t: String = "[b]%s[/b]\n[color=#556274]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
 		if not tags.is_empty():
 			t += "[color=#2f6b2a][b]%s[/b][/color]\n" % ", ".join(tags).capitalize()
 		t += "\n[font_size=20][b]%s[/b][/font_size]%s\n" % [_money(int(b["price"])), "  [color=#a02818]over the ceiling[/color]" if over else ""]
-		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#6a5843]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
+		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#556274]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
 		cv.add_child(_rtl(t))
 		var pid: int = int(p["id"])
 		var bi: int = i
@@ -2721,7 +2757,7 @@ func _people_list() -> void:
 		var extra: String = ""
 		if so >= 4:
 			extra = " %s." % _money(ww.cash(c))
-		lines.append("%s%s, %d, %s.%s %s" % ["[color=#8a5a1e]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), ww.age_years(c), pr[1], extra, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
+		lines.append("%s%s, %d, %s.%s %s" % ["[color=#94600a]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), ww.age_years(c), pr[1], extra, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
 		if lines.size() >= 300:
 			break
 	list_box.add_child(_rtl("%d of %d shown\n" % [lines.size(), pick.size()] + "\n".join(lines)))
@@ -2883,7 +2919,7 @@ func _tab_city() -> void:
 		var mo: float = float(lm.get("months", 0.0))
 		var pace: String = ("About %.1f months of house lots left at the pace they sell." % mo) if mo < 60.0 else "Lots are selling slowly."
 		wcard.add_child(_rtl("Land market: city lots sell for [b]%d%%[/b] of their appraised value, %s over the past year. %s" % [int(round(LTLand.land_index(ww) * 100.0)), trend, pace]))
-	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#b3261e]" if waiting > 0 else "[color=#2a2119]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
+	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#c62828]" if waiting > 0 else "[color=#1b2433]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
 	var extra: int = 1 if not ww.player.is_empty() else 0
@@ -3054,7 +3090,7 @@ func _charities(box: VBoxContainer) -> void:
 		var recent: Array = []
 		for j in range(f["log"].size() - 1, maxi(-1, f["log"].size() - 7), -1):
 			var e: Dictionary = f["log"][j]
-			recent.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+			recent.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
 		cb.add_child(_rtl("\n".join(lines) + "\n" + "\n".join(recent)))
 		if mine and open and str(f["status"]) != "revoked":
 			var hb: HBoxContainer = HBoxContainer.new()
@@ -3281,7 +3317,7 @@ func _tab_chronicle() -> void:
 		var e: Dictionary = ww.chronicle[i]
 		if want != "all" and str(e["kind"]) != want:
 			continue
-		lines.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		lines.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 		if lines.size() >= 250:
 			break
 	box.add_child(_rtl("\n".join(lines)))
@@ -3468,13 +3504,13 @@ func _landmark_text(id: int) -> String:
 	var lr: Dictionary = LTLore.landmark(w(), id)
 	if lr.is_empty():
 		return "Nothing is known about this place."
-	var t: String = "[font_size=22][b]%s[/b][/font_size]\n[color=#8a5a1e]%s[/color]\n\n" % [lr["title"], lr["status"]]
+	var t: String = "[font_size=22][b]%s[/b][/font_size]\n[color=#94600a]%s[/color]\n\n" % [lr["title"], lr["status"]]
 	for f in lr["facts"]:
-		t += "[color=#6a5843]%s[/color]  %s\n" % [f[0], f[1]]
+		t += "[color=#556274]%s[/color]  %s\n" % [f[0], f[1]]
 	t += "\n[b]Its story[/b]\n"
 	for line in lr["story"]:
 		t += "%s\n\n" % line
-	t += "[color=#6a5843]Every town's countryside has its own history. A new game tells new stories.[/color]"
+	t += "[color=#556274]Every town's countryside has its own history. A new game tells new stories.[/color]"
 	return t
 
 
@@ -3484,13 +3520,13 @@ func _animal_text(id: int) -> String:
 	var a: Dictionary = LTLore.animal(w(), kind, id, main.hour)
 	if a.is_empty():
 		return "It ran off."
-	var hc: String = "#2f6b4f" if int(a["health"]) >= 70 else ("#d28e05" if int(a["health"]) >= 50 else "#b3261e")
+	var hc: String = "#1b7a45" if int(a["health"]) >= 70 else ("#d28e05" if int(a["health"]) >= 50 else "#c62828")
 	var t: String = "[font_size=22][b]%s[/b][/font_size]\n\n" % a["title"]
 	for f in a["facts"]:
 		var v: String = str(f[1])
 		if str(f[0]) == "Health":
 			v = "[color=%s]%s[/color]" % [hc, v]
-		t += "[color=#6a5843]%s[/color]  %s\n" % [f[0], v]
+		t += "[color=#556274]%s[/color]  %s\n" % [f[0], v]
 	t += "\n%s" % a["note"]
 	return t
 
@@ -3638,7 +3674,7 @@ func _sim_text(id: int) -> String:
 	t += "Trust in the city: %d.\n" % int(c["trust_city"])
 	var notes: Array = []
 	if LTJustice.in_jail(ww, c):
-		notes.append("[color=#b3261e]In the county jail until %s.[/color]" % LTCalendar.short(int(c["jail_until"])))
+		notes.append("[color=#c62828]In the county jail until %s.[/color]" % LTCalendar.short(int(c["jail_until"])))
 	elif int(c.get("probation_until", -1)) > ww.day:
 		notes.append("On probation until %s." % LTCalendar.short(int(c["probation_until"])))
 	var rec: Array = []
@@ -3681,7 +3717,7 @@ func _sim_text(id: int) -> String:
 	else:
 		t += ", ".join(tp) + "\n"
 		if tp.size() < LTPeople.TRAIT_KEYS.size():
-			t += "[color=#6a5843]%d more still to find out, as you grow and choose.[/color]\n" % (LTPeople.TRAIT_KEYS.size() - tp.size())
+			t += "[color=#556274]%d more still to find out, as you grow and choose.[/color]\n" % (LTPeople.TRAIT_KEYS.size() - tp.size())
 	var sk: Array = LTPeople.SKILL_KEYS.duplicate()
 	sk.sort_custom(func(a, b): return float(c["skills"][a]) > float(c["skills"][b]))
 	var sp: Array = []
@@ -3699,7 +3735,7 @@ func _sim_text(id: int) -> String:
 	var hist: Array = c["history"]
 	for i in range(hist.size() - 1, maxi(-1, hist.size() - 61), -1):
 		var e2: Dictionary = hist[i]
-		t += "[color=#6a5843]%s[/color] %s%s%s\n" % [LTCalendar.short(maxi(1, int(e2["day"]))), "" if bool(e2["major"]) else "[color=#8a7a63]", e2["text"], "" if bool(e2["major"]) else "[/color]"]
+		t += "[color=#556274]%s[/color] %s%s%s\n" % [LTCalendar.short(maxi(1, int(e2["day"]))), "" if bool(e2["major"]) else "[color=#5f6b7c]", e2["text"], "" if bool(e2["major"]) else "[/color]"]
 	return t
 
 
@@ -3733,7 +3769,7 @@ func _biz_text(id: int) -> String:
 	elif str(b["type"]) == "construction":
 		t += "Public jobs done %d. Crew quality %d.\n" % [b["jobs_done"], int(float(b["crew_quality"]) * 100.0)]
 	if bool(b.get("unlicensed", false)):
-		t += "[color=#b3261e]Running without a business license.[/color]\n"
+		t += "[color=#c62828]Running without a business license.[/color]\n"
 	if float(b.get("pollution", 0.0)) > 0.05:
 		t += "Pollution reaching nearby homes: %.2f.\n" % float(b["pollution"])
 	if str(b["type"]) == "bank":
@@ -3756,7 +3792,7 @@ func _biz_text(id: int) -> String:
 	t += "\n[b]History, newest first[/b]\n"
 	var hist: Array = b["history"]
 	for i in range(hist.size() - 1, maxi(-1, hist.size() - 41), -1):
-		t += "[color=#6a5843]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(hist[i]["day"]))), hist[i]["text"]]
+		t += "[color=#556274]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(hist[i]["day"]))), hist[i]["text"]]
 	return t
 
 
@@ -3851,7 +3887,7 @@ func _proj_text(id: int) -> String:
 		t += "Quality %d of 100. Warranty until %s.\n" % [int(float(p["quality"]) * 100.0), LTCalendar.short(int(p["warranty_until"]))]
 	t += "\n[b]Paper trail[/b]\n"
 	for e in p["events"]:
-		t += "[color=#6a5843]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(e["day"]))), e["text"]]
+		t += "[color=#556274]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(e["day"]))), e["text"]]
 	return t
 
 
@@ -4112,10 +4148,10 @@ func _contract_form(p: Dictionary) -> void:
 	inspect_form.add_child(_sep())
 	inspect_form.add_child(_h("Contract"))
 	if not p.has("spec"):
-		inspect_form.add_child(_rtl("[color=#6a5843]This project was written before contracts had details.[/color]"))
+		inspect_form.add_child(_rtl("[color=#556274]This project was written before contracts had details.[/color]"))
 		return
 	if bool(p["private"]):
-		inspect_form.add_child(_rtl("[color=#6a5843]A private job. %s wrote the contract, not the city.[/color]" % str(p["developer"].get("name", "The owner")).capitalize()))
+		inspect_form.add_child(_rtl("[color=#556274]A private job. %s wrote the contract, not the city.[/color]" % str(p["developer"].get("name", "The owner")).capitalize()))
 		return
 	var sp: Dictionary = p["spec"]
 	if str(p["ptype"]) == "road_build":
@@ -4128,7 +4164,7 @@ func _contract_form(p: Dictionary) -> void:
 				_edit_project(pid, {"name": nm.text}))
 		_form_row("Road name", nm)
 	if not editable:
-		inspect_form.add_child(_rtl("Terms: %s. Budget ceiling %s.\n[color=#6a5843]The contract is signed, so its terms are fixed. Only the name can change.[/color]" % [LTProjects.spec_text(p), _money(int(p["ceiling"]))]))
+		inspect_form.add_child(_rtl("Terms: %s. Budget ceiling %s.\n[color=#556274]The contract is signed, so its terms are fixed. Only the name can change.[/color]" % [LTProjects.spec_text(p), _money(int(p["ceiling"]))]))
 		return
 	if str(p["ptype"]) == "road_build":
 		var sk: Array = LTProjects.SURFACES.keys()
@@ -4185,9 +4221,9 @@ func _contract_form(p: Dictionary) -> void:
 	if int(sp["deadline"]) > 0 and int(sp["deadline"]) < int(p["base_days"]):
 		est += " The deadline is tighter than that, so expect rush pricing."
 	if str(p["status"]) == "draft":
-		est += "\n[color=#8a5a1e]Draft. Contractors cannot see this until you press Go live. Bidding then runs %d days.[/color]" % LTProjects.BID_DAYS
+		est += "\n[color=#94600a]Draft. Contractors cannot see this until you press Go live. Bidding then runs %d days.[/color]" % LTProjects.BID_DAYS
 	elif str(p["status"]) == "review":
-		est += "\n[color=#8a5a1e]Bids are in. Changing a term sends it back out to bid.[/color]"
+		est += "\n[color=#94600a]Bids are in. Changing a term sends it back out to bid.[/color]"
 	else:
 		est += "\nBids close %s." % LTCalendar.short(int(p["bid_close_day"]))
 	inspect_form.add_child(_rtl(est))
@@ -4269,7 +4305,7 @@ func _lot_form(id: int) -> void:
 	var note: String = "Cheaper lots sell first. Above full value, many families keep looking."
 	if str(l["zone"]) == "commercial":
 		note += " A business here would lease it for %s a month." % _money(LTCivic.lot_rent(ww, id))
-	inspect_form.add_child(_rtl("[color=#6a5843]%s[/color]" % note))
+	inspect_form.add_child(_rtl("[color=#556274]%s[/color]" % note))
 	inspect_form.add_child(_btn("Return to prairie", func():
 		var r: Dictionary = main.act({"kind": "unplot", "lot": id})
 		show_toast(str(r["message"]))
@@ -4849,7 +4885,7 @@ func _tab_life() -> void:
 			var hist: Array = c["history"]
 			for i in range(hist.size() - 1, maxi(-1, hist.size() - 61), -1):
 				var e: Dictionary = hist[i]
-				lines.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+				lines.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
 			box.add_child(_rtl("\n".join(lines)))
 
 
@@ -4873,7 +4909,7 @@ func _stat_card(parent: Control, label: String, value: String, col: Color, icon_
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.custom_minimum_size = Vector2(20, 20)
-	ic.modulate = LTPal.SEL_TEXT
+	ic.modulate = LTPal.on(col)
 	sq.add_child(ic)
 	hb.add_child(sq)
 	var vb: VBoxContainer = VBoxContainer.new()
@@ -5207,7 +5243,7 @@ func _life_goals(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	for g in lf["goals"]:
 		have[str(g["key"])] = true
 		var pr: Array = LTLife.goal_progress(ww, c, g)
-		cb.add_child(_rtl("%s %s: %s" % ["[color=#2f6b4f]Done[/color]" if int(g["done"]) >= 0 else "-", LTLife.GOALS[str(g["key"])], "reached %s" % LTCalendar.short(int(g["done"])) if int(g["done"]) >= 0 else str(pr[1])]))
+		cb.add_child(_rtl("%s %s: %s" % ["[color=#1b7a45]Done[/color]" if int(g["done"]) >= 0 else "-", LTLife.GOALS[str(g["key"])], "reached %s" % LTCalendar.short(int(g["done"])) if int(g["done"]) >= 0 else str(pr[1])]))
 	var gg: GridContainer = _cols(cb, 2)
 	for k in LTLife.GOALS:
 		var kk: String = str(k)
@@ -5719,8 +5755,8 @@ func _guide_lines(parent: Control, lines: Array) -> void:
 	for g in lines:
 		var lvl: String = str(g[1])
 		var met: bool = bool(g[2])
-		var tag: String = {"code": "[color=#b3261e]Code[/color]", "need": "[color=#8a5a1e]Need[/color]", "tip": "[color=#2f5f8a]Tip[/color]"}[lvl]
-		out.append("%s %s  %s" % ["[color=#2f6b4f]✔[/color]" if met else "[color=#8a7a63]○[/color]", tag, g[0]])
+		var tag: String = {"code": "[color=#c62828]Code[/color]", "need": "[color=#94600a]Need[/color]", "tip": "[color=#1765cc]Tip[/color]"}[lvl]
+		out.append("%s %s  %s" % ["[color=#1b7a45]✔[/color]" if met else "[color=#5f6b7c]○[/color]", tag, g[0]])
 	parent.add_child(_rtl("\n".join(out)))
 
 
@@ -5866,13 +5902,13 @@ func _house_designer(lot_id: int, spec_in: Dictionary) -> void:
 	var pl: VBoxContainer = _card(vb, "The builders' price list", "")
 	var lines: Array = []
 	for pr in LTHomes.price_list(spec):
-		lines.append("%s  [color=#2a2119]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
+		lines.append("%s  [color=#1b2433]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
 	pl.add_child(_rtl("\n".join(lines)))
 	var m2: Dictionary = LTLifeC.home_money(ww, c, lot_id, spec)
 	var mm: VBoxContainer = _card(vb, "Paying for it", "")
 	mm.add_child(_rtl("House [b]%s[/b], plus %s held back for overruns and %s for permits, survey and hookups. Bids come in around the price list; out of town crews charge more for travel.%s" % [_money(int(m2["cost"])), _money(int(m2["hold"])), _money(int(m2["permits"])), (" The land loan (%s) is paid off first." % _money(int(m2["owe_land"]))) if int(m2["owe_land"]) > 0 else ""]))
 	mm.add_child(_rtl("[b]Cash:[/b] %s. You have %s." % [_money(int(m2["cash_way"])), _money(ww.cash(c))]))
-	mm.add_child(_rtl("[b]Construction loan[/b] that turns into a 30-year mortgage: %s at %.2f%%, %s a month. You put in %s. %s" % [_money(int(m2["loan"])), float(m2["rate"]) * 100.0, _money(int(m2["payment"])), _money(int(m2["cash_need"])), "The bank would say yes." if bool(m2["loan_ok"]) else "[color=#b3261e]The bank would say no: %s.[/color]" % m2["why"]]))
+	mm.add_child(_rtl("[b]Construction loan[/b] that turns into a 30-year mortgage: %s at %.2f%%, %s a month. You put in %s. %s" % [_money(int(m2["loan"])), float(m2["rate"]) * 100.0, _money(int(m2["payment"])), _money(int(m2["cash_need"])), "The bank would say yes." if bool(m2["loan_ok"]) else "[color=#c62828]The bank would say no: %s.[/color]" % m2["why"]]))
 	var br: HFlowContainer = HFlowContainer.new()
 	br.add_theme_constant_override("h_separation", 8)
 	outer.add_child(br)
@@ -6017,7 +6053,7 @@ func _biz_designer(d_in: Dictionary) -> void:
 		else:
 			var p: Dictionary = pv["plan"]
 			mb.add_child(_rtl("Start up [b]%s[/b]: %s" % [_money(int(p["startup"])), pv["cost_text"]]))
-			mb.add_child(_rtl("You would expect about [b]%s[/b] a month once it finds its feet. Paid with %s.%s" % [_money(int(p["est_monthly"])), p["funding"], (" [color=#8a5a1e]The worry: %s.[/color]" % p["doubt"]) if str(p["doubt"]) != "" else ""]))
+			mb.add_child(_rtl("You would expect about [b]%s[/b] a month once it finds its feet. Paid with %s.%s" % [_money(int(p["est_monthly"])), p["funding"], (" [color=#94600a]The worry: %s.[/color]" % p["doubt"]) if str(p["doubt"]) != "" else ""]))
 			if bool(pv["build"]):
 				var rl: Array = []
 				for rm in pv["bplan"].get("rooms", []):
@@ -6131,7 +6167,7 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 	var flog: Array = f["log"]
 	for i in range(flog.size() - 1, maxi(-1, flog.size() - 8), -1):
 		var en = flog[i]
-		lg.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(en["day"])), en["text"]] if en is Dictionary else str(en))
+		lg.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(en["day"])), en["text"]] if en is Dictionary else str(en))
 	if not lg.is_empty():
 		gb.add_child(_rtl("\n".join(lg)))
 	gb.add_child(_btn("Close the charity", func(): fa.call({"what": "close"}), "What is left goes to another charity, as the law requires."))
@@ -6165,18 +6201,18 @@ func _biz_confirm(plan: Dictionary, action: Dictionary) -> void:
 		lines.append("%s  [b]%s[/b]" % [ln[0], _money(int(ln[1]))])
 	cb.add_child(_rtl("Who puts the money in:\n" + "\n".join(lines)))
 	if str(f["note"]) != "":
-		cb.add_child(_rtl("[color=#8a5a1e]%s.[/color]" % _cap(str(f["note"]))))
+		cb.add_child(_rtl("[color=#94600a]%s.[/color]" % _cap(str(f["note"]))))
 	var kb: VBoxContainer = _card(vb, "What you keep", "")
 	kb.add_child(_rtl("You would own [b]%d%%[/b] of it.%s" % [int(float(f["share_kept"]) * 100.0), "" if float(f["share_kept"]) >= 0.999 else " The investors get their share of the profit for as long as they own it."]))
 	kb.add_child(_rtl("The plan expects the business to clear about [b]%s[/b] a month once it finds its feet. Most owners can pay themselves about [b]%s[/b] a month of that, and nothing in the first months." % [_money(int(f["est_monthly"])), _money(int(f["owner_pay"]))]))
 	var hb: VBoxContainer = _card(vb, "Your household", "")
 	hb.add_child(_rtl("Bills run about [b]%s[/b] a month. Other income at home: %s.%s" % [_money(int(f["bills"])), _money(int(f["other_income"])), (" You would give up your job (%s a month)." % _money(int(f["job_now"]))) if int(f["job_now"]) > 0 else ""]))
 	if bool(f["loses"]):
-		hb.add_child(_rtl("[color=#b3261e]The plan expects it to lose money.[/color]"))
+		hb.add_child(_rtl("[color=#c62828]The plan expects it to lose money.[/color]"))
 	elif bool(f["covered"]):
-		hb.add_child(_rtl("[color=#2f6b4f]Your pay and the household's other income would cover the bills once it is running.[/color]"))
+		hb.add_child(_rtl("[color=#1b7a45]Your pay and the household's other income would cover the bills once it is running.[/color]"))
 	else:
-		hb.add_child(_rtl("[color=#b3261e]Your pay and the household's other income would not cover the bills: about %s short a month. Savings would have to carry you.[/color]" % _money(int(f["bills"]) - int(f["owner_pay"]) - int(f["other_income"]))))
+		hb.add_child(_rtl("[color=#c62828]Your pay and the household's other income would not cover the bills: about %s short a month. Savings would have to carry you.[/color]" % _money(int(f["bills"]) - int(f["owner_pay"]) - int(f["other_income"]))))
 	var br: HFlowContainer = HFlowContainer.new()
 	br.add_theme_constant_override("h_separation", 8)
 	outer.add_child(br)

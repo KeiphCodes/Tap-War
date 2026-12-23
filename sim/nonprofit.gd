@@ -88,6 +88,13 @@ static func found_org(w: LTWorld, c: Dictionary, cause: String, fname: String, m
 	if extra > 0:
 		w.ledger.pay(w.acct_p(c), "outside", extra, "charity_fees")
 	f["irs_form"] = "1023"
+	_make_org(w, f, mission)
+	w.log_sim(c, "Founded %s as a nonprofit organization. Mission: %s" % [f["name"], f["mission"]], true)
+	return {"ok": true, "message": "You founded %s. Next: ask the board to set your pay, find a space, and hire when the money is there." % f["name"]}
+
+
+## The fields a staffed nonprofit keeps, on a fund new or old.
+static func _make_org(w: LTWorld, f: Dictionary, mission: String) -> void:
 	f["org"] = true
 	f["mission"] = mission.strip_edges().substr(0, 160)
 	f["space"] = "home"
@@ -102,11 +109,9 @@ static func found_org(w: LTWorld, c: Dictionary, cause: String, fname: String, m
 	f["yr"] = _new_year()
 	f["yr"]["start"] = w.day
 	f["last_yr"] = {}
-	f["served"] = 0
-	f["meals"] = 0
+	f["served"] = int(f.get("served", 0))
+	f["meals"] = int(f.get("meals", 0))
 	_flog(w, f, "Mission: %s" % f["mission"])
-	w.log_sim(c, "Founded %s as a nonprofit organization. Mission: %s" % [f["name"], f["mission"]], true)
-	return {"ok": true, "message": "You founded %s. Next: ask the board to set your pay, find a space, and hire when the money is there." % f["name"]}
 
 
 static func _new_year() -> Dictionary:
@@ -350,6 +355,8 @@ static func _pay(w: LTWorld, f: Dictionary, p: Dictionary, due: int, bucket: Str
 
 static func monthly(w: LTWorld, f: Dictionary) -> void:
 	var played: bool = LTFoundations.played(w, f)
+	if not played:
+		sim_run(w, f)
 	# rent and insurance
 	var rent: int = int(SPACES[str(f["space"])]["rent"])
 	if rent > 0:
@@ -931,3 +938,155 @@ static func openings_text(w: LTWorld) -> Array:
 			var r: Dictionary = ROLES[str(op["role"])]
 			out.append("%s, a nonprofit, is hiring a %s. $%.2f an hour. Ask for the director." % [f["name"], r["title"], float(int(op["wage"])) / 800.0])
 	return out
+
+
+# ---------------------------------------------------------------- Sims who run their own
+
+const SIM_MISSION: Dictionary = {
+	"food": "Make sure no family in and around %s goes without food: a pantry, food rescue and partner pantries across the county.",
+	"medical": "Help families around %s pay medical bills and get the care they would otherwise skip.",
+	"disaster": "Help families around %s rebuild after storms, fires and floods.",
+	"scholarship": "Send young people from %s to college and trade school, and see them through.",
+	"park": "Build and care for parks, trails and playgrounds in %s.",
+	"schoolhouse": "Save the history of %s and share it with the next generation.",
+	"homeless": "Get people around %s off the street and into homes that last.",
+}
+const SIM_NAME: Dictionary = {
+	"food": "%s Area Food Bank", "medical": "%s Health Access", "disaster": "%s Recovery Network",
+	"scholarship": "%s Scholars", "park": "%s Parks Alliance", "schoolhouse": "%s Heritage Center", "homeless": "Open Door %s",
+}
+
+
+## Whether a Sim who is starting a charity makes it a staffed nonprofit rather
+## than an all volunteer fund: it takes savings, drive, and a need that is big.
+static func sim_wants_org(w: LTWorld, c: Dictionary, cause: String) -> bool:
+	if w.cash(c) < LTMoney.dollars(40000.0) or LTLife.plays(w, c):
+		return false
+	var t: Dictionary = c["traits"]
+	var drive: float = float(t["ambition"]) * 0.4 + float(t["discipline"]) * 0.4 + float(t["kindness"]) * 0.2
+	var p: float = clampf((drive - 45.0) / 40.0, 0.0, 0.8)
+	if ["food", "homeless", "medical"].has(cause):
+		p += 0.15
+	return w.rng.randf() < p
+
+
+## A Sim founds a nonprofit organization, files the papers, and puts in a
+## share of their savings to carry it until donors and grants come.
+static func sim_found(w: LTWorld, c: Dictionary, cause: String) -> Dictionary:
+	var town: String = str(w.city["name"])
+	var r: Dictionary = found_org(w, c, cause, str(SIM_NAME.get(cause, "%s Community Fund")) % town, str(SIM_MISSION.get(cause, "Serve the people of %s.")) % town)
+	if not bool(r["ok"]):
+		return {}
+	var f: Dictionary = LTLifeC.my_fund(w, c)
+	if f.is_empty():
+		return {}
+	var seed: int = mini(int(float(w.cash(c)) * w.rng.randf_range(0.12, 0.25)), LTMoney.dollars(60000.0))
+	LTFoundations._donate(w, f, w.acct_p(c), seed, int(c["id"]))
+	_flog(w, f, "%s put in %s of their own to get it started." % [w.full_name(c), LTMoney.fmt(seed)])
+	w.chronicle_add("%s started %s, a nonprofit organization. Its mission: %s" % [w.full_name(c), f["name"], f["mission"]], "charity", true, [int(c["id"])])
+	return f
+
+
+## A volunteer fund that has its IRS letter and has raised real money may grow
+## into a staffed nonprofit, as many do, when its founder has the drive for it.
+static func maybe_grow_up(w: LTWorld, f: Dictionary) -> void:
+	if is_org(f) or str(f["status"]) != "exempt" or LTFoundations.played(w, f):
+		return
+	var me: Dictionary = w.cit(int(f["founder"]))
+	if me.is_empty() or not w.is_present(me) or w.age_years(me) > 70:
+		return
+	if int(f["raised"]) < LTMoney.dollars(30000.0) or w.ledger.bal(acct(f)) < LTMoney.dollars(15000.0):
+		return
+	var t: Dictionary = me["traits"]
+	var drive: float = float(t["ambition"]) * 0.4 + float(t["discipline"]) * 0.4 + float(t["kindness"]) * 0.2
+	if drive < 50.0 or w.rng.randf() >= 0.06:
+		return
+	_make_org(w, f, str(SIM_MISSION.get(str(f["cause"]), "Serve the people of %s.")) % str(w.city["name"]))
+	f["yr"]["start"] = w.day
+	_flog(w, f, "The board voted to become a staffed nonprofit organization.")
+	w.chronicle_add("%s, started by volunteers, is becoming a nonprofit organization with paid staff. Its mission: %s" % [f["name"], f["mission"]], "charity", true, [int(me["id"])])
+	w.log_sim(me, "Led %s from a volunteer fund to a nonprofit organization." % f["name"], true)
+
+
+## What a Sim director does each month: the same choices the player makes on
+## the Charity page, decided the way a careful founder would.
+static func sim_run(w: LTWorld, f: Dictionary) -> void:
+	var me: Dictionary = w.cit(int(f["founder"]))
+	if me.is_empty() or not w.is_present(me) or LTJustice.in_jail(w, me):
+		return
+	var bal: int = w.ledger.bal(acct(f))
+	var rent: int = int(SPACES[str(f["space"])]["rent"])
+	var fixed: int = _staff_month(f) + int(float(int(f["ceo_salary"])) / 12.0 * (1.0 + PAYROLL_LOAD)) + rent + (INSURANCE if not f["staff"].is_empty() else 0)
+	var burn: int = fixed + int(f["county_budget"])
+	# money first: ask in person each season, recruit help, and apply for what fits
+	ask_major_gifts(w, me, f)
+	if volunteers(w, f).size() < 4 + f["staff"].size() * 2:
+		recruit(w, me, f)
+	if str(f["status"]) == "exempt":
+		for k in GRANTS:
+			if f["staff"].size() >= int(GRANTS[k]["needs_staff"]):
+				act(w, me, f, {"what": "org_grant", "grant": k})
+		if str(f["cause"]) == "food" and str(f["space"]) == "warehouse" and not f["staff"].is_empty():
+			act(w, me, f, {"what": "org_tefap"})
+	# the director's own pay: only once money comes in, and within what the board allows
+	var rev: int = revenue_12m(f)
+	if int(f["ceo_salary"]) <= 0 and rev >= LTMoney.dollars(60000.0):
+		var want: int = int(float(pay_ceiling(w, f)) * 0.85) / 100000 * 100000
+		if want >= LTMoney.dollars(30000.0) and bool(set_my_pay(w, me, f, want)["ok"]):
+			var my_year: int = int(me["job"]["daily_wage"]) * 260 if str(me["job"]["kind"]) != "none" else 0
+			if str(me["job"]["kind"]) != "owner" and me["owns"].is_empty() and my_year < want:
+				take_job(w, me, f)
+	elif int(f["ceo_salary"]) > 0 and w.day - int(f["ceo_pay_day"]) >= 365 and bal > burn * 4:
+		var raise: int = mini(int(float(int(f["ceo_salary"])) * 1.03), pay_ceiling(w, f))
+		if raise > int(f["ceo_salary"]):
+			set_my_pay(w, me, f, raise)
+	# hire one person at a time, when four months of the bigger payroll are in the bank
+	var want_role: String = _sim_next_role(f)
+	var have_opening: bool = not f["openings"].is_empty()
+	if want_role != "" and not have_opening:
+		var add: int = int(float(int(ROLES[want_role]["wage"])) * 21.7 * (1.0 + PAYROLL_LOAD))
+		if bal >= (fixed + add) * 4:
+			if f["staff"].size() + 1 > staff_room(f):
+				var bigger: String = "warehouse" if str(f["cause"]) == "food" or str(f["space"]) == "office" else "office"
+				if bal >= (fixed + add + int(SPACES[bigger]["rent"])) * 4:
+					act(w, me, f, {"what": "org_space", "space": bigger})
+			if f["staff"].size() + 1 <= staff_room(f):
+				post_job(w, f, want_role, int(ROLES[want_role]["wage"]))
+	# a food bank with drivers moves to a warehouse when it can carry the rent
+	if str(f["cause"]) == "food" and str(f["space"]) != "warehouse" and not f["staff"].is_empty() and bal >= (fixed + int(SPACES["warehouse"]["rent"])) * 6:
+		act(w, me, f, {"what": "org_space", "space": "warehouse"})
+	# pick from who applied after a couple of weeks
+	for i in range(f["openings"].size() - 1, -1, -1):
+		if w.day - int(f["openings"][i]["posted"]) < 14:
+			continue
+		var apps: Array = applicants(w, f, i)
+		if not apps.is_empty():
+			hire(w, me, f, i, int(apps[0]["cid"]))
+	if f["staff"].size() >= 3 and not bool(f.get("benefits", false)) and bal > burn * 5:
+		act(w, me, f, {"what": "org_benefits"})
+	# the program: spend what can be carried for six months past the fixed costs
+	var spare: int = maxi(0, bal - fixed * 3) / 6
+	var cap: int = delivery_cap(w, f) if str(f["cause"]) != "food" else LTMoney.dollars(3000.0) + f["staff"].size() * LTMoney.dollars(2500.0)
+	f["county_budget"] = mini(spare, cap) / 10000 * 10000
+	if bal < fixed * 2 and int(f["county_budget"]) > 0:
+		f["county_budget"] = int(f["county_budget"]) / 2
+
+
+## The next hire a small charity makes: someone to do the work, then someone
+## to raise money, then the books, then more hands for the work.
+static func _sim_next_role(f: Dictionary) -> String:
+	var have: Dictionary = {}
+	for s in f["staff"]:
+		have[str(s["role"])] = int(have.get(str(s["role"]), 0)) + 1
+	var work: String = {"food": "driver", "homeless": "case", "medical": "case"}.get(str(f["cause"]), "program")
+	if f["staff"].size() >= 8:
+		return ""
+	if int(have.get(work, 0)) == 0:
+		return work
+	if int(have.get("development", 0)) == 0:
+		return "development"
+	if int(have.get("bookkeeper", 0)) == 0 and f["staff"].size() >= 3:
+		return "bookkeeper"
+	if str(f["cause"]) == "food" and int(have.get("program", 0)) == 0:
+		return "program"
+	return work

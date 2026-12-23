@@ -3,3 +3,4 @@
 /build/
 /reports/*.tmp
 /dist/
+!ui/icons/*.import
