@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
+Generated 2026-12-23T16:19:13 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 39 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 39 days in the county jail.
@@ -8,7 +8,7 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   Sara Martin and George Martin divorced. Child support: $802 a month, owed by Sara Martin, status after the payer's bankruptcy: 60 days late.
 
 [PASS] Addiction: a heavy habit costs money and health until the Sim chooses treatment, which lowers it
-  Diane Perez started with a drinking level of 75. After 120 days: level 8, went to treatment: true, cash $8,981 to $9,383.
+  Diane Perez started with a drinking level of 75. After 120 days: level 8, went to treatment: true, cash $9,051 to $9,733.
 
 [PASS] Pregnancy: about nine months, prenatal visits, a birth, and maternity leave
   Sara Martin was due Oct 7, Y1. Children 2 to 3. On leave until Nov 18, Y1.
@@ -17,13 +17,13 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   Perez Health Center opened. Revenue so far $7,471. Medical spending kept in town recently: $3,457.
 
 [PASS] Supply chain: farm grain to the mill, flour to the bakery, bread to the grocery, all paid through the ledger
-  Farm Perez Gardens revenue $4,235. Mill Brown Mill revenue $977. Bakery Brown Bakery revenue $5,125. Grocery Perez Foods supplier: Perez Gardens and Valley Wholesale.
+  Farm Perez Gardens revenue $4,433. Mill Brown Mill revenue $1,006. Bakery Brown Bakery revenue $5,082. Grocery Perez Foods supplier: Perez Gardens and Valley Wholesale.
 
 [PASS] A chartered local bank lends to townspeople and the interest stays in town
   Perez Savings Bank lent $1,311 to Kevin Perez. Creditor on the record: Perez Savings Bank. Paid back so far: $95.
 
 [PASS] Plotting land: the mayor lays a new street and an alley at the edge of town, contractors build them, and new lots on them reach the rest of town
-  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 7.8 minutes. The new street is done, condition 49.
+  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 10.2 minutes. The new street is done, condition 49.
 
 [PASS] City bonds, bus service and the new laws all work, and a small town cannot charter a bank
   Bonds: Sold $100,000 in bonds at 3.8%. $595 a month for 20 years. Bus: riders paid $1,130 in fares. Health code: Passed. Food shops, bars, clinics, child care and the motel. Inspectors visit mo Bank charter for 73 people: The state will not charter a bank for a town under 120 people. The town has 73.
@@ -35,10 +35,10 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   County Medical Center failed. 9 town Sims worked there and all are now looking for work.
 
 [PASS] Storms: ordinary thunderstorms only damage run down or cheap buildings, severe storms hit those far harder, owners and insurers pay real repair bills
-  Twenty ordinary thunderstorms: average loss 3.0 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 21.3 on weak, 1.4 on sound. Repairs paid: $123,965. Insurance claims: 23.
+  Twenty ordinary thunderstorms: average loss 3.0 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 21.3 on weak, 1.4 on sound. Repairs paid: $124,035. Insurance claims: 23.
 
 [PASS] Saves carry every new system (cases, region, spend book, pregnancies, addictions) and continue identically
-  Hashes after 100 more days: 1980970329 and 1980970329.
+  Hashes after 100 more days: 1342685693 and 1342685693.
 
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, newspaper, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 29.
@@ -89,7 +89,7 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   owed $120,000, received $120,000, bank town account now $0
 
 [PASS] Old saves: open businesses get the hardship gift once
-  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Anderson Day Care open: $10,000, Taylor Construction closed: $0, Clark Inn never_opened: $0, Taylor Kitchen never_opened: $0, Thompson Repair open: $10,000, Thompson Timber Co never_opened: $0
+  new town flagged done: true; paid again on reload: $0; Taylor Rentals open: $0, Smith Rentals open: $0, Anderson Day Care open: $10,000, Taylor Construction closed: $0, Clark Inn never_opened: $0, Taylor Kitchen never_opened: $0, Thompson Repair open: $10,000, Thompson Sawmill never_opened: $0
 
 [PASS] Roads cross the railroad only at proper crossings; stations back onto the track
   along: Can't build that road: a road can't run along the railroad. The track's right of way is 15 meters each side; draw the road at least 23 meters from the track, or cross it straight across. | stop on: Can't build that road: a road can't stop on the railroad's right of way. Carry it all the way across the tracks, or end it at least 23 meters short. | cross: "Build Prairie Avenue (120 m)" is drawn as a draft. Tap it to write the contract, then press Go live to send it out to bid. (crossing cost true) | too close: Can't build that road: the railroad will not allow a new crossing within 200 meters of another one (the nearest is 100 meters away). Cross farther along, or use the existing crossing. | 250 m on: true | far station: A station has to stand right beside the track, with its platform on the railroad's land: this lot is 83 meters from the track. Pick a lot that backs onto the railroad (within 25 meters), or plot one there. | station site by the crossing works: true
@@ -104,13 +104,13 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   60 editions, 22 with a front page story, 208 section stories; sections { "City Hall": 2, "Jobs in the County": 60, "Sheriff\'s Log, Past Week": 7, "Petitions Around Town": 2, "Police Blotter": 4, "Business Report": 4, "Help Wanted": 13 }; private items printed []; today: The County Courier, 1 sections
 
 [PASS] Foundations: a Sim's charity raises, gives, files, and can fail
-  board true, exempt true, raised $3,310 gave $672 to 3, medical bill cleared true, city grant true, embezzlement caught true ($430), revoked true after 6 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund
+  board true, exempt true, raised $3,000 gave $336 to 2, medical bill cleared true, city grant true, embezzlement caught true ($382), revoked true after 139 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund
 
 [PASS] Life mode: live one Sim's life, decide, go on as family
   started true, mayor powers off true, application: no openings, classes true, early raise refused (You have been there 20 days. Most bosses will not talk raises before six months.), still in town true, rent: owner, card answered true, heir George Martin (spouse was 19) card true, save and load true
 
 [PASS] Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life
-  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Lodge.), trouble card true, filed true (You filed. The race starts 60 days before the election, on Sep 11, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
+  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Construction.), trouble card true, filed true (You filed. The race starts 60 days before the election, on May 29, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
 
 [PASS] Life start of your own making: a child of any age in a town family, points under 10
   over budget refused true (That spends 440 points; you have 400.), child true, parent link true, points at 12 refused true (By 10 a child's nature is set; it rolls from the family.)
@@ -128,7 +128,7 @@ Generated 2026-12-23T16:08:43 by tests/scenarios.gd.
   waiting 3 (was 0), news true, next step 3 families wanted to move in lately and found no lot. Plot a new street of house lots
 
 [PASS] City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size
-  $5M asked: Prairie State Bank will lend at most $105,898 now. State law caps city debt at 5% of the taxable property in town ($4,676,000), and lenders keep payments under a quarter of regular income ($3,342 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $105,654. Sim mayor town after 2 years: 125 people, owes $0 of a $610,618 limit, cash $90,531, doctor on payroll false.
+  $5M asked: Prairie State Bank will lend at most $105,898 now. State law caps city debt at 5% of the taxable property in town ($4,676,000), and lenders keep payments under a quarter of regular income ($3,342 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $105,654. Sim mayor town after 2 years: 122 people, owes $0 of a $569,187 limit, cash $102,716, doctor on payroll false.
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 0 was split; the new lot is 80. Conventional: conventional loan: $50,000 down, credit 635, payments 21% of income. FHA: FHA loan: $8,750 down, credit 590, payments 27% of income. Business: SBA 7(a) loan at 11.7%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.
