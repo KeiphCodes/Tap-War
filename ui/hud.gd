@@ -6,11 +6,22 @@ extends CanvasLayer
 const ChartScript = preload("res://ui/chart.gd")
 const DashScript = preload("res://ui/dash.gd")
 const TABS: Array = ["Mayor", "Budget", "Laws", "Requests", "Projects", "People", "Business", "City", "News", "Help"]
-const LEFT_W: int = 480   # the dashboard's narrowest
+const LEFT_W: int = 440   # the side sheet's narrowest
+## The six sections on the rail; a section with several pages shows them as chips.
+const GROUPS: Array = [
+	["Me", "user", ["Mayor"]],
+	["Town", "building-2", ["City", "Projects", "Requests"]],
+	["Money", "wallet", ["Budget", "Business"]],
+	["Laws", "scale", ["Laws"]],
+	["People", "users", ["People"]],
+	["News", "newspaper", ["News"]],
+]
+const RAIL_W: int = 72
+const EDGE: int = 8
 ## The dashboard grows to most of the screen; the town view is a tap away.
 var left_w: int = LEFT_W
 const RIGHT_W: int = 440
-const TOP_H: int = 64
+const TOP_H: int = 66
 const TOOL_H: int = 66
 ## The build tools stand in a column down the right edge.
 const TOOL_COL_W: int = 176
@@ -29,8 +40,21 @@ var tab_btns: Array = []
 
 
 func _mark_tab() -> void:
+	var cur: String = TABS[tabs.current_tab]
+	var gi: int = _group_of(cur)
+	var pages: Array = GROUPS[gi][2] if gi >= 0 else []
 	for i in tab_btns.size():
-		(tab_btns[i] as Button).set_pressed_no_signal(i == tabs.current_tab)
+		var b: Button = tab_btns[i]
+		b.set_pressed_no_signal(i == tabs.current_tab)
+		# chips show only for a section with several pages
+		b.visible = pages.size() > 1 and pages.has(TABS[i])
+		if TABS[i] == "Mayor":
+			b.text = "My Life" if main != null and main.world != null and w().mode.has("life") else "Mayor"
+	for k in rail_btns.size():
+		if is_instance_valid(rail_btns[k]):
+			(rail_btns[k] as Button).set_pressed_no_signal(k == gi and left.visible)
+	if sub_row != null:
+		sub_row.visible = pages.size() > 1
 var tab_boxes: Dictionary = {}
 var right: PanelContainer
 var inspect_text: RichTextLabel
@@ -97,68 +121,7 @@ func w() -> LTWorld:
 # ================================================================ theme and helpers
 
 func _make_theme() -> Theme:
-	var t: Theme = Theme.new()
-	var panel: StyleBoxFlat = StyleBoxFlat.new()
-	panel.bg_color = Color("121822f2")
-	panel.border_color = Color("2a3446")
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(12)
-	panel.set_content_margin_all(10)
-	t.set_stylebox("panel", "PanelContainer", panel)
-	var btn: StyleBoxFlat = StyleBoxFlat.new()
-	btn.bg_color = Color("1f2836")
-	btn.border_color = Color("2a3446")
-	btn.set_border_width_all(1)
-	btn.set_corner_radius_all(8)
-	btn.set_content_margin_all(5)
-	var btn_h: StyleBoxFlat = btn.duplicate()
-	btn_h.bg_color = Color("2a3648")
-	var btn_p: StyleBoxFlat = btn.duplicate()
-	btn_p.bg_color = Color("338ced")
-	btn_p.border_color = Color("338ced")
-	t.set_stylebox("normal", "Button", btn)
-	t.set_stylebox("hover", "Button", btn_h)
-	t.set_stylebox("pressed", "Button", btn_p)
-	t.set_color("font_color", "Label", Color("e8edf4"))
-	t.set_color("default_color", "RichTextLabel", Color("d6dde8"))
-	t.set_color("font_pressed_color", "Button", Color.WHITE)
-	t.set_color("font_hover_pressed_color", "Button", Color.WHITE)
-	t.set_font_size("font_size", "Label", 17)
-	t.set_font_size("font_size", "Button", 17)
-	t.set_font_size("font_size", "OptionButton", 17)
-	t.set_font_size("font_size", "CheckBox", 17)
-	t.set_font_size("font_size", "LineEdit", 17)
-	t.set_font_size("font_size", "PopupMenu", 20)
-	t.set_constant("v_separation", "PopupMenu", 16)
-	t.set_font_size("normal_font_size", "RichTextLabel", 16)
-	t.set_font_size("bold_font_size", "RichTextLabel", 17)
-	t.set_font_size("font_size", "TabContainer", 15)
-	# buttons tall enough for a thumb
-	for st in ["normal", "hover", "pressed"]:
-		var sb: StyleBoxFlat = t.get_stylebox(st, "Button")
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 9
-		sb.content_margin_bottom = 9
-	# scroll bars about a finger wide, with a grabber that is easy to hit
-	var track: StyleBoxFlat = StyleBoxFlat.new()
-	track.bg_color = Color(0.14, 0.16, 0.2)
-	track.set_corner_radius_all(8)
-	track.content_margin_left = 11
-	track.content_margin_right = 11
-	var grab: StyleBoxFlat = StyleBoxFlat.new()
-	grab.bg_color = Color(0.45, 0.52, 0.62)
-	grab.set_corner_radius_all(8)
-	grab.content_margin_left = 11
-	grab.content_margin_right = 11
-	var grab_h: StyleBoxFlat = grab.duplicate()
-	grab_h.bg_color = Color(0.85, 0.65, 0.2)
-	t.set_stylebox("scroll", "VScrollBar", track)
-	t.set_stylebox("scroll_focus", "VScrollBar", track)
-	t.set_stylebox("grabber", "VScrollBar", grab)
-	t.set_stylebox("grabber_highlight", "VScrollBar", grab_h)
-	t.set_stylebox("grabber_pressed", "VScrollBar", grab_h)
-	return t
+	return LTPal.make_theme()
 
 
 ## A big, easy to hit button for the top bar and the build tools: at least 48
@@ -166,25 +129,7 @@ func _make_theme() -> Theme:
 func _big(b: Button, min_w: float = 0.0) -> Button:
 	b.custom_minimum_size = Vector2(min_w, 48)
 	b.add_theme_font_size_override("font_size", 17)
-	# the game's own colors: slate, lighter on hover, gold when selected
-	var looks: Dictionary = {
-		"normal": Color("1f2836"), "hover": Color("2a3648"),
-		"pressed": Color("338ced"), "hover_pressed": Color("4a9cf0"),
-		"disabled": Color("161c26"),
-	}
-	for st in looks:
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = looks[st]
-		sb.border_color = Color("2a3446") if st != "pressed" and st != "hover_pressed" else looks[st]
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(10)
-		sb.content_margin_left = 14
-		sb.content_margin_right = 14
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 8
-		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	LTPal.style_key(b, 10, 14, 8)
 	return b
 
 
@@ -212,11 +157,12 @@ func _btn(text: String, cb: Callable, tip: String = "") -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = tip
+	b.icon = LTPal.icon(LTPal.icon_for(text))
 	b.pressed.connect(cb)
 	return b
 
 
-func _lbl(text: String, size: int = 15, color: Color = Color(0.88, 0.9, 0.93)) -> Label:
+func _lbl(text: String, size: int = 15, color: Color = LTPal.TEXT) -> Label:
 	var l: Label = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -254,7 +200,7 @@ func _paper_style() -> StyleBoxFlat:
 
 ## Light panel colors swapped for inks that read on paper.
 func _inkify(bb: String) -> String:
-	return bb.replace("#9fb0c0", INK_SOFT).replace("#e8c35a", "#8a5a00").replace("#ef6b5b", "#a02818").replace("#b8c8a0", "#3d6a2a").replace("#6f8090", INK_SOFT)
+	return bb.replace("#6a5843", INK_SOFT).replace("#8a7a63", INK_SOFT)
 
 
 ## Recolors everything inside a paper so it reads as ink.
@@ -356,7 +302,8 @@ func _clear(box: Node) -> void:
 
 
 func _h(text: String) -> Label:
-	var l: Label = _lbl(text, 18, Color("e8edf4"))
+	var l: Label = _lbl(text, 19, LTPal.TEXT)
+	LTPal.heading(l, 19)
 	l.add_theme_constant_override("line_spacing", 2)
 	return l
 
@@ -365,20 +312,20 @@ func sim_link(cid: int) -> String:
 	var c: Dictionary = w().cit(cid)
 	if c.is_empty():
 		return "nobody"
-	return "[url=sim:%d]%s[/url]" % [cid, w().full_name(c)]
+	return "[url=sim:%d][color=#2f5f8a]%s[/color][/url]" % [cid, w().full_name(c)]
 
 
 func biz_link(bid: int) -> String:
 	var b: Dictionary = w().biz(bid)
 	if b.is_empty():
 		return "a business"
-	return "[url=biz:%d]%s[/url]" % [bid, b["name"]]
+	return "[url=biz:%d][color=#2f5f8a]%s[/color][/url]" % [bid, b["name"]]
 
 
 func lot_link(lid: int) -> String:
 	if lid < 0:
 		return "no site"
-	return "[url=lot:%d]%s[/url]" % [lid, LTGeography.lot_label(w(), lid)]
+	return "[url=lot:%d][color=#2f5f8a]%s[/color][/url]" % [lid, LTGeography.lot_label(w(), lid)]
 
 
 func _money(c: int) -> String:
@@ -387,8 +334,8 @@ func _money(c: int) -> String:
 
 func _bar(v: float) -> String:
 	var n: int = int(clampf(v, 0.0, 100.0) / 10.0)
-	var col: String = "#7fd37f" if v >= 60.0 else ("#e8c15a" if v >= 35.0 else "#ef6b5b")
-	return "[color=%s]%s[/color][color=#3a4048]%s[/color] %d" % [col, "|".repeat(n * 2), "|".repeat((10 - n) * 2), int(v)]
+	var col: String = "#2f6b4f" if v >= 60.0 else ("#8a5a1e" if v >= 35.0 else "#b3261e")
+	return "[color=%s]%s[/color][color=#ddd0b2]%s[/color] %d" % [col, "|".repeat(n * 2), "|".repeat((10 - n) * 2), int(v)]
 
 
 func _on_meta(meta) -> void:
@@ -417,56 +364,120 @@ func _on_meta(meta) -> void:
 
 # ================================================================ layout
 
+var chip_people: Label
+var chip_cash: Label
+var chip_appr: Label
+var rail: PanelContainer
+var rail_btns: Array = []
+var sub_row: HFlowContainer
+
+
 func _build_top() -> void:
 	top_bar = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = EDGE
+	top_bar.offset_right = -EDGE
+	top_bar.offset_top = EDGE
 	top_bar.offset_bottom = TOP_H
+	var tsb: StyleBoxFlat = LTPal.box(LTPal.BAR, 14, Color(0, 0, 0, 0), 0)
+	tsb.content_margin_left = 8
+	tsb.content_margin_right = 8
+	tsb.content_margin_top = 5
+	tsb.content_margin_bottom = 5
+	tsb.shadow_color = Color(0, 0, 0, 0.25)
+	tsb.shadow_size = 10
+	tsb.shadow_offset = Vector2(0, 4)
+	top_bar.add_theme_stylebox_override("panel", tsb)
 	root.add_child(top_bar)
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	top_bar.add_child(hb)
-	var tg: Button = _big(_btn("Dashboard", _toggle_panels, "Show or hide the dashboard and the detail panel"))
+	var tg: Button = _icon_key("panel-left", _toggle_panels, "Show or hide the side sheet and the detail panel")
 	hb.add_child(tg)
-	lbl_town = _lbl("", 18, Color(1.0, 0.85, 0.45))
+	var names: VBoxContainer = VBoxContainer.new()
+	names.add_theme_constant_override("separation", -2)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_child(names)
+	lbl_town = LTPal.heading(_lbl("", 19, LTPal.TOWN), 19, LTPal.TOWN)
 	lbl_town.autowrap_mode = TextServer.AUTOWRAP_OFF
-	hb.add_child(lbl_town)
-	lbl_date = _lbl("", 15)
+	names.add_child(lbl_town)
+	lbl_date = _lbl("", 13, LTPal.BAR_SUB)
 	lbl_date.autowrap_mode = TextServer.AUTOWRAP_OFF
-	hb.add_child(lbl_date)
-	lbl_stats = _lbl("", 14, Color(0.75, 0.8, 0.86))
+	names.add_child(lbl_date)
+	# the town's three numbers as chips with a colored dot
+	var chips: HBoxContainer = HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 6)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chips.clip_contents = true
+	hb.add_child(chips)
+	var cp: PanelContainer = LTPal.dot_chip("", LTPal.FAMILY)
+	chip_people = cp.find_child("Text", true, false)
+	chips.add_child(cp)
+	var cc: PanelContainer = LTPal.dot_chip("", LTPal.MONEY)
+	chip_cash = cc.find_child("Text", true, false)
+	chips.add_child(cc)
+	var ca: PanelContainer = LTPal.dot_chip("", LTPal.WORK)
+	chip_appr = ca.find_child("Text", true, false)
+	chips.add_child(ca)
+	lbl_stats = _lbl("", 13, LTPal.BAR_SUB)
 	lbl_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lbl_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl_stats.clip_text = true
-	# a narrow screen drops whole words with an ellipsis, never "8 sho"
 	lbl_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
-	hb.add_child(lbl_stats)
+	lbl_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chips.add_child(lbl_stats)
+	var speed_icons: Array = ["pause", "clock", "eye", "play", "fast-forward", "zap"]
 	for i in main.SPEEDS.size():
 		var sp: Dictionary = main.SPEEDS[i]
-		var tip: String = ["Stop time to plan. Time also stops whenever the game is closed.", "Real time: one game second per real second. Use Today to match your own date and clock.", "One day in about two minutes. Watch Sims near the camera live their day.", "One day every few seconds.", "One week per step. Stops on events you care about.", "One month per step. Stops on events you care about."][i]
-		var b: Button = _big(_btn(str(sp["name"]), func():
+		var tip: String = str(sp["name"]) + ": " + ["Stop time to plan. Time also stops whenever the game is closed.", "Real time: one game second per real second. Use Today to match your own date and clock.", "One day in about two minutes. Watch Sims near the camera live their day.", "One day every few seconds.", "One week per step. Stops on events you care about.", "One month per step. Stops on events you care about."][i]
+		var b: Button = _icon_key(str(speed_icons[i]), func():
 			if i == 5:
 				_ask_turbo()
 			else:
-				main.set_speed(i), tip))
+				main.set_speed(i), tip)
 		b.toggle_mode = true
 		speed_btns.append(b)
 		hb.add_child(b)
-	hb.add_child(_big(_btn("Today", func(): show_toast(main.match_real_time()), "Fast forward (only forward) until the town's date and clock match yours, then run live.")))
-	# the things you do now and then live in one menu, so the bar has room for big buttons
+	var today: Button = _btn("Today", func(): show_toast(main.match_real_time()), "Fast forward (only forward) until the town's date and clock match yours, then run live.")
+	today.icon = null
+	_bar_key(today)
+	hb.add_child(today)
+	# the things you do now and then live in one menu, so the bar has room for big keys
 	var menu: MenuButton = MenuButton.new()
-	menu.text = "Menu"
 	menu.flat = false
-	_big(menu, 90)
+	menu.icon = LTPal.icon("menu")
+	menu.tooltip_text = "Menu"
+	_bar_key(menu)
 	var pm: PopupMenu = menu.get_popup()
 	pm.add_theme_font_size_override("font_size", 20)
 	pm.add_theme_constant_override("v_separation", 18)
 	pm.add_theme_constant_override("item_start_padding", 16)
 	pm.add_theme_constant_override("item_end_padding", 24)
-	for it in ["Save", "Load", "New town", "Your profile", "Sound: on", "Show next steps", "Take over as mayor", "Stop time: major events", "Main menu"]:
+	for it in ["Save", "Load", "New town", "Your profile", "Sound: on", "Show next steps", "Take over as mayor", "Stop time: major events", "Main menu", "Help"]:
 		pm.add_item(it)
 	pm.id_pressed.connect(_on_menu)
 	menu_popup = pm
 	hb.add_child(menu)
+
+
+## A square key with only an icon, for the bar.
+func _icon_key(icon_name: String, cb: Callable, tip: String) -> Button:
+	var b: Button = Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.icon = LTPal.icon(icon_name)
+	b.tooltip_text = tip
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.pressed.connect(cb)
+	_bar_key(b)
+	b.custom_minimum_size = Vector2(46, 46)
+	return b
+
+
+func _bar_key(b: Button) -> Button:
+	b.custom_minimum_size = Vector2(0, 46)
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_constant_override("icon_max_width", 20)
+	LTPal.style_key(b, 10, 11, 6)
+	return b
 
 
 var menu_popup: PopupMenu
@@ -487,10 +498,12 @@ func _build_follow_bar() -> void:
 	follow_bar.offset_right = 260
 	follow_bar.offset_top = -64
 	follow_bar.offset_bottom = -12
+	follow_bar.add_theme_stylebox_override("panel", LTPal.box(LTPal.BAR, 14, Color(0, 0, 0, 0), 8))
 	root.add_child(follow_bar)
 	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
 	follow_bar.add_child(hb)
-	follow_lbl = _lbl("", 15, Color(1.0, 0.88, 0.5))
+	follow_lbl = _lbl("", 15, LTPal.BAR_TEXT)
 	follow_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	follow_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hb.add_child(follow_lbl)
@@ -532,7 +545,7 @@ func _build_steps() -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	steps_card.add_child(vb)
 	var hb: HBoxContainer = HBoxContainer.new()
-	var t: Label = _lbl("Next steps", 16, Color(1.0, 0.85, 0.45))
+	var t: Label = _lbl("Next steps", 16, LTPal.ACCENT_TEXT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(t)
 	hb.add_child(_btn("Hide", func():
@@ -555,14 +568,14 @@ func refresh_steps() -> void:
 		if bool(st["done"]):
 			done_n += 1
 			continue
-		lines.append(("[color=#e8c35a]> %s[/color]" if lines.is_empty() else "[color=#9fb0c0]- %s[/color]") % st["text"])
+		lines.append(("[color=#8a5a1e]> %s[/color]" if lines.is_empty() else "[color=#6a5843]- %s[/color]") % st["text"])
 		if lines.size() >= 3:
 			break
 	if lines.is_empty():
 		lines.append("Every goal reached. The town is yours to keep growing.")
-	steps_text.text = "\n".join(lines) + "\n[color=#6f8090][font_size=12]%d of %d done[/font_size][/color]" % [done_n, all.size()]
+	steps_text.text = "\n".join(lines) + "\n[color=#8a7a63][font_size=12]%d of %d done[/font_size][/color]" % [done_n, all.size()]
 	steps_card.visible = not steps_hidden and not w().mode.has("life")
-	steps_card.offset_left = (left_w + 16) if left.visible else 8
+	steps_card.offset_left = _left_edge()
 	steps_card.offset_right = steps_card.offset_left + 380
 
 
@@ -594,6 +607,8 @@ func _on_menu(id: int) -> void:
 			w().mode["stop_level"] = lv
 			refresh_menu()
 			show_toast(["Fast and Turbo now stop only for decisions waiting on you: petitions, bids, variances, lot splits, a budget crisis, elections.", "Fast and Turbo stop for your decisions and for big events: businesses opening and closing, tornadoes, a major employer closing, milestones, and the Sims you watch.", "Fast and Turbo stop for every important event, including each business opening and closing, storms and bankruptcies."][lv])
+		9:
+			_show_tab("Help")
 		6:
 			if w().mode.has("life"):
 				show_toast("You live as one Sim here. You would need to win an election to run the town.")
@@ -619,40 +634,72 @@ func refresh_menu() -> void:
 
 
 func _build_left() -> void:
+	# the rail: six raised keys down the left edge
+	rail = PanelContainer.new()
+	rail.anchor_top = 0.0
+	rail.anchor_bottom = 1.0
+	rail.offset_top = TOP_H + EDGE
+	rail.offset_bottom = -EDGE
+	rail.offset_left = EDGE
+	rail.offset_right = EDGE + RAIL_W
+	var rsb: StyleBoxFlat = LTPal.box(LTPal.BAR, 14, Color(0, 0, 0, 0), 0)
+	rsb.content_margin_top = 10
+	rsb.content_margin_left = 7
+	rsb.content_margin_right = 7
+	rsb.shadow_color = Color(0, 0, 0, 0.22)
+	rsb.shadow_size = 10
+	rsb.shadow_offset = Vector2(0, 4)
+	rail.add_theme_stylebox_override("panel", rsb)
+	root.add_child(rail)
+	var rv: VBoxContainer = VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 10)
+	rail.add_child(rv)
+	for gi in GROUPS.size():
+		var g: Array = GROUPS[gi]
+		var rb: Button = Button.new()
+		rb.focus_mode = Control.FOCUS_NONE
+		rb.toggle_mode = true
+		rb.text = str(g[0])
+		rb.icon = LTPal.icon(str(g[1]))
+		rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rb.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		rb.custom_minimum_size = Vector2(58, 62)
+		rb.add_theme_font_size_override("font_size", 13)
+		rb.add_theme_font_override("font", LTPal.font("bold"))
+		rb.add_theme_constant_override("icon_max_width", 22)
+		LTPal.style_key(rb, 10, 2, 6)
+		rb.pressed.connect(func(): _on_rail(gi))
+		rail_btns.append(rb)
+		rv.add_child(rb)
+	# the side sheet beside it
 	left = PanelContainer.new()
 	left.anchor_top = 0.0
 	left.anchor_bottom = 1.0
-	left.offset_top = TOP_H + 6
-	left.offset_bottom = -8
-	left.offset_left = 8
-	left.offset_right = 8 + left_w
+	left.offset_top = TOP_H + EDGE
+	left.offset_bottom = -EDGE
+	left.offset_left = EDGE + RAIL_W + EDGE
+	left.offset_right = left.offset_left + left_w
 	root.add_child(left)
 	var lv: VBoxContainer = VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 8)
 	left.add_child(lv)
-	# the sections as big buttons in two rows, easier to hit than small tabs
-	var grid: GridContainer = GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	lv.add_child(grid)
+	# a section's pages as chips; old code still names tabs one by one
+	sub_row = HFlowContainer.new()
+	sub_row.add_theme_constant_override("h_separation", 7)
+	sub_row.add_theme_constant_override("v_separation", 7)
+	lv.add_child(sub_row)
 	for i in TABS.size():
-		var tb: Button = _btn(str(TABS[i]), func(): _show_tab(str(TABS[i])))
+		var tb: Button = Button.new()
+		tb.text = str(TABS[i])
+		tb.focus_mode = Control.FOCUS_NONE
 		tb.toggle_mode = true
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.custom_minimum_size = Vector2(0, 44)
-		for st in ["normal", "hover", "pressed", "hover_pressed"]:
-			var ps: StyleBoxFlat = StyleBoxFlat.new()
-			ps.bg_color = {"normal": Color("182030"), "hover": Color("243046"), "pressed": Color("338ced"), "hover_pressed": Color("4a9cf0")}[st]
-			ps.set_corner_radius_all(22)
-			ps.content_margin_left = 8
-			ps.content_margin_right = 8
-			tb.add_theme_stylebox_override(st, ps)
-		tb.add_theme_color_override("font_color", Color("93a1b5"))
-		tb.add_theme_color_override("font_pressed_color", Color.WHITE)
-		tb.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+		tb.custom_minimum_size = Vector2(0, 38)
+		tb.add_theme_font_size_override("font_size", 15)
+		tb.add_theme_font_override("font", LTPal.font("bold"))
+		LTPal.style_key(tb, 19, 14, 4)
+		tb.pressed.connect(func(): _show_tab(str(TABS[i])))
 		tab_btns.append(tb)
-		grid.add_child(tb)
+		sub_row.add_child(tb)
 	tabs = TabContainer.new()
 	tabs.tabs_visible = false
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -664,13 +711,36 @@ func _build_left() -> void:
 		tabs.add_child(sc)
 		var vb: VBoxContainer = VBoxContainer.new()
 		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_theme_constant_override("separation", 6)
+		vb.add_theme_constant_override("separation", 8)
 		sc.add_child(vb)
 		tab_boxes[t] = vb
 	tabs.tab_changed.connect(func(_i):
 		_mark_tab()
 		refresh_tab())
 	_mark_tab()
+
+
+## Which rail section a page belongs to.
+func _group_of(tab: String) -> int:
+	for gi in GROUPS.size():
+		if (GROUPS[gi][2] as Array).has(tab):
+			return gi
+	return -1
+
+
+func _on_rail(gi: int) -> void:
+	var cur: String = TABS[tabs.current_tab]
+	# the open section's key folds the sheet away; any other opens it
+	if left.visible and _group_of(cur) == gi:
+		_toggle_panels()
+		_mark_tab()
+		return
+	_show_tab(str(GROUPS[gi][2][0]))
+
+
+## The left edge of the open map: right of the sheet, or right of the rail.
+func _left_edge() -> float:
+	return float(EDGE + RAIL_W + EDGE) + ((left_w + EDGE) if left.visible else 0.0)
 
 
 func _build_right() -> void:
@@ -834,7 +904,7 @@ func _build_feed() -> void:
 	feed_box.alignment = BoxContainer.ALIGNMENT_END
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(feed_box)
-	toast = _lbl("", 15, Color(1, 0.95, 0.7))
+	toast = _lbl("", 15, LTPal.BAR_TEXT)
 	toast.anchor_left = 0.5
 	toast.anchor_right = 0.5
 	toast.offset_left = -300
@@ -844,9 +914,9 @@ func _build_feed() -> void:
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var tsb: StyleBoxFlat = StyleBoxFlat.new()
-	tsb.bg_color = Color(0.06, 0.07, 0.09, 0.9)
-	tsb.set_corner_radius_all(6)
-	tsb.set_content_margin_all(8)
+	tsb.bg_color = Color(LTPal.BAR, 0.94)
+	tsb.set_corner_radius_all(12)
+	tsb.set_content_margin_all(10)
 	toast.add_theme_stylebox_override("normal", tsb)
 	toast.z_index = 5
 	toast.modulate.a = 0.0
@@ -860,6 +930,7 @@ func _toggle_panels() -> void:
 		notice.visible = false
 	if _collapsed:
 		right.visible = false
+	_mark_tab()
 
 
 ## Last time a finger or the mouse touched a side panel, in milliseconds. While
@@ -902,19 +973,21 @@ func _process(delta: float) -> void:
 		toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
 	# the dashboard takes about 60% of the screen, less when the detail panel is open
 	var vw: float = root.size.x
-	var avail: int = int(vw) - TOOL_COL_W - 40 - ((RIGHT_W + 8) if right.visible else 0)
+	var avail: int = int(vw) - TOOL_COL_W - RAIL_W - 48 - ((RIGHT_W + 8) if right.visible else 0)
 	if avail < LEFT_W and right.visible and left.visible:
 		left.visible = false
-	var want: int = clampi(int(vw * 0.62), LEFT_W, maxi(LEFT_W, avail))
+		_mark_tab()
+	# the side sheet takes about 37% of the screen and leaves the town in view
+	var want: int = clampi(int(vw * 0.37), LEFT_W, maxi(LEFT_W, avail))
 	if want != left_w:
 		var big_change: bool = absi(want - left_w) > 60
 		left_w = want
-		left.offset_right = 8 + left_w
+		left.offset_right = left.offset_left + left_w
 		if big_change:
 			refresh_tab()
 	if feed_box != null:
 		# the news ticker sits just right of the dashboard, or at the left edge
-		feed_box.offset_left = (left_w + 24) if left.visible else 24
+		feed_box.offset_left = _left_edge() + 16.0
 		feed_box.offset_right = feed_box.offset_left + 600
 	if steps_card != null:
 		# the welcome and event cards sit in the same spot; the steps wait behind
@@ -940,7 +1013,7 @@ func _process(delta: float) -> void:
 	# when the panels leave no open map, messages get a lane of their own along
 	# the bottom of the screen, so a toast never sits on a tab, card or button
 	var lane: float = 0.0 if fw >= 380.0 else TOAST_LANE
-	for pnl in [left, right, tool_bar]:
+	for pnl in [left, rail, right, tool_bar]:
 		if pnl != null:
 			pnl.offset_bottom = -8.0 - lane
 	if toast != null:
@@ -962,7 +1035,7 @@ func _process(delta: float) -> void:
 
 ## Whether a screen point is over one of the panels, so the map leaves it alone.
 func over_panel(p: Vector2) -> bool:
-	for c in [left, right, top_bar, tool_bar, notice, steps_card]:
+	for c in [left, rail, right, top_bar, tool_bar, notice, steps_card]:
 		if c != null and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(p):
 			return true
 	return false
@@ -971,7 +1044,7 @@ func over_panel(p: Vector2) -> bool:
 ## The open stretch of map between the panels: [left edge, right edge].
 func free_span() -> Vector2:
 	var vw: float = root.size.x
-	var l: float = (left_w + 16.0) if left.visible else 8.0
+	var l: float = _left_edge()
 	var r: float = vw - TOOL_COL_W - 16.0 - ((RIGHT_W + 8.0) if right.visible else 0.0)
 	return Vector2(l, maxf(l + 200.0, r))
 
@@ -986,7 +1059,7 @@ func feed(events: Array) -> void:
 	for e in events:
 		if not bool(e["important"]):
 			continue
-		var r: RichTextLabel = _rtl("[bgcolor=#101418cc] %s: %s [/bgcolor]" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		var r: RichTextLabel = _rtl("[bgcolor=#fbf6eaf0] %s: %s [/bgcolor]" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 		r.mouse_filter = Control.MOUSE_FILTER_PASS
 		feed_box.add_child(r)
 	while feed_box.get_child_count() > 4:
@@ -1029,7 +1102,7 @@ func _ask_turbo() -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	turbo_card.add_child(vb)
-	vb.add_child(_lbl("Turbo runs a month at a time.", 18, Color(1.0, 0.85, 0.45)))
+	vb.add_child(_lbl("Turbo runs a month at a time.", 18, LTPal.ACCENT_TEXT))
 	var living: bool = LTLife.is_on(w()) and not LTLife.is_mayor(w())
 	vb.add_child(_lbl("Skip event notifications? With Yes, Turbo keeps going through openings, closings, storms and the news, and stops only for %s. Everything still goes in the news and the chronicle. You can change this later in the Menu." % ("your own life: decisions, trouble at home like rent or a lost job, and news about your family" if living else "decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis"), 15))
 	var hb: HBoxContainer = HBoxContainer.new()
@@ -1055,7 +1128,7 @@ func _ask_turbo() -> void:
 func show_interrupt(events: Array) -> void:
 	var linked: Array = []
 	for e in events.slice(0, 6):
-		linked.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		linked.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 	notice_text.text = "[b]Time stopped because:[/b]\n" + "\n".join(linked)
 	notice.visible = true
 	refresh_top()
@@ -1162,7 +1235,7 @@ func show_setup(first: bool = false, on_cancel: Callable = Callable()) -> void:
 	tname.custom_minimum_size = Vector2(220, 0)
 	hb2.add_child(tname)
 	vb.add_child(hb2)
-	vb.add_child(_lbl("Time stops whenever the game is closed. Press Today any time to fast forward to your own date and clock, then run live.", 13, Color(0.7, 0.75, 0.8)))
+	vb.add_child(_lbl("Time stops whenever the game is closed. Press Today any time to fast forward to your own date and clock, then run live.", 13, LTPal.SUB))
 	var hb3: HBoxContainer = HBoxContainer.new()
 	hb3.alignment = BoxContainer.ALIGNMENT_END
 	hb3.add_child(_btn("Keep this town" if first else "Cancel", func():
@@ -1204,7 +1277,7 @@ func _welcome() -> void:
 		if LTLife.cid(w()) < 0:
 			show_life_pick()
 		else:
-			notice_text.text = "[b]Welcome back to %s.[/b]\nYou are %s. The My Life tab on the Dashboard has your work, money, home, people and goals." % [w().city["name"], w().full_name(LTLife.me(w()))]
+			notice_text.text = "[b]Welcome back to %s.[/b]\nYou are %s. My Life, under Me on the left rail, has your work, money, home, people and goals." % [w().city["name"], w().full_name(LTLife.me(w()))]
 			notice.visible = true
 		return
 	if LTMayorAI.is_on(w()):
@@ -1277,9 +1350,14 @@ func refresh_top() -> void:
 	else:
 		lbl_date.text = LTCalendar.text(ww.day)
 	var pop: int = ww.residents()
-	var appr: String = "approval %d%%" % int(LTCivic.approval(ww)) if ww.alive_count() > 0 else "no one to ask yet"
-	lbl_stats.text = "%s, %s | %d %s | %s | %s | %d shops" % [LTCalendar.season(ww.day), ww.weather, pop, "resident" if pop == 1 else "people", _money(ww.ledger.bal("city")), appr, ww.open_businesses().size() - ww.open_businesses("landlord").size()]
-	lbl_stats.tooltip_text = "Season and weather, people in town, city cash, approval of the city, Sim run businesses open"
+	var appr: String = "%d%% approval" % int(LTCivic.approval(ww)) if ww.alive_count() > 0 else "no one to ask yet"
+	chip_people.text = "%d %s" % [pop, "resident" if pop == 1 else "people"]
+	chip_cash.text = _money(ww.ledger.bal("city"))
+	chip_cash.tooltip_text = "The city's cash"
+	chip_appr.text = appr
+	var shops: int = ww.open_businesses().size() - ww.open_businesses("landlord").size()
+	lbl_stats.text = "%s, %s · %d %s" % [LTCalendar.season(ww.day), str(ww.weather).to_lower(), shops, "shop" if shops == 1 else "shops"]
+	lbl_stats.tooltip_text = "Season and weather, and Sim run businesses open"
 	for i in speed_btns.size():
 		(speed_btns[i] as Button).button_pressed = i == main.speed
 
@@ -1324,12 +1402,9 @@ func refresh_tab() -> void:
 ## A card: a rounded panel with a title, holding whatever is added to the box it returns.
 func _card(parent: Control, title: String, sub: String = "") -> VBoxContainer:
 	var pc: PanelContainer = PanelContainer.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("1b2230")
-	sb.border_color = Color("2a3446")
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(14)
+	var sb: StyleBoxFlat = LTPal.box(LTPal.CARD, 12, LTPal.CARD_LINE, 14)
+	# a card sits a little raised off the panel, like the keys
+	sb.border_width_bottom = 3
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(pc)
@@ -1337,9 +1412,9 @@ func _card(parent: Control, title: String, sub: String = "") -> VBoxContainer:
 	vb.add_theme_constant_override("separation", 6)
 	pc.add_child(vb)
 	if title != "":
-		vb.add_child(_lbl(title, 16, Color("e8edf4")))
+		vb.add_child(LTPal.heading(_lbl(title, 17, LTPal.TEXT), 17))
 	if sub != "":
-		vb.add_child(_lbl(sub, 13, Color("93a1b5")))
+		vb.add_child(_lbl(sub, 14, LTPal.SUB))
 	return vb
 
 
@@ -1371,35 +1446,35 @@ func _gov_card(parent: Control, ww: LTWorld) -> void:
 	var form: String = "Rule by decree since %s" % LTCalendar.short(int(gv["decree_day"])) if LTGov.by_decree(ww) else ("Elected mayor and town board" if bool(ww.city.get("elections", false)) else "Appointed for life: no elections")
 	var gc: VBoxContainer = _card(parent, "Town government", form)
 	if not bool(ww.city.get("incorporated", true)):
-		gc.add_child(_lbl("The county governs the settlement until it incorporates at %d residents." % LTFounder.INCORPORATE_AT, 13, Color("93a1b5")))
+		gc.add_child(_lbl("The county governs the settlement until it incorporates at %d residents." % LTFounder.INCORPORATE_AT, 13, LTPal.SUB))
 		return
 	var lim: int = int(gv["term_limit"])
-	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#93a1b5]%s[/color]" % [ww.player["name"], ("serves for life, no elections" if not bool(ww.city.get("elections", false)) else ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits")]))
+	gc.add_child(_rtl("[b]Mayor %s[/b]   [color=#6a5843]%s[/color]" % [ww.player["name"], ("serves for life, no elections" if not bool(ww.city.get("elections", false)) else ("term %d, charter allows %d in a row%s" % [maxi(1, int(gv["mayor_terms"]) + (0 if bool(ww.city.get("held_election", false)) else 1)), lim, "" if LTGov.can_run(ww) else ": cannot run again"]) if lim > 0 else "no term limits")]))
 	# the board
 	if not gv["board"].is_empty():
 		var names: Array = []
 		for st in gv["board"]:
-			names.append("%s [color=#93a1b5](to %s)[/color]" % [sim_link(int(st["cid"])), LTCalendar.short(int(st["ends"]))])
+			names.append("%s [color=#6a5843](to %s)[/color]" % [sim_link(int(st["cid"])), LTCalendar.short(int(st["ends"]))])
 		gc.add_child(_rtl("[b]Town board[/b]  " + ", ".join(names)))
 		if int(gv["board_next"]) >= 0:
-			gc.add_child(_lbl("Next board election %s. It votes on laws, bonds, city loans and the mayor's appointments." % LTCalendar.short(int(gv["board_next"])), 13, Color("93a1b5")))
+			gc.add_child(_lbl("Next board election %s. It votes on laws, bonds, city loans and the mayor's appointments." % LTCalendar.short(int(gv["board_next"])), 13, LTPal.SUB))
 		var vt: String = ""
 		for i in range(gv["votes"].size() - 1, maxi(-1, gv["votes"].size() - 6), -1):
 			var v: Dictionary = gv["votes"][i]
-			vt += "%s %s  %d to %d  [color=#93a1b5]%s[/color]\n" % ["[color=#0aac23]passed[/color]" if bool(v["passed"]) else "[color=#eb6263]failed[/color]", str(v["what"]), int(v["yes"]), int(v["no"]), LTCalendar.short(int(v["day"]))]
+			vt += "%s %s  %d to %d  [color=#6a5843]%s[/color]\n" % ["[color=#2f6b4f]passed[/color]" if bool(v["passed"]) else "[color=#b3261e]failed[/color]", str(v["what"]), int(v["yes"]), int(v["no"]), LTCalendar.short(int(v["day"]))]
 		if vt != "":
 			gc.add_child(_rtl(vt.strip_edges()))
 	elif bool(ww.city.get("elections", false)):
-		gc.add_child(_lbl("A town board of %d is elected once %d people live here (now %d)%s." % [LTGov.board_size(ww), LTGov.BOARD_AT, ww.residents(), ", election %s" % LTCalendar.short(int(gv["board_next"])) if int(gv["board_next"]) >= 0 else ""], 13, Color("93a1b5")))
+		gc.add_child(_lbl("A town board of %d is elected once %d people live here (now %d)%s." % [LTGov.board_size(ww), LTGov.BOARD_AT, ww.residents(), ", election %s" % LTCalendar.short(int(gv["board_next"])) if int(gv["board_next"]) >= 0 else ""], 13, LTPal.SUB))
 	# officials
-	gc.add_child(_lbl("Appointed officials", 14, Color("e8edf4")))
+	gc.add_child(_lbl("Appointed officials", 14, LTPal.TEXT))
 	for role in LTGov.ROLES:
 		var cfg: Dictionary = LTGov.ROLES[role]
 		var cid: int = int(gv["officials"].get(role, -1))
 		if cid >= 0:
-			gc.add_child(_rtl("%s: %s  [color=#93a1b5]%d%% qualified, %s[/color]" % [cfg["label"], sim_link(cid), int(LTGov.quality(ww.cit(cid), role) * 100.0), cfg["does"]]))
+			gc.add_child(_rtl("%s: %s  [color=#6a5843]%d%% qualified, %s[/color]" % [cfg["label"], sim_link(cid), int(LTGov.quality(ww.cit(cid), role) * 100.0), cfg["does"]]))
 		else:
-			gc.add_child(_rtl("%s: [color=#e8c35a]vacant[/color]  [color=#93a1b5]%s[/color]" % [cfg["label"], cfg["does"]]))
+			gc.add_child(_rtl("%s: [color=#8a5a1e]vacant[/color]  [color=#6a5843]%s[/color]" % [cfg["label"], cfg["does"]]))
 			if mine:
 				var hb: HBoxContainer = HBoxContainer.new()
 				gc.add_child(hb)
@@ -1447,7 +1522,7 @@ func _rail_card(parent: Control, ww: LTWorld) -> void:
 		return
 	var rc: VBoxContainer = _card(parent, "Railroad", "Owned by %s%s" % [rr["owner"], ", run by the %s" % LTRail.SHORT_LINE if str(rr["owner"]) != LTRail.RAILROAD else ""])
 	if not LTRail.has_line(ww):
-		rc.add_child(_lbl("The rails came up. Everything ships by truck.", 13, Color("93a1b5")))
+		rc.add_child(_lbl("The rails came up. Everything ships by truck.", 13, LTPal.SUB))
 		return
 	var pax: String
 	if LTRail.passenger_service(ww):
@@ -1461,9 +1536,9 @@ func _rail_card(parent: Control, ww: LTWorld) -> void:
 		rc.add_child(_btn("Ask the passenger trains to stop here", func():
 			show_toast(str(main.act({"kind": "rail_stop"})["message"]))
 			_tab_mayor(), "They answer in about 90 days, on expected riders: townspeople and visitors."))
-	rc.add_child(_rtl("%s.\n[color=#93a1b5]Cars last year:[/color] %d   [color=#93a1b5]Town shippers would load:[/color] about %d a year" % ["A light branch line" if bool(rr["branch"]) else "A busy main line", int(rr["cars_last"]) if int(rr["cars_last"]) > 0 else int(rr["base_cars"]), int(LTRail.expected_cars(ww))]))
+	rc.add_child(_rtl("%s.\n[color=#6a5843]Cars last year:[/color] %d   [color=#6a5843]Town shippers would load:[/color] about %d a year" % ["A light branch line" if bool(rr["branch"]) else "A busy main line", int(rr["cars_last"]) if int(rr["cars_last"]) > 0 else int(rr["base_cars"]), int(LTRail.expected_cars(ww))]))
 	if int(rr["abandon_day"]) >= 0:
-		rc.add_child(_rtl("[color=#eb6263][b]The railroad has filed to abandon this line.[/b][/color] The rails come up %s unless the state buys it." % LTCalendar.short(int(rr["abandon_day"]))))
+		rc.add_child(_rtl("[color=#b3261e][b]The railroad has filed to abandon this line.[/b][/color] The rails come up %s unless the state buys it." % LTCalendar.short(int(rr["abandon_day"]))))
 		if mine and rr["state_request"].is_empty():
 			rc.add_child(_btn("Ask the state to buy the line", func():
 				show_toast(str(main.act({"kind": "rail_state"})["message"]))
@@ -1477,7 +1552,7 @@ func _rail_card(parent: Control, ww: LTWorld) -> void:
 	]
 	var st: String = ""
 	for s2 in steps:
-		st += "%s %s\n" % ["[color=#0aac23]●[/color]" if bool(s2[1]) else "[color=#4a5568]○[/color]", s2[0]]
+		st += "%s %s\n" % ["[color=#2f6b4f]●[/color]" if bool(s2[1]) else "[color=#b8a888]○[/color]", s2[0]]
 	rc.add_child(_rtl(st.strip_edges()))
 	if mine and LTRail.has_line(ww) and not LTRail.has_depot(ww):
 		if str(rr["agreement"]) != "signed" and rr["request"].is_empty() and bool(ww.city.get("incorporated", true)):
@@ -1527,10 +1602,10 @@ func _tab_mayor() -> void:
 	var you: VBoxContainer = _card(row, "You")
 	var where: String = "the mayor's house" if int(pl.get("home_lot", -1)) >= 0 else "a camper by the county road"
 	you.add_child(_rtl("[b]%s[/b] (%s), %d, from %s.\nMayor of %s, living in %s." % [pl["name"], {"they": "they/them", "he": "he/him", "she": "she/her"}.get(str(pl.get("pronouns", "they")), "they/them"), ww.player_age(), pl.get("hometown", "somewhere"), ww.city["name"], where]))
-	you.add_child(_rtl("[color=#93a1b5]Game:[/color] %s, %s.%s" % ["founded from nothing" if str(ww.mode.get("start", "")) == "founder" else "Prairie Hollow", "elected mayor" if bool(ww.city.get("elections", false)) else "permanent mayor", "" if bool(ww.city.get("incorporated", true)) else " Not incorporated yet: %d of %d residents. The county taxes and serves the settlement until then." % [ww.residents(), LTFounder.INCORPORATE_AT]]))
+	you.add_child(_rtl("[color=#6a5843]Game:[/color] %s, %s.%s" % ["founded from nothing" if str(ww.mode.get("start", "")) == "founder" else "Prairie Hollow", "elected mayor" if bool(ww.city.get("elections", false)) else "permanent mayor", "" if bool(ww.city.get("incorporated", true)) else " Not incorporated yet: %d of %d residents. The county taxes and serves the settlement until then." % [ww.residents(), LTFounder.INCORPORATE_AT]]))
 	you.add_child(_btn("Edit your profile", func(): show_profile(), "Your name, pronouns, age, hometown, color, and the town's name."))
 	if bool(ww.mode.get("autonomous", false)):
-		you.add_child(_rtl("[color=#e8c35a]Sim mayor[/color] [b]%s[/b], %d, from %s: %s. [color=#93a1b5]Mayor seed[/color] [b]%d[/b]. %s" % [pl["name"], int(pl.get("age", 40)), pl.get("hometown", ""), LTMayorAI.describe(pl), int(pl.get("mayor_seed", 0)), "[color=#e88a5a]You have taken over. Hand it back from the Menu.[/color]" if bool(pl.get("player_took_over", false)) else "Every decision is in the town history. Take over from the Menu."]))
+		you.add_child(_rtl("[color=#8a5a1e]Sim mayor[/color] [b]%s[/b], %d, from %s: %s. [color=#6a5843]Mayor seed[/color] [b]%d[/b]. %s" % [pl["name"], int(pl.get("age", 40)), pl.get("hometown", ""), LTMayorAI.describe(pl), int(pl.get("mayor_seed", 0)), "[color=#a8541f]You have taken over. Hand it back from the Menu.[/color]" if bool(pl.get("player_took_over", false)) else "Every decision is in the town history. Take over from the Menu."]))
 	# elections
 	var el: VBoxContainer = _card(row, "Elections")
 	if bool(ww.city.get("elections", false)) and not bool(ww.city.get("incorporated", true)):
@@ -1542,12 +1617,12 @@ func _tab_mayor() -> void:
 		if not ch.is_empty() and ww.is_present(ch):
 			el.add_child(_rtl("Running against you: %s, promising %s." % [sim_link(int(ch["id"])), ww.city["platform"]]))
 		else:
-			el.add_child(_lbl("No challenger yet. One steps up when people have real grievances.", 13, Color("93a1b5")))
-		el.add_child(_lbl("Approval above 50 usually wins. It moves with happiness, trust in the city and how petitions are answered.", 13, Color("93a1b5")))
+			el.add_child(_lbl("No challenger yet. One steps up when people have real grievances.", 13, LTPal.SUB))
+		el.add_child(_lbl("Approval above 50 usually wins. It moves with happiness, trust in the city and how petitions are answered.", 13, LTPal.SUB))
 	else:
-		el.add_child(_lbl("You are mayor for as long as you like. Elections can be turned on when starting a new town.", 13, Color("93a1b5")))
+		el.add_child(_lbl("You are mayor for as long as you like. Elections can be turned on when starting a new town.", 13, LTPal.SUB))
 	if bool(ww.city.get("player_out", false)) or not bool(ww.city.get("mayor_in_office", true)):
-		el.add_child(_rtl("[color=#ef6b5b][b]You are out of office.[/b] %s is mayor now and runs the town. You can keep watching, or start a new town.[/color]" % ww.player["name"]))
+		el.add_child(_rtl("[color=#b3261e][b]You are out of office.[/b] %s is mayor now and runs the town. You can keep watching, or start a new town.[/color]" % ww.player["name"]))
 	_gov_card(row, ww)
 	_rail_card(row, ww)
 	# milestones
@@ -1555,7 +1630,7 @@ func _tab_mayor() -> void:
 	var mg: GridContainer = _cols(mc, 2 if wide else 1)
 	for m in ms:
 		var ok: bool = got.has(m[0])
-		mg.add_child(_rtl("%s %s%s" % ["[color=#0aac23]●[/color]" if ok else "[color=#4a5568]○[/color]", m[1], "  [color=#93a1b5]%s[/color]" % LTCalendar.short(int(got[m[0]])) if ok else ""]))
+		mg.add_child(_rtl("%s %s%s" % ["[color=#2f6b4f]●[/color]" if ok else "[color=#b8a888]○[/color]", m[1], "  [color=#6a5843]%s[/color]" % LTCalendar.short(int(got[m[0]])) if ok else ""]))
 	# the land
 	var tt: Dictionary = LTTerrain.t(ww)
 	if not tt.is_empty():
@@ -1571,12 +1646,12 @@ func _tab_mayor() -> void:
 		for k in [["forest", "no forest"], ["mountain", "no mountain"], ["lake", "no lake"], ["rail", "no railroad"]]:
 			if not LTTerrain.has(ww, k[0]):
 				missing.append(k[1])
-		land.add_child(_rtl("%s.%s\n[color=#93a1b5]Map seed[/color] [b]%d[/b]: type it in New town to play this map again." % [LTHomes._join(feats) if not feats.is_empty() else "Open prairie in every direction", (" This map has %s, so it plays harder." % LTHomes._join(missing)) if not missing.is_empty() else "", int(tt["seed"])]))
+		land.add_child(_rtl("%s.%s\n[color=#6a5843]Map seed[/color] [b]%d[/b]: type it in New town to play this map again." % [LTHomes._join(feats) if not feats.is_empty() else "Open prairie in every direction", (" This map has %s, so it plays harder." % LTHomes._join(missing)) if not missing.is_empty() else "", int(tt["seed"])]))
 		var named: Array = []
 		for m in LTTerrain.landmarks(ww):
 			if ["farmstead", "elevator", "church", "schoolhouse"].has(str(m["kind"])):
 				named.append(str(m["name"]))
-		var rail: String = "[color=#93a1b5]Railroad:[/color] %s" % ("the old grade is a trail now; the rails came up." if not LTRail.has_line(ww) else "%s line. %s " % [LTRail.operator(ww), LTRail.next_step(ww)])
+		var rail: String = "[color=#6a5843]Railroad:[/color] %s" % ("the old grade is a trail now; the rails came up." if not LTRail.has_line(ww) else "%s line. %s " % [LTRail.operator(ww), LTRail.next_step(ww)])
 		var spurs: Array = []
 		for b in ww.businesses:
 			if bool(b.get("rail_spur", false)) and str(b["status"]) == "open":
@@ -1585,7 +1660,7 @@ func _tab_mayor() -> void:
 			rail += ("Spurs: %s." % ", ".join(spurs)) if not spurs.is_empty() else "No business has its own spur yet."
 		land.add_child(_rtl(rail))
 		if not named.is_empty():
-			land.add_child(_rtl("[color=#93a1b5]Here before the town:[/color] %s, the railroad and the power line along the county road, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
+			land.add_child(_rtl("[color=#6a5843]Here before the town:[/color] %s, the railroad and the power line along the county road, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
 
 
 # ================================================================ Budget
@@ -1601,7 +1676,7 @@ func _tab_budget() -> void:
 	var cash: Callable = func(v): return _short_money(int(v))
 	var bm: Array = ww.city["budget_months"]
 	box.add_child(_h("City budget"))
-	box.add_child(_lbl("Credit standing %s. Hover the charts to read any month." % LTFinance.city_credit_rating(ww), 13, Color("93a1b5")))
+	box.add_child(_lbl("Credit standing %s. Hover the charts to read any month." % LTFinance.city_credit_rating(ww), 13, LTPal.SUB))
 	var inc: Array = []
 	var spd: Array = []
 	var net: Array = []
@@ -1662,7 +1737,7 @@ func _tab_budget() -> void:
 		var got_y: int = int(ins.get(str(tx[1]), 0))
 		var card: VBoxContainer = _card(tg, "", "")
 		card.add_child(_law_row(str(tx[0])))
-		card.add_child(_lbl("Brought in over the last 12 months: %s" % _money(got_y), 13, Color("93a1b5")))
+		card.add_child(_lbl("Brought in over the last 12 months: %s" % _money(got_y), 13, LTPal.SUB))
 	# borrowing and bonds, with the payment shown before you commit
 	box.add_child(_h("Borrowing"))
 	var bg: GridContainer = _cols(box, 2 if wide else 1)
@@ -1675,7 +1750,7 @@ func _tab_budget() -> void:
 	amt.value = 100000
 	amt.prefix = "$"
 	loan.add_child(amt)
-	var loan_note: Label = _lbl("", 13, Color("93a1b5"))
+	var loan_note: Label = _lbl("", 13, LTPal.SUB)
 	loan_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loan.add_child(loan_note)
 	var loan_rate: float = 0.045 + (0.0 if rating == "A" else 0.015) + float(ww.bank["tightness"]) * 0.02
@@ -1695,7 +1770,7 @@ func _tab_budget() -> void:
 	bamt.value = 250000
 	bamt.prefix = "$"
 	bond.add_child(bamt)
-	var bond_note: Label = _lbl("", 13, Color("93a1b5"))
+	var bond_note: Label = _lbl("", 13, LTPal.SUB)
 	bond_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bond.add_child(bond_note)
 	var bond_rate: float = 0.038 + (0.0 if rating == "A" else 0.012) + (1.0 - LTRegion.index(ww)) * 0.02
@@ -1733,10 +1808,10 @@ func _tab_laws() -> void:
 	var ww: LTWorld = w()
 	var wide: bool = left_w >= 900
 	box.add_child(_h("Laws"))
-	box.add_child(_lbl("A law changes the numbers Sims and businesses decide with. It never sets an outcome. Move a slider to see the estimate before you pass it. Taxes are on the Budget tab.", 13, Color("93a1b5")))
+	box.add_child(_lbl("A law changes the numbers Sims and businesses decide with. It never sets an outcome. Move a slider to see the estimate before you pass it. Taxes are on the Budget tab.", 13, LTPal.SUB))
 	for g in LAW_GROUPS:
 		box.add_child(_h(str(g[0])))
-		box.add_child(_lbl(str(g[1]), 13, Color("93a1b5")))
+		box.add_child(_lbl(str(g[1]), 13, LTPal.SUB))
 		var grid: GridContainer = _cols(box, 2 if wide else 1)
 		for key in g[2]:
 			if not LTCivic.LAWS.has(key):
@@ -1748,15 +1823,15 @@ func _tab_laws() -> void:
 				var e: Dictionary = ww.laws_log[i]
 				if str(e["law"]) == str(key):
 					var tr: String = str(e["tracked"][e["tracked"].size() - 1]) if not e["tracked"].is_empty() else "tracking starts after a month"
-					card.add_child(_rtl("[color=#93a1b5]Changed %s from %s. Since then: %s[/color]" % [LTCalendar.short(int(e["day"])), LTCivic.law_text(str(key), float(e["old"])), tr]))
+					card.add_child(_rtl("[color=#6a5843]Changed %s from %s. Since then: %s[/color]" % [LTCalendar.short(int(e["day"])), LTCivic.law_text(str(key), float(e["old"])), tr]))
 					break
 	box.add_child(_h("Every law passed: estimate against what happened"))
 	if ww.laws_log.is_empty():
-		box.add_child(_lbl("No laws changed yet.", 14, Color("93a1b5")))
+		box.add_child(_lbl("No laws changed yet.", 14, LTPal.SUB))
 	for i in range(ww.laws_log.size() - 1, -1, -1):
 		var e2: Dictionary = ww.laws_log[i]
 		var lc: VBoxContainer = _card(box, "%s, %s" % [e2["label"], LTCalendar.short(int(e2["day"]))], "%s to %s" % [LTCivic.law_text(str(e2["law"]), float(e2["old"])), LTCivic.law_text(str(e2["law"]), float(e2["new"]))])
-		lc.add_child(_rtl("[color=#c8d3a0]Estimate:[/color] %s\n[color=#a8c8e8]Tracked:[/color] %s" % [e2["estimate"]["hits"], "\n".join(e2["tracked"]) if not e2["tracked"].is_empty() else "Tracking starts after a month."]))
+		lc.add_child(_rtl("[color=#6f6326]Estimate:[/color] %s\n[color=#2f5f8a]Tracked:[/color] %s" % [e2["estimate"]["hits"], "\n".join(e2["tracked"]) if not e2["tracked"].is_empty() else "Tracking starts after a month."]))
 
 
 # ================================================================ Contractors (on Projects)
@@ -1764,7 +1839,7 @@ func _tab_laws() -> void:
 func _contractor_cards(box: VBoxContainer) -> void:
 	var ww: LTWorld = w()
 	box.add_child(_h("Contractors"))
-	box.add_child(_lbl("The firms that bid on city work. Their record follows them from job to job.", 13, Color("93a1b5")))
+	box.add_child(_lbl("The firms that bid on city work. Their record follows them from job to job.", 13, LTPal.SUB))
 	var grid: GridContainer = _cols(box, 3 if left_w >= 1150 else (2 if left_w >= 900 else 1))
 	for co in ww.companies:
 		var g: String = LTProjects._grade(LTProjects._avg(co["quality_hist"]))
@@ -1877,7 +1952,7 @@ func _law_row(key: String) -> VBoxContainer:
 		pass_b.disabled = not changed
 		if changed:
 			var e: Dictionary = LTCivic.law_estimate(w(), key, v)
-			est_l.text = "[color=#c8d3a0]Estimate if passed:[/color] %s" % e["hits"]
+			est_l.text = "[color=#6f6326]Estimate if passed:[/color] %s" % e["hits"]
 		else:
 			est_l.text = "")
 	hb2.add_child(sl)
@@ -2003,7 +2078,7 @@ func _civic_record(lot_id: int) -> void:
 			for i in n:
 				labels.append(("%d month%s ago" % [n - 1 - i, "" if n - 1 - i == 1 else "s"]) if i < n - 1 else "Last month")
 			ch.as_line(str(lr[0]), lr[1], labels, lr[2], DashScript.SERIES[int(lr[3])])
-	var t: String = "\n[b]PUBLIC RECORD[/b]\n[color=#93a1b5]A city building: its records are open to every resident.[/color]\n"
+	var t: String = "\n[b]PUBLIC RECORD[/b]\n[color=#6a5843]A city building: its records are open to every resident.[/color]\n"
 	t += "Opened %s. Condition %d of 100.\n" % [LTCalendar.short(int(rp["opened"])), int(rp["condition"])]
 	if rp.has("builder"):
 		t += "Built by %s for %s under [url=proj:%d]a public contract[/url]%s.\n" % [rp["builder"], _money(int(rp["contract_price"])), int(rp["project_id"]), (", finished %s" % LTCalendar.short(int(rp["built_on"]))) if int(rp.get("built_on", -1)) >= 0 else ""]
@@ -2016,7 +2091,7 @@ func _civic_record(lot_id: int) -> void:
 	if (rp["staff"] as Array).is_empty():
 		t += "None: the town contracts the work out.\n"
 	for st in rp["staff"]:
-		var who: String = sim_link(int(st["holder"])) if int(st["holder"]) >= 0 else "[color=#93a1b5]open position[/color]"
+		var who: String = sim_link(int(st["holder"])) if int(st["holder"]) >= 0 else "[color=#6a5843]open position[/color]"
 		t += "- %s: %s, %s a day (%s a year)\n" % [str(st["title"]).capitalize(), who, _money(int(st["wage"])), _money(int(st["wage"]) * 5 * 52)]
 	var fees: Array = rp["fees_hist"]
 	if not fees.is_empty() and int(fees[-1]) > 0:
@@ -2037,7 +2112,7 @@ func _apt_plans(l: Dictionary, spec: Dictionary, title: String) -> void:
 			var ad: Array = ww.household_adults(hh)
 			who = "  %s household of %d" % [sim_link(int(ad[0]["id"])) if not ad.is_empty() else "a", ww.household_members(hh).size()]
 		elif i < l["units"].size():
-			who = "  [color=#93a1b5]empty[/color]"
+			who = "  [color=#6a5843]empty[/color]"
 		t += "Apt %d: %s, %d sq ft, %s bath%s, %s a month%s%s\n" % [i + 1, str(LTApartments.TYPES[str(u["type"])]["label"]).to_lower(), int(u["sqft"]), str(u["baths"]).trim_suffix(".0"), "" if float(u["baths"]) == 1.0 else "s", _money(int(u["rent"])), ", accessible" if bool(spec.get("accessible", false)) and i < int(ceil(float(spec["units"].size()) / float(maxi(1, int(spec["stories"]))))) else "", who]
 	t += "\n[b]Cost to build[/b]\n"
 	for ln in LTApartments.price_list(spec):
@@ -2083,7 +2158,7 @@ func _biz_plans(l: Dictionary, plan: Dictionary, title: String) -> void:
 	if not code.is_empty():
 		t += "\n[b]Built to code[/b]\n"
 		for c in code:
-			t += "[color=#0aac23]✓[/color] %s  [color=#93a1b5](%s)[/color]\n" % [c[0], c[1]]
+			t += "[color=#2f6b4f]✓[/color] %s  [color=#6a5843](%s)[/color]\n" % [c[0], c[1]]
 	if not plan.get("why", []).is_empty():
 		t += "\n[b]Why the owner built it this way[/b]\n"
 		for y in plan["why"]:
@@ -2118,17 +2193,17 @@ func _tab_requests() -> void:
 	var vars: Array = LTHomes.pending_variances(ww)
 	if not vars.is_empty():
 		box.add_child(_h("Zoning variances"))
-		box.add_child(_lbl("A family wants to build something the zoning rules do not allow. Ordinary permits that meet the code are issued by the building inspector; only exceptions come to you. Unanswered requests lapse after 60 days.", 13, Color(0.7, 0.75, 0.8)))
+		box.add_child(_lbl("A family wants to build something the zoning rules do not allow. Ordinary permits that meet the code are issued by the building inspector; only exceptions come to you. Unanswered requests lapse after 60 days.", 13, LTPal.SUB))
 		for v in vars:
 			box.add_child(_variance_card(v))
 	var plats: Array = LTLand.pending_plats(ww)
 	if not plats.is_empty():
 		box.add_child(_h("Lot splits"))
-		box.add_child(_lbl("An owner wants to split a lot to make a new building lot. Splits need the mayor's approval; combining lots an owner already holds is filed by the county without you. Unanswered requests lapse after 60 days.", 13, Color(0.7, 0.75, 0.8)))
+		box.add_child(_lbl("An owner wants to split a lot to make a new building lot. Splits need the mayor's approval; combining lots an owner already holds is filed by the county without you. Unanswered requests lapse after 60 days.", 13, LTPal.SUB))
 		for p in plats:
 			box.add_child(_plat_card(p))
 	box.add_child(_h("Requests from citizens"))
-	box.add_child(_lbl("Petitions come from real needs Sims feel. They gather signatures over time. Answer them here.", 13, Color(0.7, 0.75, 0.8)))
+	box.add_child(_lbl("Petitions come from real needs Sims feel. They gather signatures over time. Answer them here.", 13, LTPal.SUB))
 	var sort: OptionButton = OptionButton.new()
 	for s in ["Sort by need strength", "Sort by signatures", "Sort by cost", "Newest first"]:
 		sort.add_item(s)
@@ -2170,12 +2245,12 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
 	var ready: bool = str(p["status"]) == "submitted"
-	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#9fb0c0](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
+	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#6a5843](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
 	t += "%s\nStarted by %s on %s. %s. Rough cost: %s." % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), _pet_site(p), _money(LTCivic.petition_cost_estimate(ww, p))]
 	for o in p["offers"]:
 		t += "\nOffer: " + str(o["text"])
 	for o in p["outcome"]:
-		t += "\n[color=#b8c8a0]%s[/color]" % o
+		t += "\n[color=#6f6326]%s[/color]" % o
 	vb.add_child(_rtl(t))
 	if actions:
 		var hb: HFlowContainer = HFlowContainer.new()
@@ -2231,7 +2306,7 @@ func _tab_projects() -> void:
 	_clear(box)
 	var ww: LTWorld = w()
 	box.add_child(_h("Public projects"))
-	box.add_child(_lbl("The city never builds. Define a project and a budget ceiling, put it out to bid, then pick a contractor. Cheapest is a choice, not the default.", 13, Color(0.7, 0.75, 0.8)))
+	box.add_child(_lbl("The city never builds. Define a project and a budget ceiling, put it out to bid, then pick a contractor. Cheapest is a choice, not the default.", 13, LTPal.SUB))
 	var types: OptionButton = OptionButton.new()
 	var tlist: Array = ["road_repair", "road_patch", "school", "school_small", "clinic", "clinic_small", "city_hall", "city_hall_small", "park"]
 	if int(ww.player.get("home_lot", -1)) < 0:
@@ -2298,11 +2373,11 @@ func _tab_projects() -> void:
 			box.add_child(_project_card(p))
 			mine += 1
 	if mine == 0:
-		box.add_child(_lbl("None yet. Draw a road or draft a project above. Nothing goes out to bid until you press Go live.", 13, Color(0.7, 0.75, 0.8)))
+		box.add_child(_lbl("None yet. Draw a road or draft a project above. Nothing goes out to bid until you press Go live.", 13, LTPal.SUB))
 	var priv: Array = plist.filter(func(p): return bool(p["private"]))
 	if not priv.is_empty():
 		box.add_child(_h("Private builds"))
-		box.add_child(_lbl("Settlers and developers hiring their own builders. Not your contracts: you only see them.", 13, Color(0.7, 0.75, 0.8)))
+		box.add_child(_lbl("Settlers and developers hiring their own builders. Not your contracts: you only see them.", 13, LTPal.SUB))
 		for p in priv:
 			box.add_child(_project_card(p))
 	_contractor_cards(tab_boxes["Projects"])
@@ -2311,10 +2386,10 @@ func _tab_projects() -> void:
 func _project_card(p: Dictionary) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
-	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#9fb0c0]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
-	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#e8c35a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
+	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#6a5843]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
+	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#8a5a1e]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
 	if p.has("spec") and not bool(p["private"]):
-		t += "\n[color=#9fb0c0]Terms: %s.[/color]" % LTProjects.spec_text(p)
+		t += "\n[color=#6a5843]Terms: %s.[/color]" % LTProjects.spec_text(p)
 	match str(p["status"]):
 		"building":
 			var stg: String = str(p["stage"]) if str(p["stage"]) != "" else LTProjects._stage_name(str(p["ptype"]), float(p["progress"]))
@@ -2384,11 +2459,11 @@ func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
 			tags.append("fastest")
 		if i == best:
 			tags.append("best record")
-		var t: String = "[b]%s[/b]\n[color=#9fb0c0]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
+		var t: String = "[b]%s[/b]\n[color=#6a5843]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
 		if not tags.is_empty():
 			t += "[color=#2f6b2a][b]%s[/b][/color]\n" % ", ".join(tags).capitalize()
 		t += "\n[font_size=20][b]%s[/b][/font_size]%s\n" % [_money(int(b["price"])), "  [color=#a02818]over the ceiling[/color]" if over else ""]
-		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#9fb0c0]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
+		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#6a5843]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
 		cv.add_child(_rtl(t))
 		var pid: int = int(p["id"])
 		var bi: int = i
@@ -2646,7 +2721,7 @@ func _people_list() -> void:
 		var extra: String = ""
 		if so >= 4:
 			extra = " %s." % _money(ww.cash(c))
-		lines.append("%s%s, %d, %s.%s %s" % ["[color=#ffd75a]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), ww.age_years(c), pr[1], extra, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
+		lines.append("%s%s, %d, %s.%s %s" % ["[color=#8a5a1e]*[/color] " if ww.watch_list.has(int(c["id"])) else "", sim_link(int(c["id"])), ww.age_years(c), pr[1], extra, "" if present else ("died" if not bool(c["alive"]) else "moved away")])
 		if lines.size() >= 300:
 			break
 	list_box.add_child(_rtl("%d of %d shown\n" % [lines.size(), pick.size()] + "\n".join(lines)))
@@ -2679,7 +2754,7 @@ func _tab_business() -> void:
 	var ww: LTWorld = w()
 	var wide: bool = left_w >= 900
 	box.add_child(_h("Businesses"))
-	box.add_child(_lbl("Every business here was started by a Sim. You cannot place, run or close one. Tap a card for everything about it.", 13, Color("93a1b5")))
+	box.add_child(_lbl("Every business here was started by a Sim. You cannot place, run or close one. Tap a card for everything about it.", 13, LTPal.SUB))
 	# the totals
 	var open_n: int = 0
 	var rev: Array = [0, 0]
@@ -2764,7 +2839,7 @@ func _tab_business() -> void:
 		3:
 			list.sort_custom(func(x, y): return str(x["name"]) < str(y["name"]))
 	if list.is_empty():
-		box.add_child(_lbl({"open": "No businesses open yet.", "building": "Nothing being built.", "closed": "None have closed.", "all": "No businesses yet."}[biz_filter], 14, Color("93a1b5")))
+		box.add_child(_lbl({"open": "No businesses open yet.", "building": "Nothing being built.", "closed": "None have closed.", "all": "No businesses yet."}[biz_filter], 14, LTPal.SUB))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3 if left_w >= 1150 else (2 if wide else 1)
 	grid.add_theme_constant_override("h_separation", 8)
@@ -2789,7 +2864,7 @@ func _tab_city() -> void:
 	var s: Dictionary = ww.snapshot()
 	var c: Dictionary = ww.counters
 	box.add_child(_h("Town overview"))
-	box.add_child(_lbl("%s. Hover a chart to read any month." % LTCalendar.text(ww.day), 13, Color("93a1b5")))
+	box.add_child(_lbl("%s. Hover a chart to read any month." % LTCalendar.text(ww.day), 13, LTPal.SUB))
 	var waiting: int = LTFounder.waiting(ww)
 	var free_homes: int = LTPeople.vacancy_count(ww)
 	var free_lots: int = 0
@@ -2808,7 +2883,7 @@ func _tab_city() -> void:
 		var mo: float = float(lm.get("months", 0.0))
 		var pace: String = ("About %.1f months of house lots left at the pace they sell." % mo) if mo < 60.0 else "Lots are selling slowly."
 		wcard.add_child(_rtl("Land market: city lots sell for [b]%d%%[/b] of their appraised value, %s over the past year. %s" % [int(round(LTLand.land_index(ww) * 100.0)), trend, pace]))
-	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#ef6b5b]" if waiting > 0 else "[color=#e8edf4]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
+	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#b3261e]" if waiting > 0 else "[color=#2a2119]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
 	var extra: int = 1 if not ww.player.is_empty() else 0
@@ -2979,12 +3054,12 @@ func _charities(box: VBoxContainer) -> void:
 		var recent: Array = []
 		for j in range(f["log"].size() - 1, maxi(-1, f["log"].size() - 7), -1):
 			var e: Dictionary = f["log"][j]
-			recent.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+			recent.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
 		cb.add_child(_rtl("\n".join(lines) + "\n" + "\n".join(recent)))
 		if mine and open and str(f["status"]) != "revoked":
 			var hb: HBoxContainer = HBoxContainer.new()
 			hb.add_theme_constant_override("separation", 8)
-			hb.add_child(_lbl("Give city money:", 14, Color("93a1b5")))
+			hb.add_child(_lbl("Give city money:", 14, LTPal.SUB))
 			for amt in [1000, 5000, 10000]:
 				var fid: int = int(f["id"])
 				var cents: int = LTMoney.dollars(float(amt))
@@ -3206,7 +3281,7 @@ func _tab_chronicle() -> void:
 		var e: Dictionary = ww.chronicle[i]
 		if want != "all" and str(e["kind"]) != want:
 			continue
-		lines.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		lines.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 		if lines.size() >= 250:
 			break
 	box.add_child(_rtl("\n".join(lines)))
@@ -3393,13 +3468,13 @@ func _landmark_text(id: int) -> String:
 	var lr: Dictionary = LTLore.landmark(w(), id)
 	if lr.is_empty():
 		return "Nothing is known about this place."
-	var t: String = "[font_size=22][b]%s[/b][/font_size]\n[color=#e8c35a]%s[/color]\n\n" % [lr["title"], lr["status"]]
+	var t: String = "[font_size=22][b]%s[/b][/font_size]\n[color=#8a5a1e]%s[/color]\n\n" % [lr["title"], lr["status"]]
 	for f in lr["facts"]:
-		t += "[color=#93a1b5]%s[/color]  %s\n" % [f[0], f[1]]
+		t += "[color=#6a5843]%s[/color]  %s\n" % [f[0], f[1]]
 	t += "\n[b]Its story[/b]\n"
 	for line in lr["story"]:
 		t += "%s\n\n" % line
-	t += "[color=#93a1b5]Every town's countryside has its own history. A new game tells new stories.[/color]"
+	t += "[color=#6a5843]Every town's countryside has its own history. A new game tells new stories.[/color]"
 	return t
 
 
@@ -3409,13 +3484,13 @@ func _animal_text(id: int) -> String:
 	var a: Dictionary = LTLore.animal(w(), kind, id, main.hour)
 	if a.is_empty():
 		return "It ran off."
-	var hc: String = "#0aac23" if int(a["health"]) >= 70 else ("#d28e05" if int(a["health"]) >= 50 else "#eb6263")
+	var hc: String = "#2f6b4f" if int(a["health"]) >= 70 else ("#d28e05" if int(a["health"]) >= 50 else "#b3261e")
 	var t: String = "[font_size=22][b]%s[/b][/font_size]\n\n" % a["title"]
 	for f in a["facts"]:
 		var v: String = str(f[1])
 		if str(f[0]) == "Health":
 			v = "[color=%s]%s[/color]" % [hc, v]
-		t += "[color=#93a1b5]%s[/color]  %s\n" % [f[0], v]
+		t += "[color=#6a5843]%s[/color]  %s\n" % [f[0], v]
 	t += "\n%s" % a["note"]
 	return t
 
@@ -3563,7 +3638,7 @@ func _sim_text(id: int) -> String:
 	t += "Trust in the city: %d.\n" % int(c["trust_city"])
 	var notes: Array = []
 	if LTJustice.in_jail(ww, c):
-		notes.append("[color=#ef6b5b]In the county jail until %s.[/color]" % LTCalendar.short(int(c["jail_until"])))
+		notes.append("[color=#b3261e]In the county jail until %s.[/color]" % LTCalendar.short(int(c["jail_until"])))
 	elif int(c.get("probation_until", -1)) > ww.day:
 		notes.append("On probation until %s." % LTCalendar.short(int(c["probation_until"])))
 	var rec: Array = []
@@ -3606,7 +3681,7 @@ func _sim_text(id: int) -> String:
 	else:
 		t += ", ".join(tp) + "\n"
 		if tp.size() < LTPeople.TRAIT_KEYS.size():
-			t += "[color=#93a1b5]%d more still to find out, as you grow and choose.[/color]\n" % (LTPeople.TRAIT_KEYS.size() - tp.size())
+			t += "[color=#6a5843]%d more still to find out, as you grow and choose.[/color]\n" % (LTPeople.TRAIT_KEYS.size() - tp.size())
 	var sk: Array = LTPeople.SKILL_KEYS.duplicate()
 	sk.sort_custom(func(a, b): return float(c["skills"][a]) > float(c["skills"][b]))
 	var sp: Array = []
@@ -3624,7 +3699,7 @@ func _sim_text(id: int) -> String:
 	var hist: Array = c["history"]
 	for i in range(hist.size() - 1, maxi(-1, hist.size() - 61), -1):
 		var e2: Dictionary = hist[i]
-		t += "[color=#9fb0c0]%s[/color] %s%s%s\n" % [LTCalendar.short(maxi(1, int(e2["day"]))), "" if bool(e2["major"]) else "[color=#aab4bf]", e2["text"], "" if bool(e2["major"]) else "[/color]"]
+		t += "[color=#6a5843]%s[/color] %s%s%s\n" % [LTCalendar.short(maxi(1, int(e2["day"]))), "" if bool(e2["major"]) else "[color=#8a7a63]", e2["text"], "" if bool(e2["major"]) else "[/color]"]
 	return t
 
 
@@ -3658,7 +3733,7 @@ func _biz_text(id: int) -> String:
 	elif str(b["type"]) == "construction":
 		t += "Public jobs done %d. Crew quality %d.\n" % [b["jobs_done"], int(float(b["crew_quality"]) * 100.0)]
 	if bool(b.get("unlicensed", false)):
-		t += "[color=#ef6b5b]Running without a business license.[/color]\n"
+		t += "[color=#b3261e]Running without a business license.[/color]\n"
 	if float(b.get("pollution", 0.0)) > 0.05:
 		t += "Pollution reaching nearby homes: %.2f.\n" % float(b["pollution"])
 	if str(b["type"]) == "bank":
@@ -3681,7 +3756,7 @@ func _biz_text(id: int) -> String:
 	t += "\n[b]History, newest first[/b]\n"
 	var hist: Array = b["history"]
 	for i in range(hist.size() - 1, maxi(-1, hist.size() - 41), -1):
-		t += "[color=#9fb0c0]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(hist[i]["day"]))), hist[i]["text"]]
+		t += "[color=#6a5843]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(hist[i]["day"]))), hist[i]["text"]]
 	return t
 
 
@@ -3776,7 +3851,7 @@ func _proj_text(id: int) -> String:
 		t += "Quality %d of 100. Warranty until %s.\n" % [int(float(p["quality"]) * 100.0), LTCalendar.short(int(p["warranty_until"]))]
 	t += "\n[b]Paper trail[/b]\n"
 	for e in p["events"]:
-		t += "[color=#9fb0c0]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(e["day"]))), e["text"]]
+		t += "[color=#6a5843]%s[/color] %s\n" % [LTCalendar.short(maxi(1, int(e["day"]))), e["text"]]
 	return t
 
 
@@ -4037,10 +4112,10 @@ func _contract_form(p: Dictionary) -> void:
 	inspect_form.add_child(_sep())
 	inspect_form.add_child(_h("Contract"))
 	if not p.has("spec"):
-		inspect_form.add_child(_rtl("[color=#9fb0c0]This project was written before contracts had details.[/color]"))
+		inspect_form.add_child(_rtl("[color=#6a5843]This project was written before contracts had details.[/color]"))
 		return
 	if bool(p["private"]):
-		inspect_form.add_child(_rtl("[color=#9fb0c0]A private job. %s wrote the contract, not the city.[/color]" % str(p["developer"].get("name", "The owner")).capitalize()))
+		inspect_form.add_child(_rtl("[color=#6a5843]A private job. %s wrote the contract, not the city.[/color]" % str(p["developer"].get("name", "The owner")).capitalize()))
 		return
 	var sp: Dictionary = p["spec"]
 	if str(p["ptype"]) == "road_build":
@@ -4053,7 +4128,7 @@ func _contract_form(p: Dictionary) -> void:
 				_edit_project(pid, {"name": nm.text}))
 		_form_row("Road name", nm)
 	if not editable:
-		inspect_form.add_child(_rtl("Terms: %s. Budget ceiling %s.\n[color=#9fb0c0]The contract is signed, so its terms are fixed. Only the name can change.[/color]" % [LTProjects.spec_text(p), _money(int(p["ceiling"]))]))
+		inspect_form.add_child(_rtl("Terms: %s. Budget ceiling %s.\n[color=#6a5843]The contract is signed, so its terms are fixed. Only the name can change.[/color]" % [LTProjects.spec_text(p), _money(int(p["ceiling"]))]))
 		return
 	if str(p["ptype"]) == "road_build":
 		var sk: Array = LTProjects.SURFACES.keys()
@@ -4110,9 +4185,9 @@ func _contract_form(p: Dictionary) -> void:
 	if int(sp["deadline"]) > 0 and int(sp["deadline"]) < int(p["base_days"]):
 		est += " The deadline is tighter than that, so expect rush pricing."
 	if str(p["status"]) == "draft":
-		est += "\n[color=#e8c35a]Draft. Contractors cannot see this until you press Go live. Bidding then runs %d days.[/color]" % LTProjects.BID_DAYS
+		est += "\n[color=#8a5a1e]Draft. Contractors cannot see this until you press Go live. Bidding then runs %d days.[/color]" % LTProjects.BID_DAYS
 	elif str(p["status"]) == "review":
-		est += "\n[color=#e8c35a]Bids are in. Changing a term sends it back out to bid.[/color]"
+		est += "\n[color=#8a5a1e]Bids are in. Changing a term sends it back out to bid.[/color]"
 	else:
 		est += "\nBids close %s." % LTCalendar.short(int(p["bid_close_day"]))
 	inspect_form.add_child(_rtl(est))
@@ -4139,16 +4214,7 @@ func _go_live_btn(pid: int) -> Button:
 			main.sound.chime("good")
 		inspect(inspect_kind, inspect_id)
 		refresh_tab(), "Send this contract out to bid. Contractors will see it and bid on these terms.")
-	b.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.36, 0.78, 0.45)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	b.add_theme_stylebox_override("normal", sb)
-	var sbh: StyleBoxFlat = sb.duplicate()
-	sbh.bg_color = Color(0.45, 0.86, 0.54)
-	b.add_theme_stylebox_override("hover", sbh)
+	LTPal.primary(b)
 	return b
 
 
@@ -4203,7 +4269,7 @@ func _lot_form(id: int) -> void:
 	var note: String = "Cheaper lots sell first. Above full value, many families keep looking."
 	if str(l["zone"]) == "commercial":
 		note += " A business here would lease it for %s a month." % _money(LTCivic.lot_rent(ww, id))
-	inspect_form.add_child(_rtl("[color=#9fb0c0]%s[/color]" % note))
+	inspect_form.add_child(_rtl("[color=#6a5843]%s[/color]" % note))
 	inspect_form.add_child(_btn("Return to prairie", func():
 		var r: Dictionary = main.act({"kind": "unplot", "lot": id})
 		show_toast(str(r["message"]))
@@ -4228,6 +4294,7 @@ func _show_tab(name: String) -> void:
 	_collapsed = false
 	notice.visible = false
 	tabs.current_tab = maxi(0, TABS.find(name))
+	_mark_tab()
 	refresh_tab()
 
 
@@ -4279,7 +4346,7 @@ func show_profile() -> void:
 	tn.text = str(ww.city["name"])
 	tn.max_length = 40
 	add.call("Town name", tn)
-	vb.add_child(_lbl("Your color trims the camper and the mayor's house.", 13, Color(0.7, 0.75, 0.8)))
+	vb.add_child(_lbl("Your color trims the camper and the mayor's house.", 13, LTPal.SUB))
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_END
 	hb.add_child(_btn("Cancel", func(): card.queue_free()))
@@ -4321,12 +4388,9 @@ func _life_card_shell() -> VBoxContainer:
 	life_pick_card.offset_right = 380
 	life_pick_card.offset_top = -330
 	life_pick_card.offset_bottom = 330
-	var psb: StyleBoxFlat = StyleBoxFlat.new()
-	psb.bg_color = Color("141a24")
-	psb.border_color = Color("3a4860")
-	psb.set_border_width_all(2)
-	psb.set_corner_radius_all(12)
-	psb.set_content_margin_all(14)
+	var psb: StyleBoxFlat = LTPal.box(LTPal.PANEL, 16, LTPal.PANEL_LINE, 16)
+	psb.shadow_color = Color(0, 0, 0, 0.3)
+	psb.shadow_size = 16
 	life_pick_card.add_theme_stylebox_override("panel", psb)
 	root.add_child(life_pick_card)
 	var outer: VBoxContainer = VBoxContainer.new()
@@ -4365,7 +4429,7 @@ func show_life_pick() -> void:
 		for b in ww.businesses:
 			if str(b["status"]) == "open" and str(b["type"]) != "landlord":
 				nb += 1
-		outer.add_child(_lbl("%s has been going for %d %s: %d people, %d %s. The News tab has its story so far. Mayor %s runs the town." % [ww.city["name"], yrs, "year" if yrs == 1 else "years", ww.residents(), nb, "business" if nb == 1 else "businesses", ww.player["name"]], 14, Color("e8c35a")))
+		outer.add_child(_lbl("%s has been going for %d %s: %d people, %d %s. The News tab has its story so far. Mayor %s runs the town." % [ww.city["name"], yrs, "year" if yrs == 1 else "years", ww.residents(), nb, "business" if nb == 1 else "businesses", ww.player["name"]], 14, LTPal.WARN))
 	var vb: VBoxContainer = _life_scroll(outer)
 	vb.add_child(_h("Your life"))
 	var nr: HBoxContainer = HBoxContainer.new()
@@ -4389,7 +4453,7 @@ func show_life_pick() -> void:
 	nr.add_child(_lbl("Age"))
 	nr.add_child(age)
 	vb.add_child(nr)
-	vb.add_child(_lbl("Under 18 you belong to a family in town and take its name. Under 10 you can roll your nature or spend points on it. Older, your nature is what life has made it. At 18 and up you move to town.", 13, Color("93a1b5")))
+	vb.add_child(_lbl("Under 18 you belong to a family in town and take its name. Under 10 you can roll your nature or spend points on it. Older, your nature is what life has made it. At 18 and up you move to town.", 13, LTPal.SUB))
 	vb.add_child(_btn("Continue", func():
 		if first.text.strip_edges() == "":
 			show_toast("Write a first name.")
@@ -4437,7 +4501,7 @@ func _life_step2() -> void:
 	var vb: VBoxContainer = _life_scroll(outer)
 	if age < 18:
 		vb.add_child(_h("Your family"))
-		vb.add_child(_lbl("A home in %s with a parent who was 18 to 44 when you were born. You take the family's last name." % ww.city["name"], 13, Color("93a1b5")))
+		vb.add_child(_lbl("A home in %s with a parent who was 18 to 44 when you were born. You take the family's last name." % ww.city["name"], 13, LTPal.SUB))
 		var fams: Array = LTLife.child_families(ww, age, 8)
 		if fams.is_empty():
 			vb.add_child(_lbl("No family in town fits that age. Try another age.", 14))
@@ -4477,10 +4541,10 @@ func _life_step2() -> void:
 			nr.add_child(b2)
 		vb.add_child(nr)
 		if str(_lp["nature"]) == "roll":
-			vb.add_child(_lbl("Half from your parents, half chance, the way it goes for anyone.", 13, Color("93a1b5")))
+			vb.add_child(_lbl("Half from your parents, half chance, the way it goes for anyone.", 13, LTPal.SUB))
 		else:
 			var left: int = LTLife.TRAIT_POINTS - _lp_spent()
-			vb.add_child(_lbl("Points left: %d. Each trait from %d to %d; the town's average is 50. Greed and risk cost points like the rest." % [left, LTLife.TRAIT_MIN, LTLife.TRAIT_MAX], 14, Color("e8c35a") if left > 0 else Color("93a1b5")))
+			vb.add_child(_lbl("Points left: %d. Each trait from %d to %d; the town's average is 50. Greed and risk cost points like the rest." % [left, LTLife.TRAIT_MIN, LTLife.TRAIT_MAX], 14, LTPal.WARN if left > 0 else LTPal.SUB))
 			var g: GridContainer = GridContainer.new()
 			g.columns = 4
 			g.add_theme_constant_override("h_separation", 8)
@@ -4502,7 +4566,7 @@ func _life_step2() -> void:
 					_life_step2()))
 			vb.add_child(g)
 	elif age < 18:
-		vb.add_child(_lbl("By %d your nature is set: half from your parents, half what life has made it." % age, 13, Color("93a1b5")))
+		vb.add_child(_lbl("By %d your nature is set: half from your parents, half what life has made it." % age, 13, LTPal.SUB))
 	if age >= 18:
 		_life_adult_opts(vb)
 	var row2: HBoxContainer = HBoxContainer.new()
@@ -4533,7 +4597,7 @@ func _life_adult_opts(vb: VBoxContainer) -> void:
 		var o: OptionButton = _opt(r[2], int(_lp[key]), func(i): _lp[key] = i)
 		o.custom_minimum_size = Vector2(300, 0)
 		g.add_child(o)
-	vb.add_child(_lbl("Your nature rolls as anyone's does. Savings, credit and debts are what is usual for that age and schooling; a degree often comes with a student loan. You rent whatever is free.", 13, Color("93a1b5")))
+	vb.add_child(_lbl("Your nature rolls as anyone's does. Savings, credit and debts are what is usual for that age and schooling; a degree often comes with a student loan. You rent whatever is free.", 13, LTPal.SUB))
 
 
 func _life_begin_mine() -> void:
@@ -4596,7 +4660,7 @@ func _life_cards() -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	life_card.add_child(vb)
-	vb.add_child(_lbl(str(card["title"]), 18, Color(1.0, 0.85, 0.45)))
+	vb.add_child(_lbl(str(card["title"]), 18, LTPal.ACCENT_TEXT))
 	var tl: Label = _lbl(str(card["text"]), 15)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(tl)
@@ -4612,7 +4676,7 @@ func _life_cards() -> void:
 			main.follow_sim(LTLife.cid(w()))
 			refresh_all())))
 		if str(o[2]) != "":
-			var d: Label = _lbl(str(o[2]), 13, Color("93a1b5"))
+			var d: Label = _lbl(str(o[2]), 13, LTPal.SUB)
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hb.add_child(d)
@@ -4633,8 +4697,8 @@ func _need_bar(parent: Control, label: String, v: float) -> void:
 	pb.custom_minimum_size = Vector2(160, 14)
 	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = Color("5cb85c") if v >= 60.0 else (Color("e0a030") if v >= 35.0 else Color("d9534f"))
-	fill.set_corner_radius_all(4)
+	fill.bg_color = LTPal.GOOD if v >= 60.0 else (LTPal.WARN if v >= 35.0 else LTPal.BAD)
+	fill.set_corner_radius_all(6)
 	pb.add_theme_stylebox_override("fill", fill)
 	hb.add_child(pb)
 	parent.add_child(hb)
@@ -4657,43 +4721,97 @@ func _tab_life() -> void:
 		box.add_child(_btn("Pick who to be", func(): show_life_pick()))
 		return
 	var h: Dictionary = ww.hh(int(c["household"]))
-	box.add_child(_h(ww.full_name(c)))
 	var mood: float = LTPeople.happiness(c)
-	box.add_child(_rtl("%d, %s. %s. Mood %d." % [ww.age_years(c), LTPeople.life_stage(ww, c).to_lower(), _sim_doing(c), int(mood)]))
 	var me_id: int = int(c["id"])
-	box.add_child(_btn("Follow me on the map", func(): main.follow_sim(me_id)))
-	var tiles: GridContainer = _cols(box, 4 if left_w >= 900 else 2)
 	var bills: int = LTPeople.monthly_bills(ww, h)
 	var income: int = LTFinance.monthly_income(ww, c) + LTFinance.benefits_monthly(ww, c)
 	var owed: int = 0
 	for d in LTFinance.debts_of(ww, "p", int(c["id"])):
 		owed += int(d["balance"])
-	for kv in [["Cash", _money(ww.cash(c))], ["Income a month", _money(income)], ["Family bills a month" if ww.age_years(c) < 18 else "Bills a month", _money(bills)], ["Owed", _money(owed)], ["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet"], ["Home", "with family" if ww.age_years(c) < 18 else "owns" if str(h["tenure"]) == "own" else ("rents, %s" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "none")], ["Work", "retired" if bool(c["retired"]) else (str(c["job"]["title"]) if str(c["job"]["kind"]) != "none" else "looking" if bool(lf["searching"]) else "none")], ["Pay", _life_pay_text(ww, c)]]:
-		var tc: VBoxContainer = _card(tiles, "", "")
-		tc.add_child(_lbl(str(kv[0]), 12, Color("93a1b5")))
-		tc.add_child(_lbl(str(kv[1]), 17, Color("e8edf4")))
-	if not lf["cards"].is_empty():
-		box.add_child(_btn("A decision is waiting: %s" % lf["cards"][0]["title"], func(): _life_cards()))
-	# sections
+	var home_txt: String = "Lives with family" if ww.age_years(c) < 18 else ("Owns a home" if str(h["tenure"]) == "own" else ("Rents for %s a month" % _money(int(h["rent"])) if str(h["tenure"]) == "rent" else "No home yet"))
+	# who you are: a round badge, your name, your age and work, and your mood
+	var head: HBoxContainer = HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	var badge: PanelContainer = PanelContainer.new()
+	badge.custom_minimum_size = Vector2(52, 52)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_theme_stylebox_override("panel", LTPal.box(LTPal.FAMILY, 26, Color(0, 0, 0, 0), 0))
+	var ini: Label = _lbl("%s%s" % [str(c["first_name"]).substr(0, 1), str(c["last_name"]).substr(0, 1)], 19, LTPal.SEL_TEXT)
+	ini.add_theme_font_override("font", LTPal.font("bold"))
+	ini.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ini.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(ini)
+	head.add_child(badge)
+	var who: VBoxContainer = VBoxContainer.new()
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_theme_constant_override("separation", 0)
+	who.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(who)
+	who.add_child(LTPal.heading(_lbl(ww.full_name(c), 22), 22))
+	var subl: Label = _lbl("%d · %s · %s" % [ww.age_years(c), _sim_doing(c), home_txt], 14, LTPal.SUB)
+	subl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	who.add_child(subl)
+	var mv: VBoxContainer = VBoxContainer.new()
+	mv.custom_minimum_size = Vector2(96, 0)
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", 4)
+	head.add_child(mv)
+	var ml: Label = _lbl("Mood %d" % int(mood), 13, LTPal.SUB)
+	ml.add_theme_font_override("font", LTPal.font("bold"))
+	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mv.add_child(ml)
+	var mb: ProgressBar = ProgressBar.new()
+	mb.show_percentage = false
+	mb.custom_minimum_size = Vector2(96, 9)
+	mb.value = mood
+	mb.add_theme_stylebox_override("fill", LTPal.box(LTPal.GOOD if mood >= 60.0 else (LTPal.WARN if mood >= 35.0 else LTPal.BAD), 5, Color(0, 0, 0, 0), 0))
+	mv.add_child(mb)
+	var fol: Button = _icon_key("crosshair", func(): main.follow_sim(me_id), "Follow me on the map")
+	fol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(fol)
+	# four numbers, each with its colored icon
+	var tiles: GridContainer = _cols(box, 4 if left_w >= 900 else 2)
+	var stats: Array = [
+		["Cash", _money(ww.cash(c)), LTPal.MONEY, "banknote", ("owes %s" % _money(owed)) if owed > 0 else ""],
+		["Income", "%s a month" % _money(income), LTPal.WORK, "trending-up", _life_pay_text(ww, c) if str(c["job"]["kind"]) != "none" else ""],
+		["Family bills" if ww.age_years(c) < 18 else "Bills", "%s a month" % _money(bills), LTPal.HOME, "receipt", ""],
+		["Credit score", str(int(c["credit"]["score"])) if bool(c["credit"]["has_file"]) else "no file yet", LTPal.FAMILY, "star", ""],
+	]
+	for st in stats:
+		_stat_card(tiles, str(st[0]), str(st[1]), st[2], str(st[3]), str(st[4]))
+	# the pages of your life as colored chips
 	var nav: HFlowContainer = HFlowContainer.new()
-	nav.add_theme_constant_override("h_separation", 6)
-	nav.add_theme_constant_override("v_separation", 6)
-	var subs: Array = [["work", "School" if ww.age_years(c) < 18 else "Work"], ["money", "Money"], ["home", "Home"], ["people", "Love and family"]]
+	nav.add_theme_constant_override("h_separation", 7)
+	nav.add_theme_constant_override("v_separation", 7)
+	var subs: Array = [["work", "School" if ww.age_years(c) < 18 else "Work", LTPal.WORK], ["money", "Money", LTPal.MONEY], ["home", "Home", LTPal.HOME], ["people", "Love and family", LTPal.FAMILY]]
 	if ww.age_years(c) >= 18:
-		subs.append(["land", "Land and building"])
-		subs.append(["business", "Business"])
-	subs.append_array([["town", "Town"], ["charity", "Charity"], ["needs", "Needs"], ["goals", "Goals"], ["story", "My story"]])
+		subs.append(["land", "Land", LTPal.LAND])
+		subs.append(["business", "Business", LTPal.BUSINESS])
+	subs.append_array([["town", "Town", LTPal.WORK], ["charity", "Charity", LTPal.FAMILY], ["needs", "Needs", LTPal.MONEY], ["goals", "Goals", LTPal.BUSINESS], ["story", "My story", LTPal.MUTED]])
 	if LTLife.is_mayor(ww):
-		subs.append(["mayor", "Mayor's desk"])
+		subs.append(["mayor", "Mayor's desk", LTPal.HOME])
 	for s in subs:
 		var key: String = str(s[0])
-		var b: Button = _btn(str(s[1]), func():
-			life_sub = key
-			refresh_tab())
+		var b: Button = Button.new()
+		b.text = str(s[1])
+		b.focus_mode = Control.FOCUS_NONE
 		b.toggle_mode = true
 		b.button_pressed = life_sub == key
+		b.icon = LTPal.icon("dot")
+		b.custom_minimum_size = Vector2(0, 36)
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_override("font", LTPal.font("bold"))
+		b.add_theme_color_override("icon_normal_color", s[2])
+		b.add_theme_color_override("icon_hover_color", s[2])
+		b.add_theme_constant_override("icon_max_width", 10)
+		LTPal.style_key(b, 18, 12, 4)
+		b.pressed.connect(func():
+			life_sub = key
+			refresh_tab())
 		nav.add_child(b)
 	box.add_child(nav)
+	_next_step(box, ww, c, lf, bills)
 	match life_sub:
 		"work":
 			_life_work(box, ww, c)
@@ -4731,8 +4849,113 @@ func _tab_life() -> void:
 			var hist: Array = c["history"]
 			for i in range(hist.size() - 1, maxi(-1, hist.size() - 61), -1):
 				var e: Dictionary = hist[i]
-				lines.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
+				lines.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), e["text"]])
 			box.add_child(_rtl("\n".join(lines)))
+
+
+## A number on a small card with a colored square icon beside it.
+func _stat_card(parent: Control, label: String, value: String, col: Color, icon_name: String, note: String = "") -> void:
+	var pc: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = LTPal.box(LTPal.CARD, 11, LTPal.CARD_LINE, 10)
+	sb.border_width_bottom = 3
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(pc)
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	pc.add_child(hb)
+	var sq: PanelContainer = PanelContainer.new()
+	sq.custom_minimum_size = Vector2(34, 34)
+	sq.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sq.add_theme_stylebox_override("panel", LTPal.box(col, 9, Color(0, 0, 0, 0), 7))
+	var ic: TextureRect = TextureRect.new()
+	ic.texture = LTPal.icon(icon_name)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(20, 20)
+	ic.modulate = LTPal.SEL_TEXT
+	sq.add_child(ic)
+	hb.add_child(sq)
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", -1)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(vb)
+	var l1: Label = _lbl(label, 13, LTPal.SUB)
+	l1.add_theme_font_override("font", LTPal.font("semi"))
+	vb.add_child(l1)
+	var l2: Label = _lbl(value, 18, LTPal.TEXT)
+	l2.add_theme_font_override("font", LTPal.font("bold"))
+	vb.add_child(l2)
+	if note != "":
+		vb.add_child(_lbl(note, 12, LTPal.MUTED))
+
+
+## The one thing most worth doing now, with a single key to do it.
+func _next_step(box: VBoxContainer, ww: LTWorld, c: Dictionary, lf: Dictionary, bills: int) -> void:
+	var title: String = ""
+	var text: String = ""
+	var key_text: String = ""
+	var go: Callable
+	var adult: bool = ww.age_years(c) >= 18
+	var h: Dictionary = ww.hh(int(c["household"])) if int(c["household"]) >= 0 else {}
+	if not lf["cards"].is_empty():
+		title = "A decision is waiting"
+		text = str(lf["cards"][0]["title"]) + "."
+		key_text = "Decide now"
+		go = func(): _life_cards()
+	elif adult and str(c["job"]["kind"]) == "none" and not bool(c["retired"]) and c.get("college", {}).is_empty():
+		title = "Find work"
+		text = "Every week out of work draws down your savings. Look at the openings in town and nearby."
+		key_text = "See jobs"
+		go = func():
+			life_sub = "work"
+			refresh_tab()
+	elif adult and not h.is_empty() and str(h["tenure"]) == "none":
+		title = "Find a place to live"
+		text = "Rentals, rooms and homes for sale are on the Home page."
+		key_text = "Look for a home"
+		go = func():
+			life_sub = "home"
+			refresh_tab()
+	elif adult and bills > 0 and ww.cash(c) < bills:
+		title = "Money is tight"
+		text = "You have %s and bills of %s a month. See where it goes and what can change." % [_money(ww.cash(c)), _money(bills)]
+		key_text = "Open Money"
+		go = func():
+			life_sub = "money"
+			refresh_tab()
+	else:
+		for g in lf.get("goals", []):
+			if int(g["done"]) < 0:
+				title = "Keep at it: %s" % str(LTLife.GOALS.get(str(g["key"]), g["key"]))
+				text = str(LTLife.goal_progress(ww, c, g)[1])
+				key_text = "See goals"
+				break
+		if title == "":
+			title = "Pick something to work toward"
+			text = "A goal gives your days a direction, and reaching one lifts your mood."
+			key_text = "Choose a goal"
+		go = func():
+			life_sub = "goals"
+			refresh_tab()
+	var pc: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = LTPal.box(LTPal.CARD, 12, LTPal.CARD_LINE, 14)
+	sb.border_width_bottom = 3
+	pc.add_theme_stylebox_override("panel", sb)
+	box.add_child(pc)
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	pc.add_child(vb)
+	var tag: Label = _lbl("NEXT STEP", 12, LTPal.ACCENT_TEXT)
+	tag.add_theme_font_override("font", LTPal.font("bold"))
+	vb.add_child(tag)
+	vb.add_child(LTPal.heading(_lbl(title, 18), 18))
+	vb.add_child(_lbl(text, 15, LTPal.SUB))
+	var row: HBoxContainer = HBoxContainer.new()
+	var k: Button = LTPal.primary(_btn(key_text, go))
+	k.icon = LTPal.icon("chevron-right")
+	row.add_child(k)
+	vb.add_child(row)
 
 
 func _cap(t: String) -> String:
@@ -4856,7 +5079,7 @@ func _life_money(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		crb.add_child(_rtl("Score [b]%d[/b]. %d months of history, %d payments on time, %d late, %d in collections." % [int(cr["score"]), int(cr["months"]), int(cr["on_time"]), int(cr["late"]), int(cr["collections"])]))
 	var advice: Dictionary = c.get("bank_advice", {})
 	if not advice.is_empty():
-		crb.add_child(_lbl("The banker's last advice (%s): %s" % [LTCalendar.short(int(advice["day"])), advice["text"]], 13, Color("93a1b5")))
+		crb.add_child(_lbl("The banker's last advice (%s): %s" % [LTCalendar.short(int(advice["day"])), advice["text"]], 13, LTPal.SUB))
 
 
 func _life_home(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
@@ -4943,7 +5166,7 @@ func _life_mortgage(lot_id: int) -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	life_card.add_child(vb)
-	vb.add_child(_lbl("The house on %s" % LTGeography.lot_label(ww, lot_id), 18, Color(1.0, 0.85, 0.45)))
+	vb.add_child(_lbl("The house on %s" % LTGeography.lot_label(ww, lot_id), 18, LTPal.ACCENT_TEXT))
 	if not bool(o["ok"]):
 		var t0: Label = _lbl("The bank would say no: %s. Advice: %s." % [o["reason"], o["advice"]], 15)
 		t0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4984,7 +5207,7 @@ func _life_goals(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 	for g in lf["goals"]:
 		have[str(g["key"])] = true
 		var pr: Array = LTLife.goal_progress(ww, c, g)
-		cb.add_child(_rtl("%s %s: %s" % ["[color=#5cb85c]Done[/color]" if int(g["done"]) >= 0 else "-", LTLife.GOALS[str(g["key"])], "reached %s" % LTCalendar.short(int(g["done"])) if int(g["done"]) >= 0 else str(pr[1])]))
+		cb.add_child(_rtl("%s %s: %s" % ["[color=#2f6b4f]Done[/color]" if int(g["done"]) >= 0 else "-", LTLife.GOALS[str(g["key"])], "reached %s" % LTCalendar.short(int(g["done"])) if int(g["done"]) >= 0 else str(pr[1])]))
 	var gg: GridContainer = _cols(cb, 2)
 	for k in LTLife.GOALS:
 		var kk: String = str(k)
@@ -5355,7 +5578,7 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 	hb.add_child(_lbl("In the bank %s. This year: %s in (neighbors %s, county donors %s, grants %s, appeal %s), %s out, %d%% to programs. Reputation %d of 100. Families reached %d%s." % [_money(ww.ledger.bal(LTFoundations.acct(f))), _money(rev), _money(int(y["gifts"])), _money(int(y["region"])), _money(int(y["grants"])), _money(int(y["events"])), _money(LTNonprofit.expenses(y)), int(LTNonprofit.program_ratio(y) * 100.0), int(float(f["reputation"]) * 100.0), int(f["served"]), (", about %d meals" % int(f["meals"])) if int(f["meals"]) > 0 else ""], 14))
 	var ly: Dictionary = f.get("last_yr", {})
 	if not ly.is_empty():
-		hb.add_child(_lbl("Last year's 990: %s in, %s out, %d%% to programs, director paid %s." % [_money(int(ly["gifts"]) + int(ly["region"]) + int(ly["grants"]) + int(ly["events"])), _money(LTNonprofit.expenses(ly)), int(LTNonprofit.program_ratio(ly) * 100.0), _money(int(ly["ceo"]))], 13, Color("93a1b5")))
+		hb.add_child(_lbl("Last year's 990: %s in, %s out, %d%% to programs, director paid %s." % [_money(int(ly["gifts"]) + int(ly["region"]) + int(ly["grants"]) + int(ly["events"])), _money(LTNonprofit.expenses(ly)), int(LTNonprofit.program_ratio(ly) * 100.0), _money(int(ly["ceo"]))], 13, LTPal.SUB))
 	# the director's job
 	var holds: bool = str(c["job"]["kind"]) == "nonprofit" and int(c["job"]["employer"]) == int(f["id"])
 	var jb: VBoxContainer = _card(box, "Your job", "%s. Salary set by the board: %s. Similar charities this size pay up to about %s." % ["Full time executive director" if holds else "Director, unpaid", _money(int(f["ceo_salary"])) + " a year" if int(f["ceo_salary"]) > 0 else "none", _money(LTNonprofit.pay_ceiling(ww, f))])
@@ -5394,7 +5617,7 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 	for i in f["openings"].size():
 		var opn: Dictionary = f["openings"][i]
 		var idx: int = i
-		stb.add_child(_lbl("Opening: %s at $%.2f an hour, posted %s." % [LTNonprofit.ROLES[str(opn["role"])]["title"], float(int(opn["wage"])) / 800.0, LTCalendar.short(int(opn["posted"]))], 14, Color("e8c170")))
+		stb.add_child(_lbl("Opening: %s at $%.2f an hour, posted %s." % [LTNonprofit.ROLES[str(opn["role"])]["title"], float(int(opn["wage"])) / 800.0, LTCalendar.short(int(opn["posted"]))], 14, LTPal.WARN))
 		var ar: HFlowContainer = HFlowContainer.new()
 		ar.add_theme_constant_override("h_separation", 6)
 		var apps: Array = LTNonprofit.applicants(ww, f, i)
@@ -5403,7 +5626,7 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 			var ocid: int = int(ap["cid"])
 			ar.add_child(_btn("Hire %s (skill %d, %s)" % [ww.full_name(o), int(ap["skill"]), "out of work" if str(ap["now"]) == "none" else "has a job"], func(): fa.call({"what": "org_hire", "idx": idx, "cid": ocid})))
 		if apps.is_empty():
-			ar.add_child(_lbl("No one has applied yet.", 13, Color("93a1b5")))
+			ar.add_child(_lbl("No one has applied yet.", 13, LTPal.SUB))
 		ar.add_child(_btn("Take it down", func(): fa.call({"what": "org_unpost", "idx": idx})))
 		stb.add_child(ar)
 	var pr: HFlowContainer = HFlowContainer.new()
@@ -5434,7 +5657,7 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 		if str(e["text"]).begins_with("Board met"):
 			mins.append("%s: %s" % [LTCalendar.short(int(e["day"])), e["text"]])
 	for mline in mins.slice(maxi(0, mins.size() - 2)):
-		opb.add_child(_lbl(str(mline), 13, Color("93a1b5")))
+		opb.add_child(_lbl(str(mline), 13, LTPal.SUB))
 	# programs
 	var pb: VBoxContainer = _card(box, "Programs", ("Food is bought by the pound: $%.2f a pound %s. Town families who run short get a week of groceries first; the rest goes out through partner pantries in the county, as far as staff and volunteers can move it." % [float(LTNonprofit.FOOD_PRICE[str(f["space"])]), "wholesale from the warehouse dock" if str(f["space"]) == "warehouse" else "at retail, without a warehouse"]) if str(f["cause"]) == "food" else ("In town you choose who gets help below, or set a monthly budget. Across the county, set what the program spends a month: about %s helps one family, and the staff and volunteers can deliver up to %s a month." % [_money(LTNonprofit.cost_per_family(f)), _money(LTNonprofit.delivery_cap(ww, f))]))
 	var cr: HFlowContainer = HFlowContainer.new()
@@ -5496,8 +5719,8 @@ func _guide_lines(parent: Control, lines: Array) -> void:
 	for g in lines:
 		var lvl: String = str(g[1])
 		var met: bool = bool(g[2])
-		var tag: String = {"code": "[color=#ef6b5b]Code[/color]", "need": "[color=#e8c15a]Need[/color]", "tip": "[color=#8fb8e8]Tip[/color]"}[lvl]
-		out.append("%s %s  %s" % ["[color=#7fd37f]✔[/color]" if met else "[color=#6b7585]○[/color]", tag, g[0]])
+		var tag: String = {"code": "[color=#b3261e]Code[/color]", "need": "[color=#8a5a1e]Need[/color]", "tip": "[color=#2f5f8a]Tip[/color]"}[lvl]
+		out.append("%s %s  %s" % ["[color=#2f6b4f]✔[/color]" if met else "[color=#8a7a63]○[/color]", tag, g[0]])
 	parent.add_child(_rtl("\n".join(out)))
 
 
@@ -5508,7 +5731,7 @@ func _life_land(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			var pb: VBoxContainer = _card(box, str(p["title"]), "")
 			var st: String = {"bidding": "Out to bid until %s." % LTCalendar.short(int(p["bid_close_day"])), "review": "Bids are in: pick a builder on the decision card.", "building": "%s is building it: %d%% done, %s." % [p["winner_name"], int(float(p["progress"]) * 100.0), p.get("stage", "")]}.get(str(p["status"]), str(p["status"]))
 			pb.add_child(_lbl(st, 14))
-			pb.add_child(_lbl(LTHomes.text(p.get("home", {})), 13, Color("93a1b5")))
+			pb.add_child(_lbl(LTHomes.text(p.get("home", {})), 13, LTPal.SUB))
 	var mb: VBoxContainer = _card(box, "My land", "Build on it, or sell it. A lot you own is taxed like any other.")
 	var mine: Array = LTLifeC.my_land(ww, c)
 	if mine.is_empty():
@@ -5555,8 +5778,8 @@ func _house_designer(lot_id: int, spec_in: Dictionary) -> void:
 	var spec: Dictionary = LTLifeC.clean_home(spec_in)
 	_hd = {"lot": lot_id, "spec": spec}
 	var outer: VBoxContainer = _life_card_shell()
-	outer.add_child(_lbl("A house on %s" % LTGeography.lot_label(ww, lot_id), 18, Color(1.0, 0.85, 0.45)))
-	outer.add_child(_lbl("Start from what your family needs. Add as much as you like: it is your money.", 13, Color("93a1b5")))
+	outer.add_child(_lbl("A house on %s" % LTGeography.lot_label(ww, lot_id), 18, LTPal.ACCENT_TEXT))
+	outer.add_child(_lbl("Start from what your family needs. Add as much as you like: it is your money.", 13, LTPal.SUB))
 	var vb: VBoxContainer = _life_scroll(outer)
 	var redo: Callable = func(k: String, v):
 		var s2: Dictionary = _hd["spec"].duplicate(true)
@@ -5643,13 +5866,13 @@ func _house_designer(lot_id: int, spec_in: Dictionary) -> void:
 	var pl: VBoxContainer = _card(vb, "The builders' price list", "")
 	var lines: Array = []
 	for pr in LTHomes.price_list(spec):
-		lines.append("%s  [color=#e8edf4]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
+		lines.append("%s  [color=#2a2119]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
 	pl.add_child(_rtl("\n".join(lines)))
 	var m2: Dictionary = LTLifeC.home_money(ww, c, lot_id, spec)
 	var mm: VBoxContainer = _card(vb, "Paying for it", "")
 	mm.add_child(_rtl("House [b]%s[/b], plus %s held back for overruns and %s for permits, survey and hookups. Bids come in around the price list; out of town crews charge more for travel.%s" % [_money(int(m2["cost"])), _money(int(m2["hold"])), _money(int(m2["permits"])), (" The land loan (%s) is paid off first." % _money(int(m2["owe_land"]))) if int(m2["owe_land"]) > 0 else ""]))
 	mm.add_child(_rtl("[b]Cash:[/b] %s. You have %s." % [_money(int(m2["cash_way"])), _money(ww.cash(c))]))
-	mm.add_child(_rtl("[b]Construction loan[/b] that turns into a 30-year mortgage: %s at %.2f%%, %s a month. You put in %s. %s" % [_money(int(m2["loan"])), float(m2["rate"]) * 100.0, _money(int(m2["payment"])), _money(int(m2["cash_need"])), "The bank would say yes." if bool(m2["loan_ok"]) else "[color=#ef6b5b]The bank would say no: %s.[/color]" % m2["why"]]))
+	mm.add_child(_rtl("[b]Construction loan[/b] that turns into a 30-year mortgage: %s at %.2f%%, %s a month. You put in %s. %s" % [_money(int(m2["loan"])), float(m2["rate"]) * 100.0, _money(int(m2["payment"])), _money(int(m2["cash_need"])), "The bank would say yes." if bool(m2["loan_ok"]) else "[color=#b3261e]The bank would say no: %s.[/color]" % m2["why"]]))
 	var br: HFlowContainer = HFlowContainer.new()
 	br.add_theme_constant_override("h_separation", 8)
 	outer.add_child(br)
@@ -5675,8 +5898,8 @@ func _biz_designer(d_in: Dictionary) -> void:
 		d_in = _bd if not _bd.is_empty() else {"type": ""}
 	_bd = d_in
 	var outer: VBoxContainer = _life_card_shell()
-	outer.add_child(_lbl("Plan my own business", 18, Color(1.0, 0.85, 0.45)))
-	outer.add_child(_lbl("Pick what, where and how big. The guide shows what the law and the trade expect; the bank reads the plan the same as anyone's.", 13, Color("93a1b5")))
+	outer.add_child(_lbl("Plan my own business", 18, LTPal.ACCENT_TEXT))
+	outer.add_child(_lbl("Pick what, where and how big. The guide shows what the law and the trade expect; the bank reads the plan the same as anyone's.", 13, LTPal.SUB))
 	var vb: VBoxContainer = _life_scroll(outer)
 	var kb: VBoxContainer = _card(vb, "What kind", "Your skill is shown beside each. Low skill can work, but the bank wants more cash in.")
 	var kf: HFlowContainer = HFlowContainer.new()
@@ -5786,7 +6009,7 @@ func _biz_designer(d_in: Dictionary) -> void:
 		var gb: VBoxContainer = _card(vb, "The guide", "")
 		_guide_lines(gb, LTLifeC.biz_guide(ww, bt, _bd) if building else LTLifeC.biz_guide(ww, bt, _bd).slice(0, LTBuildings.REQUIRED.get(bt, []).size()))
 		if not building and str(_bd.get("site", "")) != "":
-			gb.add_child(_lbl("An existing building or your home: you work with what is there.", 13, Color("93a1b5")))
+			gb.add_child(_lbl("An existing building or your home: you work with what is there.", 13, LTPal.SUB))
 		var pv: Dictionary = LTLifeC.biz_preview(ww, c, _bd)
 		var mb: VBoxContainer = _card(vb, "The money", "")
 		if not bool(pv["ok"]):
@@ -5794,13 +6017,13 @@ func _biz_designer(d_in: Dictionary) -> void:
 		else:
 			var p: Dictionary = pv["plan"]
 			mb.add_child(_rtl("Start up [b]%s[/b]: %s" % [_money(int(p["startup"])), pv["cost_text"]]))
-			mb.add_child(_rtl("You would expect about [b]%s[/b] a month once it finds its feet. Paid with %s.%s" % [_money(int(p["est_monthly"])), p["funding"], (" [color=#e8c15a]The worry: %s.[/color]" % p["doubt"]) if str(p["doubt"]) != "" else ""]))
+			mb.add_child(_rtl("You would expect about [b]%s[/b] a month once it finds its feet. Paid with %s.%s" % [_money(int(p["est_monthly"])), p["funding"], (" [color=#8a5a1e]The worry: %s.[/color]" % p["doubt"]) if str(p["doubt"]) != "" else ""]))
 			if bool(pv["build"]):
 				var rl: Array = []
 				for rm in pv["bplan"].get("rooms", []):
 					rl.append(str(rm.get("name", rm)) if rm is Dictionary else str(rm))
 				if not rl.is_empty():
-					mb.add_child(_lbl("Rooms: %s" % ", ".join(rl), 13, Color("93a1b5")))
+					mb.add_child(_lbl("Rooms: %s" % ", ".join(rl), 13, LTPal.SUB))
 	var br: HFlowContainer = HFlowContainer.new()
 	br.add_theme_constant_override("h_separation", 8)
 	outer.add_child(br)
@@ -5864,7 +6087,7 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 		var oid: int = int(k)
 		irow.add_child(_btn(ww.full_name(o2), func(): fa.call({"what": "invite", "cid": oid}), "People who trust you and care about others say yes more."))
 	if n == 0:
-		irow.add_child(_lbl("get to know people first", 13, Color("93a1b5")))
+		irow.add_child(_lbl("get to know people first", 13, LTPal.SUB))
 	fb.add_child(irow)
 	# raising money
 	var rb: VBoxContainer = _card(box, "Raise money", "One event every 45 days; ask too often and people tire.")
@@ -5908,7 +6131,7 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 	var flog: Array = f["log"]
 	for i in range(flog.size() - 1, maxi(-1, flog.size() - 8), -1):
 		var en = flog[i]
-		lg.append("[color=#9fb0c0]%s[/color]  %s" % [LTCalendar.short(int(en["day"])), en["text"]] if en is Dictionary else str(en))
+		lg.append("[color=#6a5843]%s[/color]  %s" % [LTCalendar.short(int(en["day"])), en["text"]] if en is Dictionary else str(en))
 	if not lg.is_empty():
 		gb.add_child(_rtl("\n".join(lg)))
 	gb.add_child(_btn("Close the charity", func(): fa.call({"what": "close"}), "What is left goes to another charity, as the law requires."))
@@ -5934,7 +6157,7 @@ func _biz_confirm(plan: Dictionary, action: Dictionary) -> void:
 	var f: Dictionary = LTEconomy.funding_preview(ww, c, plan)
 	var outer: VBoxContainer = _life_card_shell()
 	var cfg: Dictionary = LTEconomy.tcfg(str(plan["type"]))
-	outer.add_child(_lbl("Before you sign: %s" % str(cfg.get("display", plan["type"])), 18, Color(1.0, 0.85, 0.45)))
+	outer.add_child(_lbl("Before you sign: %s" % str(cfg.get("display", plan["type"])), 18, LTPal.ACCENT_TEXT))
 	var vb: VBoxContainer = _life_scroll(outer)
 	var cb: VBoxContainer = _card(vb, "What it costs: %s" % _money(int(f["total"])), str(f["costs_text"]))
 	var lines: Array = []
@@ -5942,18 +6165,18 @@ func _biz_confirm(plan: Dictionary, action: Dictionary) -> void:
 		lines.append("%s  [b]%s[/b]" % [ln[0], _money(int(ln[1]))])
 	cb.add_child(_rtl("Who puts the money in:\n" + "\n".join(lines)))
 	if str(f["note"]) != "":
-		cb.add_child(_rtl("[color=#e8c15a]%s.[/color]" % _cap(str(f["note"]))))
+		cb.add_child(_rtl("[color=#8a5a1e]%s.[/color]" % _cap(str(f["note"]))))
 	var kb: VBoxContainer = _card(vb, "What you keep", "")
 	kb.add_child(_rtl("You would own [b]%d%%[/b] of it.%s" % [int(float(f["share_kept"]) * 100.0), "" if float(f["share_kept"]) >= 0.999 else " The investors get their share of the profit for as long as they own it."]))
 	kb.add_child(_rtl("The plan expects the business to clear about [b]%s[/b] a month once it finds its feet. Most owners can pay themselves about [b]%s[/b] a month of that, and nothing in the first months." % [_money(int(f["est_monthly"])), _money(int(f["owner_pay"]))]))
 	var hb: VBoxContainer = _card(vb, "Your household", "")
 	hb.add_child(_rtl("Bills run about [b]%s[/b] a month. Other income at home: %s.%s" % [_money(int(f["bills"])), _money(int(f["other_income"])), (" You would give up your job (%s a month)." % _money(int(f["job_now"]))) if int(f["job_now"]) > 0 else ""]))
 	if bool(f["loses"]):
-		hb.add_child(_rtl("[color=#ef6b5b]The plan expects it to lose money.[/color]"))
+		hb.add_child(_rtl("[color=#b3261e]The plan expects it to lose money.[/color]"))
 	elif bool(f["covered"]):
-		hb.add_child(_rtl("[color=#7fd37f]Your pay and the household's other income would cover the bills once it is running.[/color]"))
+		hb.add_child(_rtl("[color=#2f6b4f]Your pay and the household's other income would cover the bills once it is running.[/color]"))
 	else:
-		hb.add_child(_rtl("[color=#ef6b5b]Your pay and the household's other income would not cover the bills: about %s short a month. Savings would have to carry you.[/color]" % _money(int(f["bills"]) - int(f["owner_pay"]) - int(f["other_income"]))))
+		hb.add_child(_rtl("[color=#b3261e]Your pay and the household's other income would not cover the bills: about %s short a month. Savings would have to carry you.[/color]" % _money(int(f["bills"]) - int(f["owner_pay"]) - int(f["other_income"]))))
 	var br: HFlowContainer = HFlowContainer.new()
 	br.add_theme_constant_override("h_separation", 8)
 	outer.add_child(br)

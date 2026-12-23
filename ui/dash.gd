@@ -3,18 +3,19 @@ extends Control
 ## change since last month and a sparkline, a line/area chart with a hover
 ## crosshair, a donut with a legend, and stacked horizontal bars.
 ##
-## Colors follow a validated dark palette (categorical slots in a fixed order,
+## Colors follow the Main Street palette (categorical slots in a fixed order,
 ## status colors only with an icon). Text always uses the text inks, never a
 ## series color; the colored mark beside it carries the identity.
 
-const SURFACE: Color = Color("1b2230")
-const BORDER: Color = Color("2a3446")
-const GRID: Color = Color("263044")
-const TEXT: Color = Color("e8edf4")
-const TEXT_2: Color = Color("93a1b5")
-const GOOD: Color = Color("0aac23")
-const BAD: Color = Color("eb6263")
-const SERIES: Array = [Color("338ced"), Color("e76624"), Color("00a888"), Color("d28e05"), Color("e24d8b"), Color("0aac23"), Color("9887ef"), Color("eb6263")]
+const SURFACE: Color = LTPal.CARD
+const BORDER: Color = LTPal.CARD_LINE
+const GRID: Color = Color("ebe0c8")
+const TEXT: Color = LTPal.TEXT
+const TEXT_2: Color = LTPal.SUB
+const GOOD: Color = LTPal.GOOD
+const BAD: Color = LTPal.BAD
+## The section colors, in the order charts use them.
+const SERIES: Array = [LTPal.WORK, LTPal.HOME, LTPal.MONEY, LTPal.BUSINESS, LTPal.FAMILY, LTPal.LAND, Color("5b6fa8"), Color("c0703a")]
 
 var kind: String = ""
 var title: String = ""
@@ -58,7 +59,9 @@ func _card() -> void:
 	sb.bg_color = SURFACE
 	sb.border_color = BORDER
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(12)
+	sb.anti_aliasing = true
 	draw_style_box(sb, Rect2(Vector2.ZERO, size))
 
 
@@ -178,7 +181,7 @@ func _tooltip(at: Vector2, lines: Array) -> void:
 		box.position.x = at.x - box.size.x - 10
 	box.position.y = clampf(box.position.y, 4, maxf(4.0, size.y - box.size.y - 4))
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("0f141c")
+	sb.bg_color = Color("efe4cc")
 	sb.border_color = BORDER
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(6)
@@ -385,7 +388,7 @@ func _draw_bars() -> void:
 	for i in parts.size():
 		var y: float = 52.0 + 30.0 * i
 		if i == _hover:
-			draw_rect(Rect2(6, y, size.x - 12, 28), Color(1, 1, 1, 0.04))
+			draw_rect(Rect2(6, y, size.x - 12, 28), Color(0, 0, 0, 0.04))
 		_text(Vector2(14, y + 19), str(labels[i]), 12, TEXT, HORIZONTAL_ALIGNMENT_LEFT, name_w - 8)
 		var x: float = 14.0 + name_w
 		for k in 2:
@@ -408,10 +411,12 @@ func _draw_bars() -> void:
 
 func _draw_biz() -> void:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = SURFACE.lightened(0.04) if _hover == 0 else SURFACE
-	sb.border_color = SERIES[0] if _hover == 0 else BORDER
+	sb.bg_color = Color("fffbf2") if _hover == 0 else SURFACE
+	sb.border_color = LTPal.KEY_LIP if _hover == 0 else BORDER
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.border_width_bottom = 3
+	sb.set_corner_radius_all(12)
+	sb.anti_aliasing = true
 	draw_style_box(sb, Rect2(Vector2.ZERO, size))
 	var st: String = str(info.get("status", "open"))
 	# status pill: a colored dot and the word, never the color alone
@@ -419,7 +424,7 @@ func _draw_biz() -> void:
 	var pill_c: Color = {"open": GOOD, "building": SERIES[3], "closed": TEXT_2}.get(st, TEXT_2)
 	var pw: float = _font().get_string_size(pill_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 26.0
 	var pill: StyleBoxFlat = StyleBoxFlat.new()
-	pill.bg_color = Color("0f141c")
+	pill.bg_color = Color("efe4cc")
 	pill.set_corner_radius_all(10)
 	draw_style_box(pill, Rect2(size.x - pw - 12, 12, pw, 22))
 	draw_circle(Vector2(size.x - pw - 1, 23), 4.0, pill_c)

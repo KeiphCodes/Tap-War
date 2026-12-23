@@ -8,7 +8,7 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	for card in main.hud.root.get_children():
-		if card is PanelContainer and card != main.hud.top_bar and card != main.hud.left and card != main.hud.right and card != main.hud.notice and card != main.hud.tool_bar and card != main.hud.steps_card:
+		if card is PanelContainer and card != main.hud.top_bar and card != main.hud.left and card != main.hud.rail and card != main.hud.right and card != main.hud.notice and card != main.hud.tool_bar and card != main.hud.steps_card:
 			card.queue_free()
 	main.new_town(20261120, {"start": "founder", "elections": true, "real_calendar": true})
 	await process_frame

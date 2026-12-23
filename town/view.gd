@@ -50,6 +50,7 @@ var sun: DirectionalLight3D
 var sun_scale: float = 0.9
 var amb_scale: float = 0.85
 var env: Environment
+var sky_mat: ProceduralSkyMaterial
 var cam: Camera3D
 var target: Vector3 = Vector3.ZERO
 var yaw: float = 0.75
@@ -444,7 +445,32 @@ func _sign(parent: Node3D, text: String, pos: Vector3, size: int, c: Color = Col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = false
 	parent.add_child(l)
+	# big signs step out of the way when a panel covers them
+	if size >= 60:
+		_big_signs.append(l)
 	return l
+
+
+var _big_signs: Array = []
+var _sign_t: float = 0.0
+
+
+## A street name or a road sign hidden under the side sheet would show through
+## as a blur of giant letters; those under a panel are hidden until it moves.
+func _hide_signs_under_panels(delta: float) -> void:
+	_sign_t += delta
+	if _sign_t < 0.25 or main == null or main.hud == null or cam == null:
+		return
+	_sign_t = 0.0
+	var keep: Array = []
+	for l in _big_signs:
+		if not is_instance_valid(l):
+			continue
+		keep.append(l)
+		var p: Vector3 = (l as Label3D).global_position
+		var under: bool = cam.is_position_behind(p) or main.hud.over_panel(cam.unproject_position(p))
+		(l as Label3D).visible = not under
+	_big_signs = keep
 
 
 # ------------------------------------------------------------------ environment
@@ -452,10 +478,23 @@ func _sign(parent: Node3D, text: String, pos: Vector3, size: int, c: Color = Col
 func _build_env() -> void:
 	var we: WorldEnvironment = WorldEnvironment.new()
 	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	# a sky that fades from blue overhead to a warm haze at the horizon
+	env.background_mode = Environment.BG_SKY
+	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.45, 0.66, 0.88)
+	sky_mat.sky_horizon_color = Color(0.93, 0.87, 0.76)
+	sky_mat.ground_horizon_color = Color(0.86, 0.8, 0.7)
+	sky_mat.ground_bottom_color = Color(0.55, 0.5, 0.42)
+	sky_mat.sky_curve = 0.12
+	sky_mat.sun_angle_max = 20.0
+	var skyr: Sky = Sky.new()
+	skyr.sky_material = sky_mat
+	env.sky = skyr
+	# the sky colors the background only; light comes from the sun and the ambient color
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.background_color = Color(0.62, 0.78, 0.92)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.78, 0.85)
+	env.ambient_light_color = Color(0.84, 0.8, 0.74)
 	env.ambient_light_energy = 0.5
 	# filmic tone so bright roofs and snow keep detail, a touch more color, and a
 	# light haze that gives distance
@@ -465,7 +504,7 @@ func _build_env() -> void:
 	env.adjustment_saturation = 1.0
 	env.adjustment_contrast = 1.03
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.7, 0.8, 0.9)
+	env.fog_light_color = Color(0.9, 0.85, 0.76)
 	env.fog_density = 0.0002
 	env.fog_sky_affect = 0.0
 	we.environment = env
@@ -478,8 +517,9 @@ func _build_env() -> void:
 	sun.shadow_bias = 0.12
 	sun.shadow_normal_bias = 2.5
 	sun.shadow_blur = 1.5
-	sun.light_color = Color(1.0, 0.97, 0.9)
-	sun.light_energy = 1.15
+	# a warm afternoon sun
+	sun.light_color = Color(1.0, 0.91, 0.76)
+	sun.light_energy = 1.2
 	sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(35.0), 0.0)
 	add_child(sun)
 
@@ -2684,7 +2724,13 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 	elif hour < 7.5 or hour > 18.0:
 		sky = sky.lerp(Color(0.95, 0.6, 0.4), 0.45)
 	env.background_color = env.background_color.lerp(sky, clampf(delta * 2.0, 0.0, 1.0))
-	env.fog_light_color = env.background_color
+	# overhead the sky's own color; toward the horizon a warm haze, gold at dawn and dusk
+	var haze: Color = env.background_color.lerp(Color(0.96, 0.88, 0.74), 0.0 if night else 0.55)
+	sky_mat.sky_top_color = env.background_color.darkened(0.12)
+	sky_mat.sky_horizon_color = haze
+	sky_mat.ground_horizon_color = haze.darkened(0.06)
+	env.fog_light_color = haze
+	_hide_signs_under_panels(delta)
 	env.ambient_light_energy = (0.25 if night else 0.55) * amb_scale
 	_update_lights(delta, hour)
 	people_root.visible = dist < PEOPLE_DIST

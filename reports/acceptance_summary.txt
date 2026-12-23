@@ -1,5 +1,5 @@
 LIVING TOWN V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-22T17:49:58 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 10596 ms.
+Generated 2026-12-23T16:04:36 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 13061 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
   Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 115, "transfers": 19763 }.

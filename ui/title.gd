@@ -3,13 +3,13 @@ extends CanvasLayer
 ## slowly circling it, and the things a player does before playing: continue,
 ## start a new game, load a save, change settings, learn how to play.
 
-const NAVY: Color = Color("0b111b")
-const PANEL: Color = Color("111a27")
-const LINE: Color = Color("2a3446")
-const TEXT: Color = Color("e8edf4")
-const TEXT_2: Color = Color("93a1b5")
-const ACCENT: Color = Color("338ced")
-const GOLD: Color = Color("e8c35a")
+const NAVY: Color = LTPal.BAR
+const PANEL: Color = LTPal.BAR_2
+const LINE: Color = LTPal.BAR_LINE
+const TEXT: Color = LTPal.BAR_TEXT
+const TEXT_2: Color = LTPal.BAR_SUB
+const ACCENT: Color = LTPal.SEL
+const GOLD: Color = LTPal.TOWN
 
 var main: Node
 var root: Control
@@ -27,7 +27,21 @@ func setup(p_main: Node) -> void:
 	layer = 20
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.theme = main.hud.root.theme
+	# the title sits on a dark wash: the same keys, with light words around them
+	var th0: Theme = main.hud.root.theme.duplicate()
+	th0.set_color("font_color", "Label", TEXT)
+	th0.set_color("default_color", "RichTextLabel", TEXT)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		th0.set_color(k, "CheckBox", TEXT)
+	var trk: StyleBoxFlat = LTPal.box(Color(LTPal.BAR_2, 0.6), 8, Color(0, 0, 0, 0), 0)
+	trk.content_margin_left = 6
+	trk.content_margin_right = 6
+	var grb: StyleBoxFlat = LTPal.box(LTPal.BAR_LINE, 8, Color(0, 0, 0, 0), 0)
+	grb.content_margin_left = 6
+	grb.content_margin_right = 6
+	th0.set_stylebox("scroll", "VScrollBar", trk)
+	th0.set_stylebox("grabber", "VScrollBar", grb)
+	root.theme = th0
 	add_child(root)
 	# a dark wash over the town so the words read, heavier on the menu's side
 	var wash: TextureRect = TextureRect.new()
@@ -220,12 +234,13 @@ func _menu_btn(text: String, sub: String, cb: Callable, primary: bool = false) -
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size = Vector2(0, 64 if sub != "" else 54)
 	b.add_theme_font_size_override("font_size", 22 if sub == "" else 20)
-	b.add_theme_stylebox_override("normal", _box(Color(ACCENT, 0.9) if primary else Color(PANEL, 0.85), ACCENT if primary else LINE))
-	b.add_theme_stylebox_override("hover", _box(Color(ACCENT, 1.0) if primary else Color("1b2a40"), ACCENT))
-	b.add_theme_stylebox_override("pressed", _box(Color("1f6fc0"), ACCENT))
-	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), ACCENT))
-	b.add_theme_color_override("font_color", TEXT)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.focus_mode = Control.FOCUS_NONE
+	b.icon = LTPal.icon(LTPal.icon_for(text))
+	b.add_theme_constant_override("icon_max_width", 22)
+	b.add_theme_constant_override("h_separation", 12)
+	LTPal.style_key(b, 12, 18, 9)
+	if primary:
+		LTPal.primary(b)
 	b.pressed.connect(cb)
 	return b
 
@@ -235,7 +250,7 @@ func _back() -> Button:
 
 
 func _heading(text: String) -> void:
-	body.add_child(_label(text, 40, TEXT))
+	body.add_child(LTPal.heading(_label(text, 40, TEXT), 40, TEXT))
 
 
 # ---------------------------------------------------------------- pages
@@ -245,9 +260,9 @@ func _page_main() -> void:
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size = Vector2(0, 30)
 	body.add_child(spacer)
-	var t: Label = _label("LIVING TOWN", 72, TEXT)
+	var t: Label = LTPal.heading(_label("Living Town", 76, GOLD), 76, GOLD)
 	t.add_theme_constant_override("outline_size", 10)
-	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
 	body.add_child(t)
 	body.add_child(_label("Found a town, run it, or live in one. Every Sim has a life, and a reason for everything they do.", 18, TEXT_2))
 	var gap: Control = Control.new()
@@ -1049,7 +1064,7 @@ func start_life(extra: Dictionary) -> void:
 	main.view.visible = false
 	_hist_bg(true)
 	_clear()
-	var head: Label = _label("A new town", 40, TEXT)
+	var head: Label = LTPal.heading(_label("A new town", 40, TEXT), 40, TEXT)
 	body.add_child(head)
 	var sub: Label = _label("Surveying the land and settling the first families...", 18, TEXT_2)
 	body.add_child(sub)
