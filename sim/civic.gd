@@ -545,9 +545,9 @@ static func city_payday(w: LTWorld) -> void:
 			continue
 		if str(c["job"]["kind"]) == "none" and int(c["days_unemployed"]) >= 7 and int(c["days_unemployed"]) < 182:
 			# state unemployment insurance: about half a small town paycheck, up to
-			# 26 weeks, paid from the state fund.
+			# 26 weeks, paid from the state fund (the US average weekly benefit was $491 in Q3 2026).
 			# The city's welfare law adds a small local top up on top of it.
-			var paid2: int = w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(380.0), "unemployment insurance")
+			var paid2: int = w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(450.0), "unemployment insurance")
 			if welfare > 0.0:
 				paid2 += _spend(w, w.acct_p(c), int(float(LTMoney.dollars(40.0)) * welfare), "unemployment support")
 			if paid2 > 0 and int(c["days_unemployed"]) < 14:
