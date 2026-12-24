@@ -52,6 +52,8 @@ func _init() -> void:
 	_life_nonprofit()
 	_sim_nonprofit()
 	_road_one_short()
+	_builder_quality()
+	_lot_lines()
 	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
@@ -2062,3 +2064,154 @@ func _life_nonprofit() -> void:
 	var raise: Dictionary = w.apply_action({"kind": "life", "do": "raise"})
 	var ok: bool = founded and not bool(greedy["ok"]) and bool(pay["ok"]) and bool(take["ok"]) and holds and bool(space["ok"]) and bool(post["ok"]) and hired and paper_ad and paid_me and paid_staff and served and bool(g["ok"]) and not bool(g2["ok"]) and bool(lay["ok"]) and not bool(raise["ok"]) and bool(rec["ok"]) and bool(ben["ok"]) and food_ok and minutes and reimb and bool(tefap["ok"])
 	_check("Life: found and run a nonprofit as its paid director, with staff, programs and grants", ok, "founded %s (%s), bad mission refused %s, greedy pay refused %s (%s), pay %s, took job %s holds %s, warehouse %s, post %s, hired %s in %d tries, in the paper %s, paid me %s (%s this year), paid staff %s, served %d families, program %s, ncf grant %s, coc refused %s (%s), lay off %s, raise refused %s (%s), ratio %d%%; volunteers %s (%s), health plan %s, food out %s lb and %d meals, board minutes %s, reimbursement %s, TEFAP %s (%s)" % [founded, r["message"], not bool(bad["ok"]), not bool(greedy["ok"]), greedy["message"], pay["ok"], take["ok"], holds, space["ok"], post["ok"], hired, tries, paper_ad, paid_me, LTMoney.fmt(int(f["yr"]["ceo"])), paid_staff, int(f["served"]), LTMoney.fmt(int(f["yr"]["program"])), g["ok"], not bool(g2["ok"]), g2["message"], lay["ok"], not bool(raise["ok"]), raise["message"], int(LTNonprofit.program_ratio(f["yr"]) * 100.0), rec["ok"], rec["message"], ben["ok"], LTNonprofit._n(float(fo.get("out_total", 0.0))), int(f["meals"]), minutes, reimb, tefap["ok"], tefap["message"]], w)
+
+
+func _builder_quality() -> void:
+	# a cut-rate builder's house fails the final inspection and is redone at
+	# the builder's cost; one an inspector waved through shows its defects, and
+	# the family sues and wins. Buyers who can see records mostly pass on the
+	# cut-rate firm.
+	var w: LTWorld = _town(10)
+	var l: Dictionary = {}
+	for x in w.lots:
+		if str(x["use"]) == "empty" and str(x["zone"]) == "residential":
+			l = x
+			break
+	var dev: Dictionary = {"kind": "spec", "id": -1, "name": "a family", "acct": "outside", "land": 0}
+	var r: Dictionary = LTProjects.define_project(w, "house", int(l["id"]), LTMoney.dollars(400000.0), -1, false, dev, LTMoney.dollars(300000.0), 1600)
+	if not r.has("project_id"):
+		_check("Builders: failed inspections are redone at the builder's cost", false, str(r), w)
+		return
+	var p: Dictionary = w.projects[int(r["project_id"])]
+	var river: Dictionary = {}
+	for co in w.companies:
+		if str(co["name"]).begins_with("Riverbend"):
+			river = co
+	var bid: Dictionary = LTProjects._outside_bid(w, p, river)
+	bid["hidden_quality"] = 0.38
+	bid["plans_change_orders"] = false
+	LTProjects._start(w, p, bid)
+	for i in 400:
+		if str(p["status"]) == "done":
+			break
+		LTProjects._build_day(w, p)
+		w.day += 1
+	var failed: bool = int(p.get("failed_inspections", 0)) >= 1
+	var passed_q: bool = float(p["quality"]) >= LTProjects.pass_mark(w)
+	# the second house: the clerk took money and signed off without looking
+	l["use"] = "empty"
+	var r2: Dictionary = LTProjects.define_project(w, "house", int(l["id"]), LTMoney.dollars(400000.0), -1, false, dev, LTMoney.dollars(300000.0), 1600)
+	var p2: Dictionary = w.projects[int(r2["project_id"])]
+	LTProjects._start(w, p2, bid)
+	p2["kickback"] = {"clerk": -1, "amount": 1}
+	for i in 400:
+		if str(p2["status"]) == "done":
+			break
+		LTProjects._build_day(w, p2)
+		w.day += 1
+	var waved: bool = float(p2["quality"]) < LTHomes.POOR_BUILD and int(p2.get("failed_inspections", 0)) == 0
+	# a family living in it sues
+	var h: Dictionary = {}
+	for hh in w.households:
+		if int(hh["lot"]) >= 0 and not w.household_adults(hh).is_empty():
+			h = hh
+			break
+	p2["lot"] = int(h["lot"])
+	var a0: Dictionary = w.household_adults(h)[0]
+	var cash0: int = w.cash(a0)
+	LTHomes.file_suit(w, p2, h, LTMoney.dollars(20000.0), "the roof leaks over the bedrooms")
+	w.city["suits"][-1]["decide"] = w.day
+	var won: bool = false
+	for k in 10:
+		w.city["suits"][-1]["done"] = false
+		w.rng.seed = 1000 + k
+		var before: int = w.cash(a0)
+		LTHomes._court_suits(w)
+		if w.cash(a0) > before:
+			won = true
+			break
+	var gain: int = w.cash(a0) - cash0
+	# who buyers pick when records are visible
+	var picks: Dictionary = {}
+	for k in 40:
+		l["use"] = "empty"
+		var r3: Dictionary = LTProjects.define_project(w, "house", int(l["id"]), LTMoney.dollars(400000.0), -1, false, dev, LTMoney.dollars(300000.0), 1600)
+		var p3: Dictionary = w.projects[int(r3["project_id"])]
+		LTProjects._collect_bids(w, p3)
+		var nm: String = str(p3["winner_name"])
+		picks[nm] = int(picks.get(nm, 0)) + 1
+		p3["status"] = "cancelled"
+		for co in w.companies:
+			co["workload"] = 1
+	var river_share: float = float(picks.get(str(river["name"]), 0)) / 40.0
+	_check("Builders: failed inspections are redone at the builder's cost, a waved-through house can be sued over, and buyers weigh records",
+		failed and passed_q and waved and won and gain > 0 and river_share < 0.35,
+		"failed inspection %s, finished at %d (code asks %d); waved through at %d; suit won %s, family got %s; picks %s" % [failed, int(float(p["quality"]) * 100.0), int(LTProjects.pass_mark(w) * 100.0), int(float(p2["quality"]) * 100.0), won, LTMoney.fmt(gain), str(picks)], w)
+
+
+func _lot_lines() -> void:
+	# a Sim buys two empty lots side by side and combines them, sells the east
+	# strip to the family next door, then files a plat for the west side as a
+	# new lot, which the city approves
+	var w: LTWorld = _town(10)
+	var a: Dictionary = {}
+	var b: Dictionary = {}
+	var c2: Dictionary = {}
+	for l in w.lots:
+		if str(l["use"]) != "empty" or str(l["zone"]) != "residential":
+			continue
+		var n: Dictionary = LTLand.neighbor_on(w, l, false)
+		if n.is_empty() or str(n["use"]) != "empty":
+			continue
+		var n2: Dictionary = LTLand.neighbor_on(w, n, false)
+		if n2.is_empty() or str(n2["use"]) != "empty":
+			continue
+		a = l
+		b = n
+		c2 = n2
+		break
+	if a.is_empty():
+		_check("Lot lines: combine, sell a strip, split a chosen side", false, "no three empty lots in a row", w)
+		return
+	var me: Dictionary = _adult(w, func(c): return true)
+	var nb: Dictionary = _adult(w, func(c): return int(c["id"]) != int(me["id"]))
+	_give(w, me, 50000.0)
+	_give(w, nb, 200000.0)
+	for l in [a, b]:
+		l["owner_kind"] = "sim"
+		l["owner_id"] = int(me["id"])
+	c2["owner_kind"] = "sim"
+	c2["owner_id"] = int(nb["id"])
+	var fw_a: float = LTGeography.lot_frontage(a)
+	var fw_b: float = LTGeography.lot_frontage(b)
+	var r1: Dictionary = LTLand.player_act(w, me, {"how": "combine", "lot": int(a["id"]), "other": int(b["id"])})
+	var combined: bool = bool(r1["ok"]) and absf(LTGeography.lot_frontage(a) - (fw_a + fw_b)) < 0.2 and bool(b.get("removed", false))
+	var fw_ab: float = LTGeography.lot_frontage(a)
+	var fw_c: float = LTGeography.lot_frontage(c2)
+	var cash_me: int = w.cash(me)
+	# the neighbor family takes it at the land's worth, most of the time; ask until one says yes
+	var sold: bool = false
+	var r2: Dictionary = {}
+	for k in 12:
+		r2 = LTLand.player_act(w, me, {"how": "sell_strip", "lot": int(a["id"]), "feet": 20, "low": false, "price": 1})
+		if bool(r2["ok"]):
+			sold = true
+			break
+	var strip_ok: bool = sold and absf(LTGeography.lot_frontage(a) - (fw_ab - 20.0 / 3.28)) < 0.1 and absf(LTGeography.lot_frontage(c2) - (fw_c + 20.0 / 3.28)) < 0.1 and absf(float(a["x1"] if ["n", "s"].has(str(a["front"])) else a["z1"]) - float(c2["x0"] if ["n", "s"].has(str(a["front"])) else c2["z0"])) < 0.1
+	var mn: float = float(LTLand.minimum("residential")[0]) * 3.28
+	var feet: int = int(ceil(mn)) + 1
+	var r3: Dictionary = LTLand.player_act(w, me, {"how": "plat", "lot": int(a["id"]), "feet": feet, "low": true, "ask": 0})
+	var platted: bool = false
+	var west_ok: bool = false
+	if bool(r3["ok"]):
+		var pl: Dictionary = LTLand.pending_plats(w)[-1]
+		var x0: float = float(a["x0"] if ["n", "s"].has(str(a["front"])) else a["z0"])
+		var r4: Dictionary = LTLand.decide(w, int(pl["id"]), true)
+		platted = bool(r4["ok"]) and int(pl.get("new_lot", -1)) >= 0
+		if platted:
+			var nl: Dictionary = w.lot(int(pl["new_lot"]))
+			west_ok = absf(float(nl["x0"] if ["n", "s"].has(str(a["front"])) else nl["z0"]) - x0) < 0.1 and nl.has("for_sale")
+	var too_small: Dictionary = LTLand.player_act(w, me, {"how": "sell_strip", "lot": int(a["id"]), "feet": 66, "low": false, "price": 1})
+	_check("Lot lines: combine lots, sell a strip off the east side to the neighbor, split the west side as a new lot",
+		combined and strip_ok and platted and west_ok and not bool(too_small["ok"]),
+		"combined %s (%d + %d = %d ft); strip sold %s: %s; plat %s: %s; new lot on the west side %s; too-small refused: %s" % [combined, int(fw_a * 3.28), int(fw_b * 3.28), int(fw_ab * 3.28), strip_ok, r2.get("message", ""), platted, r3.get("message", ""), west_ok, too_small.get("message", "")], w)

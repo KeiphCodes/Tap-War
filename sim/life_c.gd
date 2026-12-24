@@ -904,6 +904,8 @@ static func act_c(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 	match str(a.get("do", "")):
 		"buy_land":
 			return buy_land(w, c, int(a.get("lot", -1)), bool(a.get("loan", false)))
+		"lot_line":
+			return LTLand.player_act(w, c, a)
 		"list_land":
 			return list_land(w, c, int(a.get("lot", -1)), int(a.get("price", 0)))
 		"build_home":
@@ -930,6 +932,17 @@ static func resolve_c(w: LTWorld, c: Dictionary, card: Dictionary, key: String) 
 			if of.is_empty() or not LTFoundations.is_active(of):
 				return {"ok": true, "message": "Done."}
 			return LTNonprofit.resolve_board(w, c, of, key)
+		"c_builder_suit":
+			var bp: Dictionary = w.projects[int(d["pid"])]
+			var bh: Dictionary = w.hh(int(d["hh"]))
+			var bl: Dictionary = w.lot(int(bp["lot"]))
+			if key == "sue":
+				LTHomes.file_suit(w, bp, bh, int(d["fix"]), str(d["what"]))
+				return {"ok": true, "message": "Your lawyer filed the suit against %s. Cases like this take months." % bp["winner_name"]}
+			if key == "pay":
+				LTHomes.pay_or_live(w, bp, bh, int(d["fix"]), str(d["what"]), bl, LTGeography.lot_label(w, int(bl["id"])), "your family", str(bp["winner_name"]))
+				return {"ok": true, "message": "Done."}
+			return {"ok": true, "message": "You live with it for now."}
 		"c_filing":
 			var f: Dictionary = LTFoundations.get_f(w, int(d.get("fid", -1)))
 			if f.is_empty() or not f.has("filing_due"):

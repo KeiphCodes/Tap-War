@@ -45,7 +45,7 @@ static func setup_companies(w: LTWorld) -> void:
 		var c: Dictionary = o.duplicate()
 		c["id"] = w.companies.size()
 		c["workload"] = w.rng.randi_range(0, 2)
-		c["quality_hist"] = [clampf(float(o["skill"]) * (0.6 + float(o["honesty"]) / 250.0) + w.rng.randf_range(-0.05, 0.05), 0.2, 1.0)]
+		c["quality_hist"] = [clampf((0.35 + float(o["skill"]) * 0.55 + (float(o["honesty"]) - 50.0) / 1000.0) * (0.8 if int(o["honesty"]) < 40 else 1.0) + w.rng.randf_range(-0.04, 0.04), 0.2, 1.0)]
 		c["overruns"] = 0 if int(o["honesty"]) > 50 else 2
 		c["late"] = 1 if float(o["skill"]) < 0.6 else 0
 		c["defects"] = 0 if int(o["honesty"]) > 50 else 1
@@ -514,14 +514,17 @@ static func _outside_bid(w: LTWorld, p: Dictionary, co: Dictionary) -> Dictionar
 	var cuts_materials: bool = false
 	if int(co["honesty"]) < 40:
 		# low bid now, change orders later
-		price = true_cost * w.rng.randf_range(0.82, 0.92)
+		# priced with no profit in it, to win; the profit comes from change orders
+		price = true_cost * w.rng.randf_range(0.98, 1.06)
 		plans_change_orders = true
 		cuts_materials = w.rng.randf() < 0.7
 	price *= w.rng.randf_range(0.96, 1.05)
 	var days: int = int(float(p.get("base_days", BASE_DAYS.get(ptype, 30))) * (1.1 - skill * 0.2) * (1.0 + float(co["workload"]) * 0.05) * w.rng.randf_range(0.95, 1.1)) + 4
-	var q: float = clampf(skill * (0.75 + float(co["honesty"]) / 400.0) + w.rng.randf_range(-0.05, 0.05), 0.15, 1.0)
+	# a licensed crew's work lands where its skill puts it, about 55 to 85 of
+	# 100; honesty decides whether corners get cut where no one looks
+	var q: float = clampf(0.35 + skill * 0.55 + (float(co["honesty"]) - 50.0) / 1000.0 + w.rng.randf_range(-0.05, 0.05), 0.15, 1.0)
 	if cuts_materials:
-		q *= 0.6
+		q *= 0.8
 	var dt: Array = _deadline_terms(p, price, days)
 	price = float(dt[0])
 	days = int(dt[1])
@@ -562,7 +565,7 @@ static func _local_bid(w: LTWorld, p: Dictionary, b: Dictionary) -> Dictionary:
 		plans = true
 	var crew_factor: float = clampf(float(crew) / 4.0, 0.4, 1.5)
 	var days: int = int(float(p.get("base_days", BASE_DAYS.get(ptype, 30))) * (1.15 - skill * 0.2) / crew_factor * (1.0 + float(busy) * 0.3)) + 2
-	var q2: float = clampf(skill * (0.8 + float(t["honesty"]) / 500.0) + w.rng.randf_range(-0.06, 0.06), 0.15, 1.0)
+	var q2: float = clampf(0.3 + skill * 0.6 + (float(t["honesty"]) - 50.0) / 1000.0 + w.rng.randf_range(-0.06, 0.06), 0.15, 1.0)
 	var dt: Array = _deadline_terms(p, price, days)
 	price = float(dt[0])
 	days = int(dt[1])
@@ -783,14 +786,39 @@ static func _maybe_kickback(w: LTWorld, p: Dictionary) -> void:
 			w.companies[int(p["winner"]["id"])]["defects"] = int(w.companies[int(p["winner"]["id"])]["defects"]) + 1
 
 
+## The final inspection a building must pass before anyone can use it, by the
+## city's building code: loose (only the county's basics), standard, strict.
+const PASS_MARK: Array = [0.3, 0.5, 0.6]
+const FAILED_ITEMS: Array = ["framing nailed short of the code", "no flashing at the roof valleys", "a furnace flue too close to the framing", "wiring without the required breakers", "a foundation poured without enough rebar", "no vapor barrier under the slab"]
+const ROAD_FAILED: Array = ["a base course thinner than the plans", "asphalt laid too cold to compact", "drainage culverts set at the wrong grade"]
+
+
+static func pass_mark(w: LTWorld) -> float:
+	return float(PASS_MARK[clampi(int(round(float(w.city["laws"].get("building_code", 1.0)))), 0, 2)])
+
+
 static func _finish(w: LTWorld, p: Dictionary) -> void:
+	var q: float = clampf(float(p["quality_target"]) + w.rng.randf_range(-0.04, 0.04), 0.1, 1.0)
+	# the inspector walks it before anyone moves in or drives on it. Work under
+	# the code fails, and the builder tears out and redoes it at its own cost.
+	# A clerk who took a "thank you" signed it off without looking.
+	# the inspector judges the work, not the materials the owner chose: a
+	# well-laid gravel lane passes, a botched concrete one does not
+	var mark: float = pass_mark(w)
+	var spec_q: float = spec_quality(p)
+	var looked_away: bool = not p["kickback"].is_empty()
+	if q - spec_q < mark and not looked_away and int(p.get("reworks", 0)) < 2:
+		_fail_inspection(w, p, q - spec_q, mark)
+		return
 	_progress_payment(w, p)
-	var floor_q: float = 0.1 + float(w.city["laws"].get("building_code", 1.0)) * 0.12
-	var q: float = clampf(float(p["quality_target"]) + w.rng.randf_range(-0.04, 0.04), floor_q, 1.0)
-	var defect: bool = w.rng.randf() < (0.5 - q * 0.5)
-	if defect:
-		q *= 0.85
-		_event(w, p, "Inspection found defects: %s." % ("cracked base and thin asphalt" if is_road(str(p["ptype"])) else "a leaking roof and uneven floors"))
+	var road: bool = is_road(str(p["ptype"]))
+	if not looked_away and int(p.get("reworks", 0)) > 0:
+		q = maxf(q, mark + spec_q)
+	# a punch list is normal on any job and is fixed before handover; it is not
+	# a defect on the builder's record
+	var defect: bool = false
+	if w.rng.randf() < (0.35 - q * 0.35):
+		_event(w, p, "The final walk-through found punch-list items (%s). %s fixed them before handing it over." % ["soft spots in the asphalt" if road else "sticking doors, a dripping faucet, missing trim", p["winner_name"]])
 	p["quality"] = q
 	p["status"] = "done"
 	if int(p["lot"]) >= 0 and not ["remodel", "expansion"].has(str(p["ptype"])):
@@ -935,6 +963,34 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 	w.chronicle_add("\"%s\" is finished by %s. Quality %d of 100.%s" % [p["title"], p["winner_name"], int(q * 100.0), " %d days late." % late if late > 0 else ""], "project", true, [])
 
 
+static func _fail_inspection(w: LTWorld, p: Dictionary, q: float, mark: float) -> void:
+	p["reworks"] = int(p.get("reworks", 0)) + 1
+	p["failed_inspections"] = int(p.get("failed_inspections", 0)) + 1
+	var road: bool = is_road(str(p["ptype"]))
+	var items: Array = ROAD_FAILED if road else FAILED_ITEMS
+	var item: String = str(items[w.rng.randi_range(0, items.size() - 1)])
+	var cost: int = int(float(p["price"]) * clampf(mark - q + 0.04, 0.03, 0.25) * 0.6)
+	var days: int = w.rng.randi_range(10, 30)
+	if str(p["winner"]["kind"]) == "local":
+		var b: Dictionary = w.biz(int(p["winner"]["id"]))
+		if not b.is_empty():
+			cost = w.ledger.pay(w.acct_b(b), "outside", mini(cost, maxi(0, w.biz_cash(b))), "rework")
+			b["defects"] = int(b["defects"]) + 1
+			b["reputation"] = clampf(float(b["reputation"]) - 6.0, 0.0, 100.0)
+			w.log_biz(b, "Failed the final inspection on \"%s\" (%s). Redoing it at our own cost, about %s." % [p["title"], item, LTMoney.fmt(cost)])
+	else:
+		var co: Dictionary = w.companies[int(p["winner"]["id"])]
+		co["defects"] = int(co["defects"]) + 1
+		co["quality_hist"].append(q)
+	p["quality_target"] = clampf(mark + w.rng.randf_range(0.02, 0.1) + spec_quality(p), 0.1, 1.0)
+	p["progress"] = 0.9
+	p["stage"] = "redoing failed work"
+	p["days_promised"] = int(p["days_promised"]) + days
+	var who: String = "the city" if not bool(p["private"]) else str(p.get("developer", {}).get("name", "the owner"))
+	_event(w, p, "Failed the final inspection: %s (work at quality %d, the code asks %d). %s must redo it at its own cost, about %s and %d more days, before %s can %s." % [item, int(q * 100.0), int(mark * 100.0), p["winner_name"], LTMoney.fmt(cost), days, who, "open it" if road else "move in"])
+	w.chronicle_add("\"%s\" failed its final inspection: %s. %s is redoing it at its own cost." % [p["title"], item, p["winner_name"]], "project", not bool(p["private"]), [])
+
+
 static func expected_days_to_repair(w: LTWorld, street_id: int) -> float:
 	var cond: float = LTGeography.street_condition(w, street_id)
 	var q: float = LTGeography.street_quality(w, street_id)
@@ -1024,18 +1080,38 @@ static func _developers(w: LTWorld) -> void:
 		_event(w, p2, "Private project by %s. They pick the builder, not the mayor." % dev["name"])
 
 
+## What a builder's visible record is worth to a buyer, as a share of the price:
+## the grade from past jobs, less the share of jobs with defects or overruns.
+static func record_value(b: Dictionary) -> float:
+	var v: float = {"A": 0.14, "B": 0.08, "C": 0.0, "D": -0.12, "F": -0.25, "new": -0.05}.get(str(b["grade"]), 0.0)
+	var rx: RegEx = RegEx.new()
+	rx.compile("(\\d+) jobs, (\\d+) overruns(?:, \\d+ late)?, (\\d+) defects")
+	var m: RegExMatch = rx.search(str(b.get("record", "")))
+	if m != null:
+		var jobs: float = maxf(1.0, float(m.get_string(1)))
+		v -= minf(0.2, float(m.get_string(3)) / jobs * 0.25) + minf(0.08, float(m.get_string(2)) / jobs * 0.08)
+	return v
+
+
 static func _developer_award(w: LTWorld, p: Dictionary) -> void:
 	if str(p["developer"].get("kind", "")) == "life":
 		# the player picks their own builder
 		LTLifeC.bids_in(w, p)
 		return
+	# a buyer cannot see how good the work will be, only the price, the
+	# builder's grade and its record. Most pay a little more for a builder
+	# with a clean record; a few take the lowest price whatever it says.
 	var best: int = -1
 	var best_s: float = -1e18
+	var thrift: float = w.rng.randf_range(0.6, 1.4)
+	if w.rng.randf() < 0.15:
+		thrift = 3.0
 	for i in p["bids"].size():
 		var b: Dictionary = p["bids"][i]
-		var s: float = -float(b["price"]) / 100.0 + (float(b["hidden_quality"]) * 0.5 + 0.5) * 50000.0 * (0.6 if str(b["grade"]) == "new" else 1.0)
+		var price: float = float(b["price"]) / 100.0
+		var s: float = -price * thrift + price * record_value(b) + w.rng.randf_range(-0.02, 0.02) * price
 		if bool(b["local"]):
-			s += 8000.0
+			s += 0.02 * price
 		if s > best_s:
 			best_s = s
 			best = i

@@ -5885,6 +5885,7 @@ func _life_land(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 				row.add_child(_btn("Sell %s" % _money(price), func():
 					_life_act({"do": "list_land", "lot": lid, "price": price})
 					refresh_tab(), "Near what it is worth sells in a few months. Over, it can sit."))
+	_lot_lines(box, ww, c)
 	var fb: VBoxContainer = _card(box, "Land for sale", "Pay cash, or take a land loan: %d%% down, %d years, a point and a half over the mortgage rate, credit of 640 or better. Closing is %s." % [int(LTLifeC.LAND_DOWN * 100.0), LTLifeC.LAND_YEARS, _money(LTLifeC.LAND_CLOSING)])
 	var sale: Array = LTLifeC.land_for_sale(ww, c)
 	if sale.is_empty():
@@ -5899,6 +5900,102 @@ func _life_land(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 		row2.add_child(_btn("Land loan", func():
 			_life_act({"do": "buy_land", "lot": lid2, "loan": true})
 			refresh_tab(), "%s down, then %s a month at %.2f%%." % [_money(int(t["down"])), _money(int(t["payment"])), float(t["rate"]) * 100.0]))
+
+
+## Lot lines: combine lots you own, split off a new lot for the city to approve,
+## or move a side line by selling a strip to the neighbors or buying one from
+## them. Lots stay four-sided, as nearly all real platted lots are.
+var _ll: Dictionary = {}   # lot id -> {feet, low}
+
+
+func _lot_lines(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
+	var lots: Array = LTLand.my_lots(ww, c)
+	if lots.is_empty():
+		return
+	var cb: VBoxContainer = _card(box, "Lot lines", "Combine lots you own, split off a new lot (the mayor approves it), or sell or buy a strip along a side line. A strip needs a boundary survey (%s) and the city's review (%s); the lot left over must meet the zoning." % [_money(LTLand.SURVEY_COST), _money(LTLand.ADJUST_FEE)])
+	for l in lots:
+		var lid: int = int(l["id"])
+		var fw: float = LTGeography.lot_frontage(l)
+		var dp: float = LTGeography.lot_depth(l)
+		var st: Dictionary = _ll.get(lid, {"feet": 10, "low": true})
+		cb.add_child(_lbl("%s: %d by %d feet, %s" % [LTGeography.lot_label(ww, lid), int(round(fw * 3.28)), int(round(dp * 3.28)), "your house" if str(l["use"]) == "house" else "empty"], 15, LTPal.TEXT))
+		for n in LTLand.side_neighbors(ww, l):
+			if LTLand.same_owner(l, n) and (str(n["use"]) == "empty" or str(l["use"]) == "empty") and str(n["zone"]) == str(l["zone"]):
+				var nid: int = int(n["id"])
+				var crow: HBoxContainer = HBoxContainer.new()
+				crow.add_child(_btn("Combine with lot %d" % (nid + 1), func():
+					_life_act({"do": "lot_line", "how": "combine", "lot": lid, "other": nid})
+					refresh_tab(), "One lot, one deed and one tax bill. The county records it."))
+				cb.add_child(crow)
+		var pick: HFlowContainer = HFlowContainer.new()
+		pick.add_child(_lbl("Side:", 14, LTPal.SUB))
+		for low in [true, false]:
+			var lw: bool = low
+			var sb: Button = _btn(_cap(LTLand.side_name(l, low)), func():
+				_ll[lid] = {"feet": int(st["feet"]), "low": lw}
+				refresh_tab())
+			sb.toggle_mode = true
+			sb.button_pressed = bool(st["low"]) == low
+			pick.add_child(sb)
+		pick.add_child(_lbl("  Width:", 14, LTPal.SUB))
+		for ft in [5, 10, 15, 20, 25, 30, 40, 50, 66]:
+			if float(ft) / 3.28 >= fw:
+				continue
+			var f2: int = ft
+			var wb: Button = _btn("%d ft" % ft, func():
+				_ll[lid] = {"feet": f2, "low": bool(st["low"])}
+				refresh_tab())
+			wb.toggle_mode = true
+			wb.button_pressed = int(st["feet"]) == ft
+			pick.add_child(wb)
+		cb.add_child(pick)
+		var feet: int = int(st["feet"])
+		var low2: bool = bool(st["low"])
+		var width: float = float(feet) / 3.28
+		var side: String = LTLand.side_name(l, low2)
+		var acts: HFlowContainer = HFlowContainer.new()
+		var sp: Dictionary = LTLand.split_plan(ww, l, width, 0 if low2 else 1)
+		var lv: int = LTGeography.land_value(str(l["zone"]), width * dp)
+		var plat_b: Button = _btn("Split off the %s %d ft as a new lot" % [side, feet], func():
+			var r: Dictionary = _life_act({"do": "lot_line", "how": "plat", "lot": lid, "feet": feet, "low": low2, "ask": int(float(lv) * 1.1)})
+			if bool(r.get("ok", false)):
+				_ll.erase(lid)
+			refresh_tab(), ("A new building lot to sell, listed at about %s once the mayor approves." % _money(int(float(lv) * 1.1))) if bool(sp["ok"]) else "Not allowed: %s." % sp["why"])
+		plat_b.disabled = not bool(sp["ok"])
+		acts.add_child(plat_b)
+		var nb: Dictionary = LTLand.neighbor_on(ww, l, low2)
+		if not nb.is_empty() and not LTLand.same_owner(l, nb):
+			var who: String = _lot_owner_name(ww, nb)
+			var ss: Dictionary = LTLand.strip_plan(ww, l, width, low2)
+			for f in [1.0, 1.2]:
+				var price: int = int(float(int(ss.get("worth", 0))) * f)
+				var sell_b: Button = _btn("Sell the strip to %s for %s" % [who, _money(price)], func():
+					_life_act({"do": "lot_line", "how": "sell_strip", "lot": lid, "feet": feet, "low": low2, "price": price})
+					refresh_tab(), ("The land is worth about %s. They may say no." % _money(int(ss["worth"]))) if bool(ss["ok"]) else "Not allowed: %s." % ss["why"])
+				sell_b.disabled = not bool(ss["ok"])
+				acts.add_child(sell_b)
+			var bs: Dictionary = LTLand.strip_plan(ww, nb, width, not low2)
+			for f in [1.0, 1.2]:
+				var price2: int = int(float(int(bs.get("worth", 0))) * f)
+				var buy_b: Button = _btn("Buy %d ft from %s for %s" % [feet, who, _money(price2)], func():
+					_life_act({"do": "lot_line", "how": "buy_strip", "lot": lid, "feet": feet, "low": low2, "price": price2})
+					refresh_tab(), ("Their land along your %s line. They may say no." % side) if bool(bs["ok"]) else "Not allowed: %s." % bs["why"])
+				buy_b.disabled = not bool(bs["ok"])
+				acts.add_child(buy_b)
+		cb.add_child(acts)
+
+
+func _lot_owner_name(ww: LTWorld, l: Dictionary) -> String:
+	match str(l["owner_kind"]):
+		"city":
+			return "the city"
+		"business":
+			var b: Dictionary = ww.biz(int(l["owner_id"]))
+			return str(b["name"]) if not b.is_empty() else "a business"
+		"sim":
+			var o: Dictionary = ww.cit(int(l["owner_id"]))
+			return "the %s family" % str(o["last_name"]) if not o.is_empty() else "the owner"
+	return "the owner"
 
 
 func _house_designer(lot_id: int, spec_in: Dictionary) -> void:

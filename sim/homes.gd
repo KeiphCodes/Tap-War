@@ -792,22 +792,29 @@ static func monthly(w: LTWorld) -> void:
 		_consider(w, h, l)
 
 
-## A house finished below quality 30 shows it within a year or two: a leaking
-## roof, a wet basement, a furnace put in wrong. Under warranty the builder must
-## come back and fix it at its own cost; after that the family pays, and the
-## builder's record carries it. A family that cannot pay lives with it, unhappy.
-const POOR_BUILD: float = 0.3
+## A house that passed inspection is sound. One that slipped through, under a
+## loose code or with an inspector who looked away, shows it within a few
+## years: a leaking roof, a wet basement, a furnace put in wrong. Under the
+## written warranty the builder must fix it; an honest one does, a shady one
+## stalls and gets sued. After the warranty, the law still holds a builder to
+## workmanlike construction for years (the implied warranty, up to the statute
+## of repose), so a family with a real defect can sue. Lawyers take these on
+## contingency, a third of what is won, and they take months.
+const POOR_BUILD: float = 0.45
+const SUE_YEARS: int = 10
 const POOR_PROBLEMS: Array = ["the roof leaks over the bedrooms", "water comes up through the basement floor", "the furnace was vented wrong and keeps shutting off", "the floors have settled and the doors will not close", "the windows were set without flashing and the walls are wet"]
 
 
 static func _poor_builds(w: LTWorld) -> void:
+	_court_suits(w)
 	for p in w.projects:
 		if str(p["ptype"]) != "house" or str(p["status"]) != "done" or float(p.get("quality", 1.0)) >= POOR_BUILD or bool(p.get("poor_handled", false)):
 			continue
-		if w.day - int(p["done_day"]) > 730:
+		if w.day - int(p["done_day"]) > 365 * 3:
 			p["poor_handled"] = true
 			continue
-		if w.rng.randf() >= 0.3:
+		# the worse the work, the sooner it shows
+		if w.rng.randf() >= 0.08 + (POOR_BUILD - float(p["quality"])) * 0.8:
 			continue
 		var l: Dictionary = w.lot(int(p["lot"]))
 		if str(l.get("use", "")) != "house":
@@ -823,42 +830,143 @@ static func _poor_builds(w: LTWorld) -> void:
 		var fam: String = "the %s family" % str(w.cit(int(h["members"][0]))["last_name"]) if not h.is_empty() else "the owner"
 		var builder: String = str(p.get("winner_name", "the builder"))
 		var label: String = LTGeography.lot_label(w, int(l["id"]))
-		if w.day <= int(p["warranty_until"]):
-			# a warranty claim: the builder pays
+		_mark_defect(w, p)
+		var honest: int = builder_honesty(w, p)
+		if w.day <= int(p["warranty_until"]) and (honest >= 40 or w.rng.randf() < 0.5):
+			# a warranty claim: the builder comes back and pays
 			if str(p["winner"].get("kind", "")) == "local":
 				var b: Dictionary = w.biz(int(p["winner"]["id"]))
 				if not b.is_empty():
-					w.ledger.pay(w.acct_b(b), "outside", fix, "warranty_repairs")
-					b["defects"] = int(b.get("defects", 0)) + 1
-			elif str(p["winner"].get("kind", "")) == "outside":
-				var co: Dictionary = w.companies[int(p["winner"]["id"])]
-				co["defects"] = int(co["defects"]) + 1
-			l["build_quality"] = maxf(float(l.get("build_quality", 0.0)), 0.45)
-			l["condition"] = maxf(float(l["condition"]), 65.0)
+					w.ledger.pay(w.acct_b(b), "outside", mini(fix, maxi(0, w.biz_cash(b))), "warranty_repairs")
+			_repaired(l, 0.5)
 			p["warranty_repairs"] = int(p.get("warranty_repairs", 0)) + 1
 			w.chronicle_add("At %s, %s: the house %s built for %s at quality %d. %s filed a warranty claim and %s fixed it at its own cost, about %s." % [label, what, builder, fam, int(float(p["quality"]) * 100.0), fam.capitalize(), builder, LTMoney.fmt(fix)], "housing", true, [])
 			continue
-		# past the warranty: the family pays, or lives with it
-		var paid: int = 0
-		if not h.is_empty():
-			for cid in h["members"]:
-				var c: Dictionary = w.cit(int(cid))
-				if w.age_years(c) >= 18 and paid < fix:
-					paid += w.ledger.pay(w.acct_p(c), "outside", mini(fix - paid, maxi(0, w.cash(c) - LTMoney.dollars(500.0))), "home_repairs")
-		if paid >= fix:
-			l["build_quality"] = maxf(float(l.get("build_quality", 0.0)), 0.4)
-			w.chronicle_add("At %s, %s. The warranty from %s had run out, so %s paid %s to fix it." % [label, what, builder, fam, LTMoney.fmt(fix)], "housing", true, [])
+		var stalled: bool = w.day <= int(p["warranty_until"])
+		if h.is_empty():
+			continue
+		var me: int = LTLife.cid(w)
+		if me >= 0 and h["members"].has(me):
+			# the player decides
+			LTLife.add_card(w, "c_builder_suit", "Your house: %s" % what, "%s built your house at quality %d. %s %s Fixing it costs about %s.\n\nA lawyer would take the case on contingency: a third of what you win, nothing if you lose. Builders are held to workmanlike construction for %d years." % [builder, int(float(p["quality"]) * 100.0), what.capitalize() + ".", ("It is under warranty, but %s keeps putting you off." % builder) if stalled else "The written warranty has run out.", LTMoney.fmt(fix), SUE_YEARS], [["sue", "Sue the builder", "A third of any award goes to the lawyer."], ["pay", "Pay to fix it", "About %s." % LTMoney.fmt(fix)], ["live", "Live with it", "The house keeps getting worse."]], {"pid": int(p["id"]), "fix": fix, "what": what, "hh": int(h["id"])})
+			continue
+		var adults: Array = w.household_adults(h)
+		var a0: Dictionary = adults[0] if not adults.is_empty() else w.cit(int(h["members"][0]))
+		# most families with a real defect and a builder who will not pay go to a
+		# lawyer; some just want it fixed and pay
+		var sue_p: float = 0.55 + (0.2 if stalled else 0.0) + (float(a0["traits"].get("risk", 50.0)) - 50.0) / 250.0
+		if w.rng.randf() < sue_p:
+			file_suit(w, p, h, fix, what)
+			if stalled:
+				w.chronicle_add("At %s, %s. %s would not honor its warranty, so %s sued." % [label, what, builder, fam], "housing", true, [])
+			else:
+				w.chronicle_add("At %s, %s. The written warranty from %s had run out, so %s sued for faulty construction." % [label, what, builder, fam], "housing", true, [])
+			continue
+		pay_or_live(w, p, h, fix, what, l, label, fam, builder)
+
+
+static func builder_honesty(w: LTWorld, p: Dictionary) -> int:
+	var win: Dictionary = p.get("winner", {})
+	if str(win.get("kind", "")) == "outside":
+		return int(w.companies[int(win["id"])]["honesty"])
+	var b: Dictionary = w.biz(int(win.get("id", -1)))
+	if b.is_empty() or b["owners"].is_empty():
+		return 50
+	return int(w.cit(int(b["owners"][0]))["traits"]["honesty"])
+
+
+static func _mark_defect(w: LTWorld, p: Dictionary) -> void:
+	var win: Dictionary = p.get("winner", {})
+	if str(win.get("kind", "")) == "outside":
+		var co: Dictionary = w.companies[int(win["id"])]
+		co["defects"] = int(co["defects"]) + 1
+	elif str(win.get("kind", "")) == "local":
+		var b: Dictionary = w.biz(int(win["id"]))
+		if not b.is_empty():
+			b["defects"] = int(b.get("defects", 0)) + 1
+			b["reputation"] = clampf(float(b["reputation"]) - 8.0, 0.0, 100.0)
+
+
+static func _repaired(l: Dictionary, q: float) -> void:
+	l["build_quality"] = maxf(float(l.get("build_quality", 0.0)), q)
+	l["condition"] = maxf(float(l["condition"]), 70.0)
+
+
+static func pay_or_live(w: LTWorld, p: Dictionary, h: Dictionary, fix: int, what: String, l: Dictionary, label: String, fam: String, builder: String) -> void:
+	var paid: int = 0
+	for cid in h["members"]:
+		var c: Dictionary = w.cit(int(cid))
+		if w.age_years(c) >= 18 and paid < fix:
+			paid += w.ledger.pay(w.acct_p(c), "outside", mini(fix - paid, maxi(0, w.cash(c) - LTMoney.dollars(500.0))), "home_repairs")
+	if paid >= fix:
+		_repaired(l, 0.45)
+		w.chronicle_add("At %s, %s. %s paid %s to fix what %s left behind." % [label, what, fam.capitalize(), LTMoney.fmt(fix), builder], "housing", true, [])
+		return
+	l["condition"] = maxf(20.0, float(l["condition"]) - 20.0)
+	for cid in h["members"]:
+		var c2: Dictionary = w.cit(int(cid))
+		if c2["needs"].has("shelter"):
+			c2["needs"]["shelter"] = clampf(float(c2["needs"]["shelter"]) - 25.0, 0.0, 100.0)
+		w.log_sim(c2, "Living with a badly built house: %s, and no money to fix it." % what, true)
+	w.chronicle_add("At %s, %s. %s could not pay the %s to fix it, so they are living with it." % [label, what, fam.capitalize(), LTMoney.fmt(fix)], "housing", true, [])
+
+
+## A lawsuit against the builder, decided months later.
+static func file_suit(w: LTWorld, p: Dictionary, h: Dictionary, fix: int, what: String) -> void:
+	if not w.city.has("suits"):
+		w.city["suits"] = []
+	w.city["suits"].append({"pid": int(p["id"]), "hh": int(h["id"]), "fix": fix, "what": what, "filed": w.day, "decide": w.day + w.rng.randi_range(150, 360), "done": false})
+	for m in w.household_adults(h):
+		w.log_sim(m, "Sued %s over the house: %s. A lawyer took the case for a third of whatever is won." % [p["winner_name"], what], true)
+
+
+static func _court_suits(w: LTWorld) -> void:
+	for s in w.city.get("suits", []):
+		if bool(s["done"]) or w.day < int(s["decide"]):
+			continue
+		s["done"] = true
+		var p: Dictionary = w.projects[int(s["pid"])]
+		var h: Dictionary = w.hh(int(s["hh"]))
+		var l: Dictionary = w.lot(int(p["lot"]))
+		var q: float = float(p["quality"])
+		var builder: String = str(p["winner_name"])
+		# the worse the work, the stronger the case; a bribed inspection is in the record
+		var win_p: float = clampf(0.5 + (POOR_BUILD - q) * 2.5 + (0.15 if not p["kickback"].is_empty() else 0.0) + (0.1 if int(p.get("failed_inspections", 0)) > 0 else 0.0), 0.3, 0.92)
+		var members: Array = w.household_adults(h) if not h.is_empty() else []
+		var fam: String = "the %s family" % str(members[0]["last_name"]) if not members.is_empty() else "the former owners"
+		if w.rng.randf() >= win_p:
+			w.chronicle_add("The court sided with %s in the suit over the house at %s: not enough proof the work was below the standard. %s owes its lawyer nothing." % [builder, LTGeography.lot_label(w, int(l["id"])), fam.capitalize()], "housing", true, [])
+			for m in members:
+				w.log_sim(m, "Lost the suit against %s over the house." % builder, true)
+				m["needs"]["respect"] = clampf(float(m["needs"]["respect"]) - 8.0, 0.0, 100.0)
+			continue
+		# repairs, plus what living with it cost: hotel nights, ruined belongings
+		var award: int = int(float(int(s["fix"])) * w.rng.randf_range(1.1, 1.5))
+		var got: int = 0
+		var src: String = "outside"
+		var note: String = ""
+		if str(p["winner"]["kind"]) == "local":
+			var b: Dictionary = w.biz(int(p["winner"]["id"]))
+			if not b.is_empty():
+				src = w.acct_b(b)
+				got = mini(award, maxi(0, w.biz_cash(b)))
+				if got < award and str(b["status"]) == "open":
+					LTEconomy.close_business(w, b, "a court judgment for a badly built house that it could not pay")
+					note = " %s could pay only %s of it and closed." % [builder, LTMoney.fmt(got)]
 		else:
-			l["condition"] = maxf(20.0, float(l["condition"]) - 20.0)
-			for cid in h.get("members", []):
-				var c2: Dictionary = w.cit(int(cid))
-				if c2["needs"].has("shelter"):
-					c2["needs"]["shelter"] = clampf(float(c2["needs"]["shelter"]) - 25.0, 0.0, 100.0)
-				w.log_sim(c2, "Living with a badly built house: %s, and no money to fix it." % what, true)
-			w.chronicle_add("At %s, %s. The warranty from %s had run out and %s could not pay the %s to fix it, so they are living with it." % [label, what, builder, fam, LTMoney.fmt(fix)], "housing", true, [])
-		if str(p["winner"].get("kind", "")) == "outside":
-			var co2: Dictionary = w.companies[int(p["winner"]["id"])]
-			co2["defects"] = int(co2["defects"]) + 1
+			got = award
+		var fee: int = got / 3
+		var to: String = w.acct_p(members[0]) if not members.is_empty() else "outside"
+		if got > 0:
+			w.ledger.pay(src, to, got - fee, "court_award")
+			if src != "outside":
+				w.ledger.pay(src, "outside", fee, "legal_fees")
+		if not members.is_empty() and int(l["id"]) == int(h.get("lot", -1)):
+			_repaired(l, 0.6)
+		for m in members:
+			w.log_sim(m, "Won the suit against %s over the house: %s awarded, %s to the lawyer.%s" % [builder, LTMoney.fmt(award), LTMoney.fmt(fee), note], true)
+			m["needs"]["shelter"] = clampf(float(m["needs"]["shelter"]) + 15.0, 0.0, 100.0)
+		w.chronicle_add("A jury awarded %s %s against %s for faulty work on their house at %s.%s" % [fam, LTMoney.fmt(award), builder, LTGeography.lot_label(w, int(l["id"])), note], "housing", true, [])
 
 
 static func _busy(w: LTWorld, lot_id: int) -> bool:

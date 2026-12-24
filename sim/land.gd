@@ -109,7 +109,7 @@ static func buyable_next_door(w: LTWorld, l: Dictionary) -> Array:
 
 ## Where a split would go: [ok, why, cut, keep side] with the cut measured in
 ## meters from the lot's low edge (x for lots facing north or south, z otherwise).
-static func split_plan(w: LTWorld, l: Dictionary, new_width: float) -> Dictionary:
+static func split_plan(w: LTWorld, l: Dictionary, new_width: float, side: int = -1) -> Dictionary:
 	var fw: float = LTGeography.lot_frontage(l)
 	var dp: float = LTGeography.lot_depth(l)
 	var mn: Array = minimum(str(l["zone"]))
@@ -123,7 +123,7 @@ static func split_plan(w: LTWorld, l: Dictionary, new_width: float) -> Dictionar
 	if str(l["use"]) == "house" and l.has("home"):
 		var lay: Dictionary = LTHomes.layout(l, l["home"])
 		var hx: float = (float(lay["house"][0]) + float(lay["house"][2])) * 0.5
-		cut_low = hx > 0.0
+		cut_low = hx > 0.0 if side < 0 else side == 0
 		# the house must still fit what is left, with its setbacks
 		var trial: Dictionary = l.duplicate(true)
 		_apply_cut(trial, new_width, cut_low)
@@ -132,6 +132,8 @@ static func split_plan(w: LTWorld, l: Dictionary, new_width: float) -> Dictionar
 			return {"ok": false, "why": "the house would sit too close to the new lot line"}
 	elif str(l["use"]) != "empty":
 		return {"ok": false, "why": "only empty lots and house lots can be split"}
+	elif side >= 0:
+		cut_low = side == 0
 	return {"ok": true, "why": "", "width": new_width, "low": cut_low}
 
 
@@ -168,9 +170,9 @@ static func _apply_cut(l: Dictionary, new_width: float, cut_low: bool) -> void:
 
 
 ## Carries out an approved split: a new lot with the same owner, zone and street.
-static func split(w: LTWorld, lot_id: int, new_width: float) -> Dictionary:
+static func split(w: LTWorld, lot_id: int, new_width: float, side: int = -1) -> Dictionary:
 	var l: Dictionary = w.lot(lot_id)
-	var sp: Dictionary = split_plan(w, l, new_width)
+	var sp: Dictionary = split_plan(w, l, new_width, side)
 	if not bool(sp["ok"]):
 		return {"ok": false, "message": "Cannot split lot %d: %s." % [lot_id + 1, sp["why"]]}
 	var ax: String = "x" if ["n", "s"].has(str(l["front"])) else "z"
@@ -214,10 +216,262 @@ static func split(w: LTWorld, lot_id: int, new_width: float) -> Dictionary:
 	return {"ok": true, "message": "Lot %d was split; the new lot is %d." % [lot_id + 1, nid + 1], "new_lot": nid}
 
 
+# ---------------------------------------------------------------- moving a side line
+
+## Deeds name land by the compass: "the east 20 feet of Lot 5". A lot's two side
+## lines are its low and high edge along the street.
+static func side_name(l: Dictionary, low: bool) -> String:
+	if ["n", "s"].has(str(l["front"])):
+		return "west" if low else "east"
+	return "north" if low else "south"
+
+
+## The lot that shares the side line on that side, if any.
+static func neighbor_on(w: LTWorld, l: Dictionary, low: bool) -> Dictionary:
+	var ax: String = "x" if ["n", "s"].has(str(l["front"])) else "z"
+	for o in side_neighbors(w, l):
+		if low and absf(float(o[ax + "1"]) - float(l[ax + "0"])) < 0.1:
+			return o
+		if not low and absf(float(o[ax + "0"]) - float(l[ax + "1"])) < 0.1:
+			return o
+	return {}
+
+
+## Moving the side line between two lots: a lot line adjustment. No new lot is
+## made, so the city planner signs it off when both lots still meet the zoning
+## and any house still keeps its setbacks; the mayor is not asked. It needs a
+## boundary survey and a new deed for the strip.
+const SURVEY_COST: int = 140000      # boundary survey and the stakes in the ground
+const ADJUST_FEE: int = 25000        # the city's lot line adjustment review and recording
+
+
+static func strip_plan(w: LTWorld, l: Dictionary, width: float, low: bool) -> Dictionary:
+	var n: Dictionary = neighbor_on(w, l, low)
+	if n.is_empty():
+		return {"ok": false, "why": "no lot shares that side line"}
+	if str(n["zone"]) != str(l["zone"]):
+		return {"ok": false, "why": "the lot next door is in a different zone"}
+	if not ["empty", "house"].has(str(l["use"])) or not ["empty", "house"].has(str(n["use"])):
+		return {"ok": false, "why": "only empty lots and house lots can trade land"}
+	var mn: Array = minimum(str(l["zone"]))
+	var fw: float = LTGeography.lot_frontage(l)
+	var dp: float = LTGeography.lot_depth(l)
+	if width < 1.0:
+		return {"ok": false, "why": "the strip is too narrow to survey"}
+	if fw - width < float(mn[0]) or (fw - width) * dp < float(mn[1]):
+		return {"ok": false, "why": "what is left would be smaller than the %d foot wide zoning minimum" % int(float(mn[0]) * 3.28)}
+	if str(l["use"]) == "house" and l.has("home"):
+		var trial: Dictionary = l.duplicate(true)
+		_apply_cut(trial, width, low)
+		if not bool(LTHomes.layout(trial, _shifted_home(l, trial))["fits"]):
+			return {"ok": false, "why": "the house would sit closer to the new line than the side setback allows"}
+	var area: float = width * dp
+	var land: int = LTGeography.land_value(str(l["zone"]), LTGeography.lot_area(l))
+	var worth: int = int(float(land) * area / maxf(1.0, LTGeography.lot_area(l)))
+	return {"ok": true, "why": "", "neighbor": int(n["id"]), "area": area, "worth": worth}
+
+
+## Carries out a lot line adjustment: lot l gives a strip `width` wide on its
+## low or high side to the neighbor there, which pays `price` for it.
+static func adjust_line(w: LTWorld, lot_id: int, width: float, low: bool, price: int, why: String) -> Dictionary:
+	var l: Dictionary = w.lot(lot_id)
+	var sp: Dictionary = strip_plan(w, l, width, low)
+	if not bool(sp["ok"]):
+		return {"ok": false, "message": "Cannot move that line: %s." % sp["why"]}
+	var n: Dictionary = w.lot(int(sp["neighbor"]))
+	var buyer: String = LTCivic.owner_acct(w, n)
+	var seller: String = LTCivic.owner_acct(w, l)
+	if buyer != "city" and w.ledger.bal(buyer) < price:
+		return {"ok": false, "message": "The buyer cannot pay %s." % LTMoney.fmt(price)}
+	if price > 0:
+		LTCivic.property_sale(w, buyer, seller, price, lot_id)
+	if seller != "city":
+		w.ledger.pay(seller, "outside", mini(SURVEY_COST, maxi(0, w.ledger.bal(seller))), "survey")
+		w.ledger.pay(seller, "city", mini(ADJUST_FEE, maxi(0, w.ledger.bal(seller))), "permit_fees")
+	var old_l: Dictionary = l.duplicate(true)
+	var old_n: Dictionary = n.duplicate(true)
+	var ax: String = "x" if ["n", "s"].has(str(l["front"])) else "z"
+	_apply_cut(l, width, low)
+	if low:
+		n[ax + "1"] = float(n[ax + "1"]) + width
+	else:
+		n[ax + "0"] = float(n[ax + "0"]) - width
+	if l.has("home"):
+		l["home"] = _shifted_home(old_l, l)
+	if n.has("home"):
+		n["home"] = _shifted_home(old_n, n)
+	var moved: int = int(sp["worth"])
+	l["value"] = maxi(0, int(l["value"]) - moved)
+	n["value"] = int(n["value"]) + moved
+	var deed: String = "the %s %d feet of lot %d" % [side_name(old_l, low), int(round(width * 3.28)), lot_id + 1]
+	for x in [[l, "Sold %s to the owner of lot %d for %s. %s" % [deed, int(n["id"]) + 1, LTMoney.fmt(price), why]], [n, "Bought %s for %s and made it part of this lot. %s" % [deed, LTMoney.fmt(price), why]]]:
+		if not x[0].has("record"):
+			x[0]["record"] = []
+		x[0]["record"].append({"day": w.day, "text": x[1]})
+	w.dist_cache.clear()
+	_count(w, "lot_line_moves")
+	return {"ok": true, "message": "Recorded: %s now belongs to lot %d. Lot %d is %d feet wide, lot %d is %d feet wide." % [deed, int(n["id"]) + 1, lot_id + 1, int(LTGeography.lot_frontage(l) * 3.28), int(n["id"]) + 1, int(LTGeography.lot_frontage(n) * 3.28)], "deed": deed}
+
+
+## Would the owner of lot n buy a strip of land at this price? A family wants
+## room for a garage, a garden or the kids; a business wants room to grow.
+static func strip_wanted(w: LTWorld, n: Dictionary, price: int, worth: int) -> Dictionary:
+	match str(n["owner_kind"]):
+		"city":
+			return {"yes": false, "why": "the city does not buy strips of private land"}
+		"business":
+			var b: Dictionary = w.biz(int(n["owner_id"]))
+			if b.is_empty() or w.biz_cash(b) < price * 2:
+				return {"yes": false, "why": "the business cannot spare the money"}
+			return {"yes": price <= int(float(worth) * 1.15), "why": "the price is more than the land is worth to it" if price > int(float(worth) * 1.15) else ""}
+	var o: Dictionary = w.cit(int(n["owner_id"]))
+	if not w.is_present(o):
+		return {"yes": false, "why": "the owner is not around to ask"}
+	var h: Dictionary = w.hh(int(o["household"]))
+	var cushion: int = LTPeople.monthly_bills(w, h) * 3 if not h.is_empty() else 0
+	if w.cash(o) < price + cushion:
+		return {"yes": false, "why": "%s cannot afford it" % w.full_name(o)}
+	var t: Dictionary = o["traits"]
+	var kids: int = (w.household_members(h).size() - w.household_adults(h).size()) if not h.is_empty() else 0
+	var want: float = 35.0 + float(kids) * 8.0 + (50.0 - float(t["sociability"])) * 0.3 + (float(t["greed"]) - 50.0) * 0.2 - (float(price) / float(maxi(1, worth)) - 1.0) * 120.0 + w.rng.randf_range(-15.0, 15.0)
+	if want < 40.0:
+		return {"yes": false, "why": "%s does not want it at that price" % w.full_name(o)}
+	return {"yes": true, "why": "%s wants %s" % [w.full_name(o), "room for the kids" if kids > 0 else "a wider yard"]}
+
+
+## Would the owner of lot l sell a strip of it to the neighbor at this price?
+static func strip_for_sale(w: LTWorld, l: Dictionary, price: int, worth: int) -> Dictionary:
+	if str(l["owner_kind"]) == "city":
+		return {"yes": price >= worth and not bool(l.get("hold", false)), "why": "" if price >= worth else "the city sells at the appraised value or more"}
+	if str(l["owner_kind"]) != "sim":
+		return {"yes": price >= int(float(worth) * 1.3), "why": "the business would want a good deal more"}
+	var o: Dictionary = w.cit(int(l["owner_id"]))
+	if not w.is_present(o):
+		return {"yes": false, "why": "the owner is not around to ask"}
+	var t: Dictionary = o["traits"]
+	var need: float = (50.0 - float(o["needs"]["money_security"])) * 0.6
+	var will: float = 30.0 + need + (float(t["kindness"]) - 50.0) * 0.2 + (float(price) / float(maxi(1, worth)) - 1.0) * 120.0 + w.rng.randf_range(-15.0, 15.0)
+	if will < 40.0:
+		return {"yes": false, "why": "%s wants to keep the land at that price" % w.full_name(o)}
+	return {"yes": true, "why": ""}
+
+
+## Now and then a family with a wide lot sells a side strip to the neighbors:
+## room for a garage, a driveway or a garden. Most such sales are a few meters.
+static func _strip_sales(w: LTWorld) -> void:
+	var m: int = LTCalendar.month_index(w.day)
+	for l in w.lots:
+		if bool(l.get("removed", false)) or str(l["owner_kind"]) != "sim" or (int(l["id"]) * 11 + 5) % 12 != m:
+			continue
+		if not ["empty", "house"].has(str(l["use"])) or int(l["owner_id"]) == LTLife.cid(w):
+			continue
+		var mn: Array = minimum(str(l["zone"]))
+		var fw: float = LTGeography.lot_frontage(l)
+		if fw < float(mn[0]) * 1.5 or w.rng.randf() > 0.15:
+			continue
+		var width: float = clampf(floorf((fw - float(mn[0])) * 0.4), 3.0, 8.0)
+		for low in [true, false]:
+			var sp: Dictionary = strip_plan(w, l, width, low)
+			if not bool(sp["ok"]):
+				continue
+			var n: Dictionary = w.lot(int(sp["neighbor"]))
+			if str(n["owner_kind"]) != "sim" or int(n["owner_id"]) == LTLife.cid(w):
+				continue
+			var price: int = int(float(int(sp["worth"])) * w.rng.randf_range(1.0, 1.25))
+			if not bool(strip_wanted(w, n, price, int(sp["worth"]))["yes"]) or not bool(strip_for_sale(w, l, price, int(sp["worth"]))["yes"]):
+				continue
+			var r: Dictionary = adjust_line(w, int(l["id"]), width, low, price, "")
+			if bool(r["ok"]):
+				var so: Dictionary = w.cit(int(l["owner_id"]))
+				var bo: Dictionary = w.cit(int(n["owner_id"]))
+				w.log_sim(so, "Sold %s to %s for %s." % [r["deed"], w.full_name(bo), LTMoney.fmt(price)], true)
+				w.log_sim(bo, "Bought %s from %s for %s for a wider yard." % [r["deed"], w.full_name(so), LTMoney.fmt(price)], true)
+				w.chronicle_add("The %s family sold a %d foot strip of their lot to the %s family next door." % [so["last_name"], int(round(width * 3.28)), bo["last_name"]], "housing", false, [])
+				break
+
+
+# ---------------------------------------------------------------- the player's land
+
+## Lots the player owns, house lot included.
+static func my_lots(w: LTWorld, c: Dictionary) -> Array:
+	var out: Array = []
+	for l in w.lots:
+		if not bool(l.get("removed", false)) and str(l["owner_kind"]) == "sim" and int(l["owner_id"]) == int(c["id"]) and ["empty", "house"].has(str(l["use"])):
+			out.append(l)
+	return out
+
+
+static func player_act(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
+	var l: Dictionary = w.lot(int(a.get("lot", -1)))
+	if l.is_empty() or str(l["owner_kind"]) != "sim" or int(l["owner_id"]) != int(c["id"]):
+		return {"ok": false, "message": "That is not your lot."}
+	var width: float = float(a.get("feet", 0.0)) / 3.28
+	var low: bool = bool(a.get("low", true))
+	match str(a.get("how", "")):
+		"combine":
+			var n: Dictionary = w.lot(int(a.get("other", -1)))
+			if n.is_empty() or not same_owner(l, n):
+				return {"ok": false, "message": "You must own both lots."}
+			var keep: Dictionary = l if str(n["use"]) == "empty" else n
+			var add: Dictionary = n if keep == l else l
+			var r: Dictionary = merge(w, int(keep["id"]), int(add["id"]), "Combined by the owner.")
+			if bool(r["ok"]):
+				w.ledger.pay(w.acct_p(c), "city", mini(ADJUST_FEE, w.cash(c)), "permit_fees")
+				w.log_sim(c, "Combined lots %d and %d into one lot." % [int(keep["id"]) + 1, int(add["id"]) + 1], true)
+				r["message"] = "Lots %d and %d are now one lot, %d feet wide. The county recorder filed it for %s." % [int(keep["id"]) + 1, int(add["id"]) + 1, int(LTGeography.lot_frontage(keep) * 3.28), LTMoney.fmt(ADJUST_FEE)]
+			return r
+		"plat":
+			var sp: Dictionary = split_plan(w, l, width, 0 if low else 1)
+			if not bool(sp["ok"]):
+				return {"ok": false, "message": "The city would not accept that plat: %s." % sp["why"]}
+			if _pending_for(w, int(l["id"])):
+				return {"ok": false, "message": "A plat for this lot is already waiting on the mayor."}
+			if w.cash(c) < SURVEY_COST + ADJUST_FEE:
+				return {"ok": false, "message": "The survey and plat fee come to %s." % LTMoney.fmt(SURVEY_COST + ADJUST_FEE)}
+			w.ledger.pay(w.acct_p(c), "outside", SURVEY_COST, "survey")
+			w.ledger.pay(w.acct_p(c), "city", ADJUST_FEE, "permit_fees")
+			_file_plat(w, l, c, width, "to sell a building lot", 0 if low else 1, int(a.get("ask", 0)))
+			return {"ok": true, "message": "Surveyed and filed: the %s %d feet of lot %d as a new lot. The mayor decides; neighbors get a say. If approved it goes up for sale." % [side_name(l, low), int(a["feet"]), int(l["id"]) + 1]}
+		"sell_strip":
+			var sp2: Dictionary = strip_plan(w, l, width, low)
+			if not bool(sp2["ok"]):
+				return {"ok": false, "message": "Cannot sell that strip: %s." % sp2["why"]}
+			var price: int = int(a.get("price", sp2["worth"]))
+			var n2: Dictionary = w.lot(int(sp2["neighbor"]))
+			var ans: Dictionary = strip_wanted(w, n2, price, int(sp2["worth"]))
+			if not bool(ans["yes"]):
+				return {"ok": false, "message": "No sale: %s." % ans["why"]}
+			var r2: Dictionary = adjust_line(w, int(l["id"]), width, low, price, "")
+			if bool(r2["ok"]):
+				w.log_sim(c, "Sold %s to the neighbors for %s." % [r2["deed"], LTMoney.fmt(price)], true)
+			return r2
+		"buy_strip":
+			# the strip comes off the neighbor's lot, on the side that touches mine
+			var n3: Dictionary = neighbor_on(w, l, low)
+			if n3.is_empty():
+				return {"ok": false, "message": "No lot shares that side line."}
+			var sp3: Dictionary = strip_plan(w, n3, width, not low)
+			if not bool(sp3["ok"]):
+				return {"ok": false, "message": "Cannot buy that strip: %s." % sp3["why"]}
+			var price3: int = int(a.get("price", sp3["worth"]))
+			if w.cash(c) < price3:
+				return {"ok": false, "message": "That takes %s in cash." % LTMoney.fmt(price3)}
+			var ans3: Dictionary = strip_for_sale(w, n3, price3, int(sp3["worth"]))
+			if not bool(ans3["yes"]):
+				return {"ok": false, "message": "No sale: %s." % ans3["why"]}
+			# the seller pays for the survey in a real sale; here the buyer asked, so the buyer does
+			var r3: Dictionary = adjust_line(w, int(n3["id"]), width, not low, price3, "")
+			if bool(r3["ok"]):
+				w.log_sim(c, "Bought %s for %s." % [r3["deed"], LTMoney.fmt(price3)], true)
+			return r3
+	return {"ok": false, "message": "Unknown lot line action."}
+
+
 # ---------------------------------------------------------------- what owners decide
 
 static func monthly(w: LTWorld) -> void:
 	land_market(w)
+	_strip_sales(w)
 	_lease_buyouts(w)
 	_bigger_yards(w)
 	_splits(w)
@@ -431,7 +685,7 @@ static func _pending_for(w: LTWorld, lot_id: int) -> bool:
 	return false
 
 
-static func _file_plat(w: LTWorld, l: Dictionary, owner: Dictionary, width: float, why: String) -> void:
+static func _file_plat(w: LTWorld, l: Dictionary, owner: Dictionary, width: float, why: String, side: int = -1, ask: int = 0) -> void:
 	if not w.city.has("plats"):
 		w.city["plats"] = []
 	var for_n: int = 0
@@ -452,9 +706,9 @@ static func _file_plat(w: LTWorld, l: Dictionary, owner: Dictionary, width: floa
 			voices.append("%s is against it: %s" % [w.full_name(n), ["a house would go up right beside theirs", "it will crowd the block", "they liked the open space"][w.rng.randi_range(0, 2)]])
 	var fw: float = LTGeography.lot_frontage(l)
 	var dp: float = LTGeography.lot_depth(l)
-	var p: Dictionary = {"id": w.city["plats"].size(), "lot": int(l["id"]), "cid": int(owner["id"]), "width": width, "why": why,
+	var p: Dictionary = {"id": w.city["plats"].size(), "lot": int(l["id"]), "cid": int(owner["id"]), "width": width, "why": why, "side": side, "ask": ask,
 		"day": w.day, "status": "pending", "for": for_n, "against": against_n, "voices": voices,
-		"text": "Split lot %d (%d by %d feet) into a %d foot wide lot to sell and a %d foot wide lot that keeps %s." % [int(l["id"]) + 1, int(fw * 3.28), int(dp * 3.28), int(width * 3.28), int((fw - width) * 3.28), "the house" if str(l["use"]) == "house" else "the rest"]}
+		"text": "Split lot %d (%d by %d feet) into a %d foot wide lot to sell%s and a %d foot wide lot that keeps %s." % [int(l["id"]) + 1, int(fw * 3.28), int(dp * 3.28), int(width * 3.28), (", the %s %d feet," % [side_name(l, side == 0), int(width * 3.28)]) if side >= 0 else "", int((fw - width) * 3.28), "the house" if str(l["use"]) == "house" else "the rest"]}
 	w.city["plats"].append(p)
 	w.log_sim(owner, "Asked the city to approve splitting %s into two lots. Reason: %s." % [LTGeography.lot_label(w, int(l["id"])), why], true)
 	w.chronicle_add("Plat request: %s wants to split %s to sell a new building lot. Neighbors: %d for, %d against. The mayor decides." % [w.full_name(owner), LTGeography.lot_label(w, int(l["id"])), for_n, against_n], "city", true, [owner["id"]])
@@ -488,7 +742,7 @@ static func decide(w: LTWorld, pid: int, approve: bool) -> Dictionary:
 	if str(l["owner_kind"]) != "sim" or int(l["owner_id"]) != int(p["cid"]):
 		p["status"] = "void"
 		return {"ok": true, "message": "The owner sold the lot before the decision; the request is void."}
-	var r: Dictionary = split(w, int(p["lot"]), float(p["width"]))
+	var r: Dictionary = split(w, int(p["lot"]), float(p["width"]), int(p.get("side", -1)))
 	if not bool(r["ok"]):
 		p["status"] = "void"
 		return r
@@ -496,7 +750,7 @@ static func decide(w: LTWorld, pid: int, approve: bool) -> Dictionary:
 	p["new_lot"] = int(r["new_lot"])
 	var n: Dictionary = w.lot(int(r["new_lot"]))
 	# the owner lists the new lot at about what land like it sells for
-	n["for_sale"] = int(float(n["value"]) * w.rng.randf_range(1.05, 1.25))
+	n["for_sale"] = int(p["ask"]) if int(p.get("ask", 0)) > 0 else int(float(n["value"]) * w.rng.randf_range(1.05, 1.25))
 	n["bought_for"] = int(n["value"])
 	n["listed_day"] = w.day
 	if not owner.is_empty():
