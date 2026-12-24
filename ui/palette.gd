@@ -61,6 +61,25 @@ const H_LINK: String = "#1765cc"
 const H_ACCENT: String = "#c2410c"
 
 
+## A section color just deep enough that a white icon on it reaches 3:1, the
+## contrast icons need. The yellow keeps its dark icon instead.
+static func deep(col: Color) -> Color:
+	if col.get_luminance() > 0.55:
+		return col
+	var c: Color = col
+	for i in 30:
+		var l: float = _lum(c)
+		if 1.05 / (l + 0.05) >= 3.0:
+			break
+		c = c.darkened(0.02)
+	return c
+
+
+static func _lum(c: Color) -> float:
+	var f: Callable = func(x: float) -> float: return x / 12.92 if x <= 0.03928 else pow((x + 0.055) / 1.055, 2.4)
+	return 0.2126 * float(f.call(c.r)) + 0.7152 * float(f.call(c.g)) + 0.0722 * float(f.call(c.b))
+
+
 ## Text and icons that sit on a section color: dark on the yellow, white on the rest.
 static func on(col: Color) -> Color:
 	return TEXT if col.get_luminance() > 0.55 else Color.WHITE

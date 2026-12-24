@@ -506,4 +506,4 @@ static func _plats(w: LTWorld, t: Dictionary) -> void:
 		var yes: bool = score > 18.0
 		var r: Dictionary = _act(w, {"kind": "decide_plat", "plat_id": int(p["id"]), "approve": yes})
 		if bool(r.get("ok", false)):
-			_say(w, "%s the request to split lot %d. Reason: %s." % ["approved" if yes else "denied", int(p["lot"]), "more lots mean more homes and more taxes" if yes else ("the neighbors objected" if int(p["against"]) > 0 else "the block should stay as it was planned")])
+			_say(w, "%s the request to split lot %d. Reason: %s." % ["approved" if yes else "denied", int(p["lot"]) + 1, "more lots mean more homes and more taxes" if yes else ("the neighbors objected" if int(p["against"]) > 0 else "the block should stay as it was planned")])

@@ -375,7 +375,8 @@ static func found(w: LTWorld, c: Dictionary, cause: String, fname: String = "") 
 			break
 		f["board"].append(int(p[1]["id"]))
 	_fill_board(w, f)
-	_pick_treasurer(w, f)
+	# the first board elects its officers; terms are staggered from here on
+	LTBoard.ensure(w, f)
 	f["irs_due"] = w.day + (w.rng.randi_range(90, 240) if big else w.rng.randi_range(30, 120))
 	f["status"] = "pending"
 	var why: String = lived_text(f) if bool(f["lived"]) else "because they saw neighbors who needed it"
@@ -415,17 +416,10 @@ static func _fill_board(w: LTWorld, f: Dictionary) -> void:
 			w.log_sim(p[1], "Joined the board of %s." % f["name"], false)
 
 
-## Whoever on the board is best with money keeps the books.
+## The board elects its officers: the treasurer is the member best with money who
+## is not the director.
 static func _pick_treasurer(w: LTWorld, f: Dictionary) -> void:
-	var best: int = -1
-	var bs: float = -1e9
-	for bid in f["board"]:
-		var b: Dictionary = w.cit(int(bid))
-		var s: float = float(b["skills"].get("finance", 30.0)) + float(b["traits"]["discipline"]) * 0.5 + w.rng.randf_range(0.0, 10.0)
-		if s > bs:
-			bs = s
-			best = int(bid)
-	f["treasurer"] = best
+	LTBoard.elect_officers(w, f, true)
 
 
 static func _board_upkeep(w: LTWorld, f: Dictionary) -> void:
@@ -437,19 +431,13 @@ static func _board_upkeep(w: LTWorld, f: Dictionary) -> void:
 		elif not b.is_empty():
 			_log(w, f, "%s left the board%s." % [w.full_name(b), " after they died" if not bool(b["alive"]) else ""])
 	f["board"] = kept
-	if played(w, f):
-		if not f["board"].has(int(f["founder"])):
-			f["board"].push_front(int(f["founder"]))
-		if not f["board"].has(int(f["treasurer"])):
-			f["treasurer"] = int(f["founder"])
-		return
-	if kept.size() < 3:
-		_fill_board(w, f)
-	if f["board"].size() < 2:
+	LTBoard.ensure(w, f)
+	# empty seats are filled by a vote of the board, not by themselves
+	LTBoard.interim(w, f)
+	LTBoard.annual_meeting(w, f)
+	if f["board"].size() < 2 and not played(w, f):
 		close(w, f, "nobody was left to serve on the board")
 		return
-	if not f["board"].has(int(f["treasurer"])):
-		_pick_treasurer(w, f)
 
 
 static func _irs(w: LTWorld, f: Dictionary) -> void:
@@ -1013,7 +1001,7 @@ static func _caught(w: LTWorld, f: Dictionary, t: Dictionary) -> void:
 	w.cases[w.cases.size() - 1]["victim_acct"] = acct(f)
 	w.chronicle_add("The treasurer of %s was charged with taking %s from the charity." % [f["name"], LTMoney.fmt(amt)], "crime", true, [t["id"]])
 	_pick_treasurer(w, f)
-	_fill_board(w, f)
+	LTBoard.interim(w, f)
 
 
 ## Every year a charity files with the IRS: the 990-N postcard under $50,000 a year,

@@ -1270,7 +1270,7 @@ func _build_lot(l: Dictionary) -> void:
 			if str(l["zone"]) == "commercial" or str(l["zone"]) == "mixed":
 				var sp: Vector3 = Vector3(-_lw * 0.3, 0, _ld * 0.5 - 2.0)
 				_box(root, Vector3(0.15, 1.6, 0.15), sp + Vector3(0, 0.8, 0), Color(0.4, 0.3, 0.2))
-				var s: Label3D = _sign(root, "Lot %d for lease" % id, sp + Vector3(0, 2.0, 0), 32)
+				var s: Label3D = _sign(root, "Lot %d for lease" % (id + 1), sp + Vector3(0, 2.0, 0), 32)
 				s.pixel_size = 0.04
 			elif str(l["zone"]) == "agricultural":
 				var rows_n: int = clampi(int(_ld / 6.0), 3, 30)

@@ -63,6 +63,7 @@ var inspect_actions: HBoxContainer
 var inspect_kind: String = ""
 var inspect_id: int = -1
 var feed_box: VBoxContainer
+var feed_card: PanelContainer
 var toast: Label
 var notice: PanelContainer
 var notice_text: RichTextLabel
@@ -173,24 +174,28 @@ func _lbl(text: String, size: int = 15, color: Color = LTPal.TEXT) -> Label:
 
 
 # ================================================================ paper documents
-## Contracts, permits, petitions, deeds and loans look like paper: a cream page,
-## dark ink, the city's letterhead, a number and date, a stamp, and a line for the
-## mayor's signature. Everything else stays a plain panel.
+## Contracts, permits, petitions, deeds and loans read as official papers in the
+## bright look: a white page with a blue rule across the top, the city's
+## letterhead, a number and date, a stamp, and a line for the mayor's signature.
+## The newspaper keeps its own newsprint.
 
-const PAPER: Color = Color(0.965, 0.94, 0.87)
-const INK: Color = Color(0.17, 0.14, 0.11)
-const INK_SOFT: String = "#6f6150"
+const PAPER: Color = Color("ffffff")
+const INK: Color = Color("1b2433")
+const INK_SOFT: String = "#556274"
+const NEWS_PAPER: Color = Color(0.965, 0.94, 0.87)
+const NEWS_INK: Color = Color(0.17, 0.14, 0.11)
 
 
 func _paper_style() -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = PAPER
-	sb.border_color = Color(0.72, 0.64, 0.5)
+	sb.border_color = LTPal.PANEL_LINE
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(2, 3)
+	sb.border_width_top = 5
+	sb.set_corner_radius_all(14)
+	sb.shadow_color = Color(0.1, 0.2, 0.35, 0.16)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 3)
 	sb.content_margin_left = 18
 	sb.content_margin_right = 18
 	sb.content_margin_top = 14
@@ -215,8 +220,8 @@ func _ink_tree(node: Node) -> void:
 			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 				(ch as CheckBox).add_theme_color_override(k, INK)
 			var box: StyleBoxFlat = StyleBoxFlat.new()
-			box.bg_color = Color(0.92, 0.88, 0.78)
-			box.border_color = Color(0.72, 0.64, 0.5)
+			box.bg_color = LTPal.CARD
+			box.border_color = LTPal.KEY_LINE
 			box.set_border_width_all(1)
 			box.set_corner_radius_all(3)
 			box.content_margin_left = 8
@@ -238,9 +243,9 @@ func _letterhead(doc: String, number: int, stamp: String = "", day: int = -1) ->
 	var dated: String = LTCalendar.short(maxi(1, day)) if day >= 0 else ""
 	var t: String = "[center][font_size=13][color=%s]THE TOWN OF %s[/color][/font_size]\n[b][font_size=19]%s[/font_size][/b]\n[font_size=13][color=%s]No. %04d     %s[/color][/font_size][/center]" % [INK_SOFT, str(ww.city["name"]).to_upper(), doc, INK_SOFT, number + 1, dated]
 	if stamp != "":
-		var col: String = {"APPROVED": "#2f6b2a", "SIGNED": "#2f6b2a", "DRAFT": "#8a5a00", "DENIED": "#a02818", "FILED": "#2c4f7a", "PAID": "#2f6b2a", "CANCELLED": "#a02818", "BUILT": "#2f6b2a", "UNDER WAY": "#8a5a00", "OUT FOR BID": "#2c4f7a"}.get(stamp, "#2c4f7a")
+		var col: String = {"APPROVED": LTPal.H_GOOD, "SIGNED": LTPal.H_GOOD, "DRAFT": LTPal.H_WARN, "DENIED": LTPal.H_BAD, "FILED": LTPal.H_LINK, "PAID": LTPal.H_GOOD, "CANCELLED": LTPal.H_BAD, "BUILT": LTPal.H_GOOD, "UNDER WAY": LTPal.H_WARN, "OUT FOR BID": LTPal.H_LINK}.get(stamp, LTPal.H_LINK)
 		t += "\n[right][font_size=18][b][color=%s][ %s ][/color][/b][/font_size][/right]" % [col, stamp]
-	return t + "\n[color=%s]________________________________________[/color]\n" % INK_SOFT
+	return t + "\n"
 
 
 func _signature(by_mayor: bool, note: String = "") -> String:
@@ -429,6 +434,7 @@ func _build_top() -> void:
 	for i in main.SPEEDS.size():
 		var sp: Dictionary = main.SPEEDS[i]
 		var tip: String = str(sp["name"]) + ": " + ["Stop time to plan. Time also stops whenever the game is closed.", "Real time: one game second per real second. Use Today to match your own date and clock.", "One day in about two minutes. Watch Sims near the camera live their day.", "One day every few seconds.", "One week per step. Stops on events you care about.", "One month per step. Stops on events you care about."][i]
+		tip += "  Key: %s." % ("Space" if i == 0 else str(i))
 		var b: Button = _icon_key(str(speed_icons[i]), func():
 			if i == 5:
 				_ask_turbo()
@@ -463,6 +469,50 @@ func _build_top() -> void:
 	pm.id_pressed.connect(_on_menu)
 	menu_popup = pm
 	hb.add_child(menu)
+
+
+## Where bids for a job of this base cost usually land: contractors' own cost
+## (skill, workload, the building code) plus profit, and for outside crews travel.
+func _bid_range(base: int) -> String:
+	var lo: int = int(float(base) * 1.05) / 100000 * 100000
+	var hi: int = int(float(base) * 1.45) / 100000 * 100000
+	return "%s to %s" % [_money(lo), _money(hi)]
+
+
+## Keys for time: Space pauses and picks up again at the last speed; 1 to 5 pick
+## the speeds left to right (1x, 12 min/s, 8 hr/s, 4.4 days/s, 15 days/s).
+var _resume_speed: int = 3
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if main.title.is_open or not root.visible or not (event is InputEventKey):
+		return
+	var k: InputEventKey = event
+	if not k.pressed or k.echo or k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
+		return
+	if k.keycode == KEY_SPACE:
+		if main.speed == 0:
+			if _resume_speed == 5:
+				_ask_turbo()
+			else:
+				main.set_speed(maxi(1, _resume_speed))
+		else:
+			_resume_speed = main.speed
+			main.set_speed(0)
+		get_viewport().set_input_as_handled()
+	elif k.keycode >= KEY_1 and k.keycode <= KEY_5:
+		var i: int = int(k.keycode - KEY_1) + 1
+		if i == 5:
+			_ask_turbo()
+		else:
+			main.set_speed(i)
+		_resume_speed = i
+		get_viewport().set_input_as_handled()
+
+
+## The label on speed key i, for help text that names the keys.
+func _sl(i: int) -> String:
+	return _speed_label(main.SPEEDS[i])
 
 
 ## A speed's real rate: game time per real second, in the shortest form.
@@ -564,6 +614,8 @@ func _update_follow_bar(delta: float) -> void:
 var steps_card: PanelContainer
 var steps_text: RichTextLabel
 var steps_hidden: bool = false
+var steps_folded: bool = false
+var steps_fold_btn: Button
 
 
 ## A small card under the top bar with the next few things to do.
@@ -580,6 +632,15 @@ func _build_steps() -> void:
 	var t: Label = _lbl("Next steps", 16, LTPal.ACCENT_TEXT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(t)
+	# fold it down to its title so it stays out of the way of the town
+	var fold: Button = _icon_key("chevron-up", func():
+		steps_folded = not steps_folded
+		steps_text.visible = not steps_folded
+		steps_fold_btn.icon = LTPal.icon("chevron-down" if steps_folded else "chevron-up")
+		steps_card.reset_size(), "Fold or open the list")
+	fold.custom_minimum_size = Vector2(40, 40)
+	steps_fold_btn = fold
+	hb.add_child(fold)
 	hb.add_child(_btn("Hide", func():
 		steps_hidden = true
 		steps_card.visible = false
@@ -638,7 +699,7 @@ func _on_menu(id: int) -> void:
 			var lv: int = (main.stop_level() + 1) % main.STOP_LEVELS.size()
 			w().mode["stop_level"] = lv
 			refresh_menu()
-			show_toast(["Fast and Turbo now stop only for decisions waiting on you: petitions, bids, variances, lot splits, a budget crisis, elections.", "Fast and Turbo stop for your decisions and for big events: businesses opening and closing, tornadoes, a major employer closing, milestones, and the Sims you watch.", "Fast and Turbo stop for every important event, including each business opening and closing, storms and bankruptcies."][lv])
+			show_toast(["The two fastest speeds now stop only for decisions waiting on you: petitions, bids, variances, lot splits, a budget crisis, elections.", "The two fastest speeds stop for your decisions and for big events: businesses opening and closing, tornadoes, a major employer closing, milestones, and the Sims you watch.", "The two fastest speeds stop for every important event, including each business opening and closing, storms and bankruptcies."][lv])
 		9:
 			_show_tab("Help")
 		6:
@@ -785,6 +846,9 @@ func _build_right() -> void:
 	right.offset_right = -TOOL_COL_W - 16
 	right.offset_top = TOP_H + 6
 	right.offset_bottom = -8
+	# wide content grows the panel to the left, never under the toolbar
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.clip_contents = true
 	root.add_child(right)
 	var vb: VBoxContainer = VBoxContainer.new()
 	right.add_child(vb)
@@ -792,9 +856,11 @@ func _build_right() -> void:
 	vb.add_child(inspect_actions)
 	var sc: ScrollContainer = ScrollContainer.new()
 	_make_scroll(sc)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(sc)
 	var body: VBoxContainer = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.custom_minimum_size = Vector2(RIGHT_W - 80, 0)
 	sc.add_child(body)
 	inspect_top = VBoxContainer.new()
@@ -888,7 +954,7 @@ func _build_tools() -> void:
 
 
 ## Lot widths for the plot tool: one lot as dragged, or cut into lots this wide.
-const PLOT_WIDTHS: Array = [[0.0, "One lot as drawn"], [12.0, "12 m storefronts"], [15.0, "15 m (50 ft)"], [20.0, "20 m (66 ft)"], [25.0, "25 m (80 ft)"], [30.0, "30 m (100 ft)"], [45.0, "45 m (150 ft)"]]
+const PLOT_WIDTHS: Array = [[0.0, "As drawn"], [12.0, "12 m shops"], [15.0, "15 m, 50 ft"], [20.0, "20 m, 66 ft"], [25.0, "25 m, 80 ft"], [30.0, "30 m, 100 ft"], [45.0, "45 m, 150 ft"]]
 var road_opt: OptionButton
 var width_opt: OptionButton
 
@@ -905,6 +971,8 @@ func _tool_opt(items: Array, cb: Callable) -> OptionButton:
 func _style_tool_opt(o: OptionButton) -> void:
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
+	o.add_theme_font_size_override("font_size", 16)
+	o.tooltip_text = o.tooltip_text if o.tooltip_text != "" else "Tap to choose"
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_big(o, 0)
 	o.get_popup().add_theme_font_size_override("font_size", 20)
@@ -924,18 +992,25 @@ func _set_tool(t: String) -> void:
 
 
 func _build_feed() -> void:
+	# one news lane: a card along the bottom of the open map, never over a panel
+	feed_card = PanelContainer.new()
+	feed_card.anchor_left = 0.0
+	feed_card.anchor_right = 0.0
+	feed_card.anchor_top = 1.0
+	feed_card.anchor_bottom = 1.0
+	feed_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	feed_card.offset_bottom = -10
+	feed_card.offset_top = -10
+	var fsb: StyleBoxFlat = LTPal.box(Color(LTPal.BAR, 0.96), 12, LTPal.PANEL_LINE, 10)
+	fsb.shadow_color = Color(0.1, 0.2, 0.35, 0.14)
+	fsb.shadow_size = 8
+	feed_card.add_theme_stylebox_override("panel", fsb)
+	feed_card.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(feed_card)
 	feed_box = VBoxContainer.new()
-	feed_box.anchor_left = 0.0
-	feed_box.anchor_right = 0.0
-	feed_box.anchor_top = 1.0
-	feed_box.anchor_bottom = 1.0
-	feed_box.offset_left = 24
-	feed_box.offset_right = 24 + 600
-	feed_box.offset_top = -170
-	feed_box.offset_bottom = -10
-	feed_box.alignment = BoxContainer.ALIGNMENT_END
+	feed_box.add_theme_constant_override("separation", 4)
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(feed_box)
+	feed_card.add_child(feed_box)
 	toast = _lbl("", 15, LTPal.BAR_TEXT)
 	toast.anchor_left = 0.5
 	toast.anchor_right = 0.5
@@ -1021,10 +1096,6 @@ func _process(delta: float) -> void:
 		left.offset_right = left.offset_left + left_w
 		if big_change:
 			refresh_tab()
-	if feed_box != null:
-		# the news ticker sits just right of the dashboard, or at the left edge
-		feed_box.offset_left = _left_edge() + 16.0
-		feed_box.offset_right = feed_box.offset_left + 600
 	if steps_card != null:
 		# the welcome and event cards sit in the same spot; the steps wait behind
 		# them, and step aside when the panels leave no open map for them
@@ -1042,10 +1113,11 @@ func _process(delta: float) -> void:
 		notice.anchor_right = 0.0
 		notice.offset_left = fs.x + (fw - nw) * 0.5
 		notice.offset_right = notice.offset_left + nw
-	if feed_box != null:
-		feed_box.offset_left = fs.x + 16.0
-		feed_box.offset_right = feed_box.offset_left + minf(600.0, fw - 32.0)
-		feed_box.visible = fw > 320.0
+	if feed_card != null:
+		feed_card.offset_left = fs.x + 16.0
+		feed_card.offset_right = feed_card.offset_left + minf(600.0, fw - 32.0)
+		# the stopped-time card already shows the news; the lane waits behind it
+		feed_card.visible = fw > 320.0 and feed_box.get_child_count() > 0 and not notice.visible and not (turbo_card != null and is_instance_valid(turbo_card))
 	# when the panels leave no open map, messages get a lane of their own along
 	# the bottom of the screen, so a toast never sits on a tab, card or button
 	var lane: float = 0.0 if fw >= 380.0 else TOAST_LANE
@@ -1065,7 +1137,7 @@ func _process(delta: float) -> void:
 		toast.offset_left = tx
 		toast.offset_right = tx + tw
 		toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		toast.offset_bottom = -190.0 if lane == 0.0 else -6.0
+		toast.offset_bottom = (-20.0 - (feed_card.size.y if feed_card.visible else 0.0)) if lane == 0.0 else -6.0
 		toast.offset_top = toast.offset_bottom
 
 
@@ -1095,8 +1167,10 @@ func feed(events: Array) -> void:
 	for e in events:
 		if not bool(e["important"]):
 			continue
-		var r: RichTextLabel = _rtl("[bgcolor=#fffffff0] %s: %s [/bgcolor]" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		var r: RichTextLabel = _rtl("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+		r.add_theme_font_size_override("normal_font_size", 14)
 		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		r.set_meta("text", str(e["text"]))
 		feed_box.add_child(r)
 	while feed_box.get_child_count() > 4:
 		var ch: Node = feed_box.get_child(0)
@@ -1138,9 +1212,9 @@ func _ask_turbo() -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	turbo_card.add_child(vb)
-	vb.add_child(_lbl("Turbo runs a month at a time.", 18, LTPal.ACCENT_TEXT))
+	vb.add_child(_lbl("%s runs a month of town life in about two seconds." % _sl(5), 18, LTPal.ACCENT_TEXT))
 	var living: bool = LTLife.is_on(w()) and not LTLife.is_mayor(w())
-	vb.add_child(_lbl("Skip event notifications? With Yes, Turbo keeps going through openings, closings, storms and the news, and stops only for %s. Everything still goes in the news and the chronicle. You can change this later in the Menu." % ("your own life: decisions, trouble at home like rent or a lost job, and news about your family" if living else "decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis"), 15))
+	vb.add_child(_lbl("Skip event notifications? With Yes, 15 days/s keeps going through openings, closings, storms and the news, and stops only for %s. Everything still goes in the news and the chronicle. You can change this later in the Menu." % ("your own life: decisions, trouble at home like rent or a lost job, and news about your family" if living else "decisions that need you: bids, petitions on your desk, variances, lot splits and a budget crisis"), 15))
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_END
 	hb.add_theme_constant_override("separation", 10)
@@ -1166,6 +1240,14 @@ func show_interrupt(events: Array) -> void:
 	for e in events.slice(0, 6):
 		linked.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
 	notice_text.text = "[b]Time stopped because:[/b]\n" + "\n".join(linked)
+	# each event shows once: the card has these, so the news lane lets them go
+	var shown: Dictionary = {}
+	for e in events:
+		shown[str(e["text"])] = true
+	for ch in feed_box.get_children():
+		if shown.has(str(ch.get_meta("text", ""))):
+			feed_box.remove_child(ch)
+			ch.queue_free()
 	notice.visible = true
 	refresh_top()
 
@@ -1318,14 +1400,14 @@ func _welcome() -> void:
 		return
 	if LTMayorAI.is_on(w()):
 		var pl: Dictionary = w().player
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s.\nYou are watching. The Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.\nTake over from the [b]Menu[/b] whenever you like, and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]Normal[/b] or a faster speed to start." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)]
+		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s.\nYou are watching. The Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.\nTake over from the [b]Menu[/b] whenever you like, and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]%s[/b] or a faster speed key at the top to start." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl), _sl(3)]
 		notice.visible = true
 		return
 	if str(w().mode.get("start", "classic")) == "founder":
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper.\nUse [b]Draw road[/b] (right side) to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it. Then [b]Plot lots[/b] beside your roads and pick a zone. Settlers will come, buy residential lots, and build their own homes. Draft the mayor's house on the Projects tab and send it live. At %d residents the town incorporates and city taxes begin%s.\nYou cannot build businesses or hire anyone. Settlers decide that, and every big decision is written in their history with the reason.\nPress [b]Normal[/b] to start time, [b]Live[/b] for real time, or [b]Today[/b] to match your own date and clock." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"])), LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else ""]
+		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper.\nUse [b]Draw road[/b] (right side) to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it. Then [b]Plot lots[/b] beside your roads and pick a zone. Settlers will come, buy residential lots, and build their own homes. Draft the mayor's house on the Projects tab and send it live. At %d residents the town incorporates and city taxes begin%s.\nYou cannot build businesses or hire anyone. Settlers decide that, and every big decision is written in their history with the reason.\nPress [b]%s[/b] at the top to start time, [b]%s[/b] for real time, or [b]Today[/b] to match your own date and clock. Help is in the [b]Menu[/b] at the top right." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"])), LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else "", _sl(3), _sl(1)]
 		notice.visible = true
 		return
-	notice_text.text = "[b]Welcome, Mayor of %s.[/b]\nAbout %d people live here. Most drive to the next town to work and shop. There is no grocery, no school, no clinic.\nYou cannot build any of that yourself. Zone land, set laws, answer petitions, and put public projects out to bid. The people decide the rest, and every big decision they make is written in their history with the reason.\nPress [b]Normal[/b] to start time, [b]Live[/b] for real time, or [b]Watch[/b] to see a single day up close. The Help tab has the controls.%s" % [w().city["name"], w().alive_count(), "\nThis town holds elections. Keep the people's trust to stay mayor." if bool(w().mode.get("elections", false)) else ""]
+	notice_text.text = "[b]Welcome, Mayor of %s.[/b]\n%d people live here. Most drive to the next town to work and shop. There is no grocery, no school, no clinic.\nYou cannot build any of that yourself. Zone land, set laws, answer petitions, and put public projects out to bid. The people decide the rest, and every big decision they make is written in their history with the reason.\nPress [b]%s[/b] at the top to start time, [b]%s[/b] for real time, or [b]%s[/b] to see a single day up close. Help is in the [b]Menu[/b] at the top right.%s" % [w().city["name"], w().residents(), _sl(3), _sl(1), _sl(2), "\nThis town holds elections. Keep the people's trust to stay mayor." if bool(w().mode.get("elections", false)) else ""]
 	notice.visible = true
 
 
@@ -1391,8 +1473,9 @@ func refresh_top() -> void:
 	chip_cash.text = _money(ww.ledger.bal("city"))
 	chip_cash.tooltip_text = "The city's cash"
 	chip_appr.text = appr
-	var shops: int = ww.open_businesses().size() - ww.open_businesses("landlord").size()
-	lbl_stats.text = "%s, %s · %d %s" % [LTCalendar.season(ww.day), str(ww.weather).to_lower(), shops, "shop" if shops == 1 else "shops"]
+	# the same count as Businesses open on the Business page
+	var shops: int = ww.open_businesses().size()
+	lbl_stats.text = "%s, %s · %d %s" % [LTCalendar.season(ww.day), str(ww.weather).to_lower(), shops, "business" if shops == 1 else "businesses"]
 	lbl_stats.tooltip_text = "Season and weather, and Sim run businesses open"
 	for i in speed_btns.size():
 		(speed_btns[i] as Button).button_pressed = i == main.speed
@@ -1904,7 +1987,7 @@ func _publish_need(box: VBoxContainer) -> void:
 	lot_opt.set_item_metadata(0, -1)
 	for l in ww.lots:
 		if str(l["use"]) == "empty":
-			lot_opt.add_item("Lot %d (%s, %s)" % [l["id"], LTGeography.lot_street(ww, int(l["id"]))["name"], l["zone"]])
+			lot_opt.add_item("Lot %d (%s, %s)" % [int(l["id"]) + 1, LTGeography.lot_street(ww, int(l["id"]))["name"], l["zone"]])
 			lot_opt.set_item_metadata(lot_opt.item_count - 1, int(l["id"]))
 	card.add_child(lot_opt)
 	card.add_child(_incentive_editor())
@@ -2282,7 +2365,9 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 	var vb: VBoxContainer = VBoxContainer.new()
 	var ready: bool = str(p["status"]) == "submitted"
 	var t: String = "[b][url=pet:%d]%s[/url][/b]  [color=#556274](%s, %d of %d signatures needed%s)[/color]\n" % [p["id"], p["title"], p["status"], p["signers"].size(), p["threshold"], ", ready for you" if ready else ""]
-	t += "%s\nStarted by %s on %s. %s. Rough cost: %s." % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), _pet_site(p), _money(LTCivic.petition_cost_estimate(ww, p))]
+	var priv: int = LTCivic.petition_private_cost(ww, p)
+	var cost_line: String = ("Rough cost: %s." % _money(LTCivic.petition_cost_estimate(ww, p))) if priv <= 0 else ("Rough cost to build: about %s, paid by whoever opens it, not the city. Incentives like a free lot or a tax break cost the city about %s." % [_money(priv), _money(LTCivic.petition_cost_estimate(ww, p))])
+	t += "%s\nStarted by %s on %s. %s. %s" % [p["why"], sim_link(int(p["starter"])), LTCalendar.short(int(p["created_day"])), _pet_site(p), cost_line]
 	for o in p["offers"]:
 		t += "\nOffer: " + str(o["text"])
 	for o in p["outcome"]:
@@ -2298,7 +2383,7 @@ func _petition_card(p: Dictionary, actions: bool) -> Control:
 			alt.set_item_metadata(0, -1)
 			for l in ww.lots:
 				if str(l["use"]) == "empty" and int(l["id"]) != int(p["site"]):
-					alt.add_item("Lot %d (%s)" % [l["id"], l["zone"]])
+					alt.add_item("Lot %d (%s)" % [int(l["id"]) + 1, l["zone"]])
 					alt.set_item_metadata(alt.item_count - 1, int(l["id"]))
 			alt.item_selected.connect(func(i):
 				var lid: int = int(alt.get_item_metadata(i))
@@ -2352,7 +2437,7 @@ func _tab_projects() -> void:
 	if LTRail.has_line(ww) and not LTRail.has_station(ww) and bool(LTRail.r(ww)["pax_ok"]):
 		tlist.append("station")
 	for t in tlist:
-		types.add_item("%s (about %s)" % [str(LTProjects.TITLES[t]).replace(" %s", "").replace("%s", "a street"), _money(int(LTProjects.BASE_COST[t]))])
+		types.add_item("%s (bids usually %s)" % [str(LTProjects.TITLES[t]).replace(" %s", "").replace("%s", "a street"), _bid_range(int(LTProjects.BASE_COST[t]))])
 	box.add_child(types)
 	var tgt: OptionButton = OptionButton.new()
 	var fill_targets: Callable = func():
@@ -2372,7 +2457,7 @@ func _tab_projects() -> void:
 				zl = ["civic", "mixed", "industrial", "commercial"]
 			for l in ww.lots:
 				if str(l["use"]) == "empty" and zl.has(str(l["zone"])) and (pt != "depot" or LTRail.depot_lot_ok(ww, l) == "") and (pt != "station" or LTRail.station_lot_ok(ww, l) == ""):
-					tgt.add_item("Lot %d (%s, %s)" % [l["id"], LTGeography.lot_street(ww, int(l["id"]))["name"], l["zone"]])
+					tgt.add_item("Lot %d (%s, %s)" % [int(l["id"]) + 1, LTGeography.lot_street(ww, int(l["id"]))["name"], l["zone"]])
 					tgt.set_item_metadata(tgt.item_count - 1, int(l["id"]))
 			if tgt.item_count == 0:
 				tgt.add_item("No empty lot zoned for this. Rezone one first.")
@@ -2423,7 +2508,7 @@ func _project_card(p: Dictionary) -> Control:
 	var ww: LTWorld = w()
 	var vb: VBoxContainer = VBoxContainer.new()
 	var t: String = "[b][url=proj:%d]%s[/url][/b]  [color=#556274]%s%s[/color]" % [p["id"], p["title"], {"draft": "draft, not live", "bidding": "live, taking bids", "review": "bids in, waiting for you"}.get(str(p["status"]), str(p["status"])) if not bool(p["private"]) else str(p["status"]), ", the owner's own job" if bool(p["private"]) else ""]
-	t += "\nCeiling %s, against an estimate of about %s for typical bids. %s" % [_money(int(p["ceiling"])), _money(int(float(p.get("base_cost", 0)) * 1.32)), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#94600a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
+	t += "\nCeiling %s. Bids for work like this usually come in at %s. %s" % [_money(int(p["ceiling"])), _bid_range(int(p.get("base_cost", 0))), "Bids close " + LTCalendar.short(int(p["bid_close_day"])) if str(p["status"]) == "bidding" else ("[color=#94600a]Draft: contractors cannot see it until you press Go live.[/color]" if str(p["status"]) == "draft" else "")]
 	if p.has("spec") and not bool(p["private"]):
 		t += "\n[color=#556274]Terms: %s.[/color]" % LTProjects.spec_text(p)
 	match str(p["status"]):
@@ -2474,13 +2559,20 @@ func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
 			fast = i
 		if best < 0 or grades.find(str(b["grade"]).left(1)) > grades.find(str(bids[best]["grade"]).left(1)):
 			best = i
+	# a record only stands out when no other bidder matches it
+	var tied: int = 0
+	for b in bids:
+		if best >= 0 and str(b["grade"]).left(1) == str(bids[best]["grade"]).left(1) and str(b["record"]) == str(bids[best]["record"]):
+			tied += 1
+	if tied > 1:
+		best = -1
 	for i in bids.size():
 		var b: Dictionary = bids[i]
 		var over: bool = int(b["price"]) > int(p["ceiling"])
 		var card: PanelContainer = PanelContainer.new()
 		var cs: StyleBoxFlat = StyleBoxFlat.new()
-		cs.bg_color = Color(1, 1, 1, 0.35)
-		cs.border_color = Color("8a7a5a")
+		cs.bg_color = LTPal.CARD
+		cs.border_color = LTPal.KEY_LINE
 		cs.set_border_width_all(1)
 		cs.set_corner_radius_all(6)
 		cs.set_content_margin_all(10)
@@ -2497,8 +2589,8 @@ func _bid_compare(p: Dictionary, cols: int = -1) -> GridContainer:
 			tags.append("best record")
 		var t: String = "[b]%s[/b]\n[color=#556274]%s[/color]\n" % [b["name"], "local firm" if bool(b["local"]) else "outside firm"]
 		if not tags.is_empty():
-			t += "[color=#2f6b2a][b]%s[/b][/color]\n" % ", ".join(tags).capitalize()
-		t += "\n[font_size=20][b]%s[/b][/font_size]%s\n" % [_money(int(b["price"])), "  [color=#a02818]over the ceiling[/color]" if over else ""]
+			t += "[color=%s][b]%s[/b][/color]\n" % [LTPal.H_GOOD, ", ".join(tags).capitalize()]
+		t += "\n[font_size=20][b]%s[/b][/font_size]%s\n" % [_money(int(b["price"])), "  [color=#c62828]over the ceiling[/color]" if over else ""]
 		t += "%d days    warranty %d yr\ncrew of %d    grade [b]%s[/b]\n[color=#556274]%s[/color]" % [int(b["days"]), int(b["warranty_years"]), int(b["crew"]), b["grade"], b["record"]]
 		cv.add_child(_rtl(t))
 		var pid: int = int(p["id"])
@@ -2920,6 +3012,9 @@ func _tab_city() -> void:
 		var pace: String = ("About %.1f months of house lots left at the pace they sell." % mo) if mo < 60.0 else "Lots are selling slowly."
 		wcard.add_child(_rtl("Land market: city lots sell for [b]%d%%[/b] of their appraised value, %s over the past year. %s" % [int(round(LTLand.land_index(ww) * 100.0)), trend, pace]))
 	wcard.add_child(_rtl("Empty house lots: [b]%d[/b]. Homes or apartments for rent: [b]%d[/b]. Families who looked for a place in the last three months and found none: %s[b]%d[/b][/color]." % [free_lots, free_homes, "[color=#c62828]" if waiting > 0 else "[color=#1b2433]", waiting] + (" Plot a new street of house lots or zone more for homes to let them in." if waiting > 0 and free_lots == 0 else "")))
+	var cut: Dictionary = LTFounder.cut_off_lots(ww)
+	if int(cut["n"]) > 0:
+		wcard.add_child(_rtl("[color=#c62828]%s[/color]" % cut["text"]))
 	var hist: Array = ww.stats_history.duplicate()
 	hist.append(s)
 	var extra: int = 1 if not ww.player.is_empty() else 0
@@ -3158,7 +3253,7 @@ func _ink(text: String, size: int, bold: bool = false, align: int = HORIZONTAL_A
 	l.text = text
 	l.add_theme_font_override("font", _serif_b if bold else _serif)
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", INK)
+	l.add_theme_color_override("font_color", NEWS_INK)
 	l.horizontal_alignment = align
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3173,13 +3268,13 @@ func _ink_rtl(bb: String, size: int) -> RichTextLabel:
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_font_size_override("bold_font_size", size)
 	r.add_theme_font_size_override("italics_font_size", size)
-	r.add_theme_color_override("default_color", INK)
+	r.add_theme_color_override("default_color", NEWS_INK)
 	return r
 
 
 func _rule(thick: float = 1.0) -> ColorRect:
 	var r: ColorRect = ColorRect.new()
-	r.color = INK
+	r.color = NEWS_INK
 	r.custom_minimum_size = Vector2(0, thick)
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return r
@@ -3215,7 +3310,7 @@ func _newspaper_page(box: VBoxContainer) -> void:
 	var ed: Dictionary = LTCivic.daily_paper(ww, day)
 	var sheet: PanelContainer = PanelContainer.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = PAPER
+	sb.bg_color = NEWS_PAPER
 	sb.set_content_margin_all(18)
 	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 6
@@ -3336,7 +3431,7 @@ Zone empty lots (click a lot). In a founded town, draw streets and alleys and pl
 Place a business, hire or fire anyone, set a shop price, or force anyone to stay. Sims decide all of that, and every big decision is written in their history with the reason.
 
 [b]Time[/b]
-Pause to plan. Watch shows one day in about two minutes, and Sims near the camera walk, drive and work their real day. Most of the day people are indoors, at home, at work or in a shop, so you see them only when they are out: on the way somewhere, in the yard, or at outdoor work like building sites, farms, the quarry and the docks. Open any Sim and press Watch to put them on your list and have the camera follow them; the bar at the bottom says what they are doing. Drag the map to let go. Normal runs a day every few seconds. Fast and Turbo jump a week or a month and stop when something important happens. Living as a Sim, anything that lands on your own household stops time at once: rent you could not pay, a shut off notice, an eviction notice, a debt sent to collections, losing or being offered a job, your business losing money. Each comes as a card with two or three ways to answer. Pause stops within a day. Every speed runs the full daily simulation, spread over several frames so the screen stays smooth.
+Each speed key says how much game time passes in one real second. On a keyboard, Space pauses and starts again, and 1 to 5 pick the speeds from left to right. Pause to plan. 1x is real time. 12 min/s shows one day in two minutes, and Sims near the camera walk, drive and work their real day. Most of the day people are indoors, at home, at work or in a shop, so you see them only when they are out: on the way somewhere, in the yard, or at outdoor work like building sites, farms, the quarry and the docks. Open any Sim and press Watch to put them on your list and have the camera follow them; the bar at the bottom says what they are doing. Drag the map to let go. 8 hr/s runs a day every three seconds. 4.4 days/s and 15 days/s cover a week or a month in about two seconds and stop when something important happens. Living as a Sim, anything that lands on your own household stops time at once: rent you could not pay, a shut off notice, an eviction notice, a debt sent to collections, losing or being offered a job, your business losing money. Each comes as a card with two or three ways to answer. Pause stops within a day. Every speed runs the full daily simulation, spread over several frames so the screen stays smooth.
 
 [b]Camera[/b]
 Right drag to turn, middle drag or Shift and left drag to move, wheel to zoom. W A S D or the arrow keys move, Q and E turn. On a touch screen drag with one finger, pinch with two.
@@ -3799,7 +3894,7 @@ func _biz_text(id: int) -> String:
 func _lot_text(id: int) -> String:
 	var ww: LTWorld = w()
 	var l: Dictionary = ww.lot(id)
-	var t: String = "[font_size=19][b]Lot %d[/b][/font_size]\n%s. Zoned %s. Value %s.\n" % [id, LTGeography.lot_street(ww, id)["name"], l["zone"], _money(int(l["value"]))]
+	var t: String = "[font_size=19][b]Lot %d[/b][/font_size]\n%s. Zoned %s. Value %s.\n" % [id + 1, LTGeography.lot_street(ww, id)["name"], l["zone"], _money(int(l["value"]))]
 	var owner: String = "the city"
 	match str(l["owner_kind"]):
 		"sim":
@@ -3940,7 +4035,7 @@ func _debt_charts(id: int) -> void:
 		var tile: Control = DashScript.new()
 		tiles.add_child(tile)
 		tile.as_kpi(str(kr[0]), kr[1], kr[2], bool(kr[3]), DashScript.SERIES[int(kr[4])])
-	inspect_top.add_child(_lbl("APR %s   Paid off by %s" % ["%.2f%%" % (float(t["apr"]) * 100.0) if t.has("apr") else "-", payoff], 13, Color("5a4a32")))
+	inspect_top.add_child(_lbl("APR %s   Paid off by %s" % ["%.2f%%" % (float(t["apr"]) * 100.0) if t.has("apr") else "-", payoff], 13, LTPal.SUB))
 	if str(d["status"]) == "paid" or int(d["term"]) <= 0:
 		return
 	# this month's payment: how much goes to interest and how much repays the loan
@@ -4903,7 +4998,7 @@ func _stat_card(parent: Control, label: String, value: String, col: Color, icon_
 	var sq: PanelContainer = PanelContainer.new()
 	sq.custom_minimum_size = Vector2(34, 34)
 	sq.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sq.add_theme_stylebox_override("panel", LTPal.box(col, 9, Color(0, 0, 0, 0), 7))
+	sq.add_theme_stylebox_override("panel", LTPal.box(LTPal.deep(col), 9, Color(0, 0, 0, 0), 7))
 	var ic: TextureRect = TextureRect.new()
 	ic.texture = LTPal.icon(icon_name)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -5623,7 +5718,7 @@ func _life_org(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Dictionary) ->
 	jr.add_child(_lbl("Ask the board for:", 14))
 	for k in [35000, 45000, 55000, 65000, 80000, 100000]:
 		var cents: int = LTMoney.dollars(float(k))
-		jr.add_child(_btn("$%dK" % (k / 1000), func(): fa.call({"what": "org_pay", "amount": cents}), "A year. The board approves what similar charities pay and what the bank account can carry."))
+		jr.add_child(_btn("$%dK" % (k / 1000), func(): fa.call({"what": "org_pay", "amount": cents}), "A year. Ask the board: you leave the room and the others vote, with what similar charities pay and the bank balance in front of them."))
 	if int(f["ceo_salary"]) > 0 and not holds:
 		jr.add_child(_btn("Take the job full time", func(): fa.call({"what": "org_take_job"}), "You leave your current job and draw the salary every week."))
 	if int(f["ceo_salary"]) > 0:
@@ -6081,11 +6176,21 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 		_life_act(a)
 		refresh_tab()
 	# board
+	LTBoard.ensure(ww, f)
 	var bl: Array = []
 	for bid in f["board"]:
 		var o: Dictionary = ww.cit(int(bid))
-		bl.append("%s%s" % [ww.full_name(o), " (treasurer)" if int(f["treasurer"]) == int(bid) else ""])
-	fb.add_child(_lbl("Board: %s" % ", ".join(bl), 14))
+		var roles: Array = []
+		if int(f.get("chair", -1)) == int(bid):
+			roles.append("chair")
+		if int(f["treasurer"]) == int(bid):
+			roles.append("treasurer")
+		if LTBoard.director_id(f) == int(bid):
+			roles.append("director")
+		var term: int = int(f["terms"].get(str(bid), -1))
+		bl.append("%s%s%s" % [ww.full_name(o), (" (" + ", ".join(roles) + ")") if not roles.is_empty() else "", ", term to %s" % LTCalendar.short(term) if term >= 0 else ""])
+	fb.add_child(_lbl("Board: %s" % "; ".join(bl), 14))
+	fb.add_child(_lbl("The board votes on new members, the officers and the director's pay at its yearly meeting (next about %s). You nominate; the director sits out votes on their own pay and never keeps the books." % LTCalendar.short(int(f["last_meeting"]) + 365), 13, LTPal.SUB))
 	var brow: HFlowContainer = HFlowContainer.new()
 	brow.add_theme_constant_override("h_separation", 6)
 	for bid2 in f["board"]:
@@ -6093,16 +6198,16 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 			continue
 		var b2: int = int(bid2)
 		var nm: String = str(ww.cit(b2)["first_name"])
-		if int(f["treasurer"]) != b2:
+		if int(f["treasurer"]) != b2 and LTBoard.director_id(f) != b2:
 			brow.add_child(_btn("%s keeps the books" % nm, func(): fa.call({"what": "treasurer", "cid": b2})))
-		brow.add_child(_btn("Remove %s" % nm, func(): fa.call({"what": "remove", "cid": b2})))
-	if int(f["treasurer"]) != int(c["id"]):
+		brow.add_child(_btn("Move to remove %s" % nm, func(): fa.call({"what": "remove", "cid": b2}), "The board votes. Members weigh how much they trust %s against how much they trust you." % nm))
+	if int(f["treasurer"]) != int(c["id"]) and (LTBoard.director_id(f) != int(c["id"]) or f["board"].size() <= 1):
 		var me_id: int = int(c["id"])
 		brow.add_child(_btn("Keep the books myself", func(): fa.call({"what": "treasurer", "cid": me_id})))
 	fb.add_child(brow)
 	var irow: HFlowContainer = HFlowContainer.new()
 	irow.add_theme_constant_override("h_separation", 6)
-	irow.add_child(_lbl("Invite:", 14))
+	irow.add_child(_lbl("Nominate:", 14))
 	var n: int = 0
 	# people you know first, then neighbors on your street
 	var ask: Array = []
@@ -6121,7 +6226,7 @@ func _life_my_charity(box: VBoxContainer, ww: LTWorld, c: Dictionary, f: Diction
 			continue
 		n += 1
 		var oid: int = int(k)
-		irow.add_child(_btn(ww.full_name(o2), func(): fa.call({"what": "invite", "cid": oid}), "People who trust you and care about others say yes more."))
+		irow.add_child(_btn(ww.full_name(o2), func(): fa.call({"what": "invite", "cid": oid}), "They decide whether to serve, then the board votes. People who trust you and care about others say yes more."))
 	if n == 0:
 		irow.add_child(_lbl("get to know people first", 13, LTPal.SUB))
 	fb.add_child(irow)

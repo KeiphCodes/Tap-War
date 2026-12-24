@@ -178,6 +178,11 @@ static func set_my_pay(w: LTWorld, c: Dictionary, f: Dictionary, salary: int) ->
 	var month_bill: int = int(float(salary) / 12.0 * (1.0 + PAYROLL_LOAD)) + _staff_month(f)
 	if salary > 0 and w.ledger.bal(acct(f)) < month_bill * 2:
 		return {"ok": false, "message": "The board wants two months of payroll in the bank before it adds a salary: about %s. The charity has %s." % [LTMoney.fmt(month_bill * 2), LTMoney.fmt(w.ledger.bal(acct(f)))]}
+	# the director leaves the room; the others vote, with what similar charities pay in front of them
+	if salary > 0:
+		var v: Dictionary = LTBoard.vote_pay(w, f, c, salary)
+		if not bool(v["passed"]):
+			return {"ok": false, "message": "The board voted %d to %d against a salary of %s. %s" % [int(v["yes"]), int(v["no"]), LTMoney.fmt(salary), v["why"]]}
 	f["ceo_salary"] = salary
 	f["ceo_pay_day"] = w.day
 	if salary <= 0:
@@ -202,6 +207,9 @@ static func take_job(w: LTWorld, c: Dictionary, f: Dictionary) -> Dictionary:
 	if str(c["job"]["kind"]) != "none":
 		LTEconomy.leave_job(w, c, "to run %s full time" % f["name"])
 	LTPeople.set_job(w, c, "nonprofit", int(f["id"]), "executive director", int(f["ceo_salary"]) / 260, "management")
+	f["director"] = int(c["id"])
+	if int(f["treasurer"]) == int(c["id"]):
+		LTBoard.elect_officers(w, f, true)
 	c["retired"] = false
 	_flog(w, f, "%s became the full time executive director." % w.full_name(c))
 	w.log_sim(c, "Became the full time executive director of %s at %s a year." % [f["name"], LTMoney.fmt(int(f["ceo_salary"]))], true)
@@ -296,7 +304,7 @@ static func lay_off(w: LTWorld, f: Dictionary, cid: int, why: String) -> Diction
 			w.counters["layoffs"] = int(w.counters["layoffs"]) + 1
 			w.log_sim(s, "Laid off from %s. Reason given: %s." % [f["name"], why], true)
 			_flog(w, f, "Laid off %s. Reason: %s." % [w.full_name(s), why])
-			var me: Dictionary = w.cit(int(f["founder"]))
+			var me: Dictionary = w.cit(LTBoard.director_id(f))
 			if not me.is_empty():
 				LTPeople.relate_event(w, s, me, "employer", -15.0, -10.0)
 			return {"ok": true, "message": "%s is laid off." % s["first_name"]}
@@ -328,7 +336,7 @@ static func payday(w: LTWorld) -> void:
 				f["staff"].erase(s)
 				continue
 			_pay(w, f, p, int(s["wage"]) * 5, str(ROLES[str(s["role"])]["kind"]))
-		var me: Dictionary = w.cit(int(f["founder"]))
+		var me: Dictionary = w.cit(LTBoard.director_id(f))
 		if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == fid:
 			var week: int = int(f["ceo_salary"]) / 52
 			var got: int = 0
@@ -354,7 +362,8 @@ static func _pay(w: LTWorld, f: Dictionary, p: Dictionary, due: int, bucket: Str
 # ---------------------------------------------------------------- the monthly round
 
 static func monthly(w: LTWorld, f: Dictionary) -> void:
-	var played: bool = LTFoundations.played(w, f)
+	var played: bool = LTFoundations.played(w, f) and LTBoard.director_id(f) == LTLife.cid(w)
+	LTBoard.succession(w, f)
 	if not played:
 		sim_run(w, f)
 	# rent and insurance
@@ -406,7 +415,7 @@ static func _region_giving(w: LTWorld, f: Dictionary) -> void:
 		if str(s["role"]) == "development":
 			var p: Dictionary = w.cit(int(s["cid"]))
 			dev += 0.5 + float(p["skills"].get("finance", 30.0)) / 100.0
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	var ask: float = 0.4 + float(me.get("traits", {}).get("sociability", 50)) / 200.0 if w.is_present(me) else 0.2
 	var month: int = LTCalendar.month_index(w.day)
 	var season: float = 2.5 if month == 11 else (1.4 if month == 10 else 1.0)
@@ -468,7 +477,7 @@ static func _decide_grant(w: LTWorld, f: Dictionary, key: String, g: Dictionary)
 				cm = true
 		if not cm:
 			chance = 0.0
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	if w.rng.randf() >= clampf(chance, 0.0, 0.85) or staff < int(gr["needs_staff"]):
 		_flog(w, f, "%s turned down this year's application." % gr["label"])
 		if w.is_present(me):
@@ -492,7 +501,7 @@ static func _decide_grant(w: LTWorld, f: Dictionary, key: String, g: Dictionary)
 ## budget allows and the staff can deliver.
 static func delivery_cap(w: LTWorld, f: Dictionary) -> int:
 	var cap: int = 0
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]):
 		cap += 300000
 	else:
@@ -654,7 +663,7 @@ static func _food_ops(w: LTWorld, f: Dictionary) -> void:
 	fo["lbs"] = float(fo["lbs"]) + float(m["bought"]) + float(m["rescued"]) + float(m["tefap"])
 	# what the people can move in a month
 	var cap: float = 0.0
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	cap += 5000.0 if w.is_present(me) and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]) else 1500.0
 	for s2 in f["staff"]:
 		cap += float(ROLE_LBS.get(str(s2["role"]), 0.0)) * skill_factor(w, s2)
@@ -736,7 +745,8 @@ static func _year_end(w: LTWorld, f: Dictionary) -> void:
 	var y: Dictionary = f["yr"]
 	var rev: int = int(y["gifts"]) + int(y["region"]) + int(y["grants"]) + int(y["events"])
 	var ratio: float = program_ratio(y)
-	var form: String = "990-EZ" if rev < LTMoney.dollars(200000.0) else "Form 990"
+	# the 990-N postcard up to $50,000 a year, the 990-EZ under $200,000, then the full 990
+	var form: String = "990-N" if rev <= LTMoney.dollars(50000.0) else ("990-EZ" if rev < LTMoney.dollars(200000.0) else "Form 990")
 	_flog(w, f, "Year closed: %s came in, %s spent, %d%% on programs. The %s is due in May." % [LTMoney.fmt(rev), LTMoney.fmt(expenses(y)), int(ratio * 100.0), form])
 	if rev > LTMoney.dollars(500000.0):
 		_spend(w, f, "outside", LTMoney.dollars(9000.0), "charity_costs", "admin")
@@ -920,7 +930,7 @@ static func wind_down(w: LTWorld, f: Dictionary) -> void:
 		return
 	for s in f["staff"].duplicate():
 		lay_off(w, f, int(s["cid"]), "the charity closed")
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	if not me.is_empty() and str(me["job"]["kind"]) == "nonprofit" and int(me["job"]["employer"]) == int(f["id"]):
 		LTPeople.clear_job(w, me)
 	f["openings"] = []
@@ -992,6 +1002,9 @@ static func sim_found(w: LTWorld, c: Dictionary, cause: String) -> Dictionary:
 static func maybe_grow_up(w: LTWorld, f: Dictionary) -> void:
 	if is_org(f) or str(f["status"]) != "exempt" or LTFoundations.played(w, f):
 		return
+	# a fund saving toward a park or a building it pledged has no program to staff
+	if ["park", "schoolhouse"].has(str(f["cause"])):
+		return
 	var me: Dictionary = w.cit(int(f["founder"]))
 	if me.is_empty() or not w.is_present(me) or w.age_years(me) > 70:
 		return
@@ -1011,7 +1024,7 @@ static func maybe_grow_up(w: LTWorld, f: Dictionary) -> void:
 ## What a Sim director does each month: the same choices the player makes on
 ## the Charity page, decided the way a careful founder would.
 static func sim_run(w: LTWorld, f: Dictionary) -> void:
-	var me: Dictionary = w.cit(int(f["founder"]))
+	var me: Dictionary = w.cit(LTBoard.director_id(f))
 	if me.is_empty() or not w.is_present(me) or LTJustice.in_jail(w, me):
 		return
 	var bal: int = w.ledger.bal(acct(f))
@@ -1041,7 +1054,7 @@ static func sim_run(w: LTWorld, f: Dictionary) -> void:
 		if raise > int(f["ceo_salary"]):
 			set_my_pay(w, me, f, raise)
 	# hire one person at a time, when four months of the bigger payroll are in the bank
-	var want_role: String = _sim_next_role(f)
+	var want_role: String = "" if ["park", "schoolhouse"].has(str(f["cause"])) else _sim_next_role(f)
 	var have_opening: bool = not f["openings"].is_empty()
 	if want_role != "" and not have_opening:
 		var add: int = int(float(int(ROLES[want_role]["wage"])) * 21.7 * (1.0 + PAYROLL_LOAD))

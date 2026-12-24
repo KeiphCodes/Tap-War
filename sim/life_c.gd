@@ -756,26 +756,27 @@ static func fdn_act(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 			if w.rng.randf() >= yes:
 				w.log_sim(c, "Asked %s to join the board of %s. They said no." % [w.full_name(o), f["name"]], false)
 				return {"ok": false, "message": "%s said no: %s." % [o["first_name"], "too much on their plate" if float(o["traits"]["kindness"]) > 50.0 else "not their kind of thing"]}
-			f["board"].append(int(o["id"]))
-			LTFoundations._log(w, f, "%s joined the board at %s's invitation." % [w.full_name(o), c["first_name"]])
-			w.log_sim(o, "Joined the board of %s." % f["name"], true)
+			# you nominate; the board votes
+			var ev: Dictionary = LTBoard.elect_member(w, f, o, c)
+			if not bool(ev["passed"]):
+				return {"ok": false, "message": "%s was willing, but %s" % [o["first_name"], str(ev["message"]).substr(0, 1).to_lower() + str(ev["message"]).substr(1)]}
 			LTPeople.relate_event(w, o, c, "friend", 4.0, 4.0)
-			return {"ok": true, "message": "%s said yes and joined the board." % o["first_name"]}
+			return {"ok": true, "message": "%s said yes, and %s" % [o["first_name"], str(ev["message"]).substr(0, 1).to_lower() + str(ev["message"]).substr(1)]}
 		"remove":
 			var rid: int = int(a.get("cid", -1))
 			if rid == int(c["id"]) or not f["board"].has(rid):
 				return {"ok": false, "message": "Pick a director other than yourself."}
-			f["board"].erase(rid)
 			var o2: Dictionary = w.cit(rid)
-			if int(f["treasurer"]) == rid:
-				f["treasurer"] = int(c["id"])
-			LTFoundations._log(w, f, "%s left the board." % w.full_name(o2))
+			# the board votes; a member others trust may keep the seat
+			var rv: Dictionary = LTBoard.vote_remove(w, f, o2, c)
 			LTPeople.relate_event(w, o2, c, "acquaintance", -6.0, -6.0)
-			return {"ok": true, "message": "%s is off the board." % o2["first_name"]}
+			return {"ok": bool(rv["ok"]), "message": str(rv["message"])}
 		"treasurer":
 			var tid: int = int(a.get("cid", -1))
 			if not f["board"].has(tid):
 				return {"ok": false, "message": "The treasurer has to be on the board."}
+			if tid == LTBoard.director_id(f) and f["board"].size() > 1:
+				return {"ok": false, "message": "The director spends the money, so someone else keeps the books. The board will not make the director treasurer."}
 			f["treasurer"] = tid
 			LTFoundations._log(w, f, "%s now keeps the books." % w.full_name(w.cit(tid)))
 			return {"ok": true, "message": "%s keeps the books now. The board can read the statements; an honest treasurer matters." % w.cit(tid)["first_name"]}

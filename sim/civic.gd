@@ -956,7 +956,23 @@ static func petition_cost_estimate(w: LTWorld, p: Dictionary) -> int:
 		"road":
 			return LTProjects.BASE_COST["road_repair"]
 		"grocery", "jobs", "housing":
+			# the city does not build these; what it can offer (a lot, a tax break,
+			# road work) costs it about this much
 			return LTMoney.dollars(10000.0)
+	return 0
+
+
+## What the thing a private petition asks for costs whoever builds it: a real
+## small grocery with its building, gear, stock and a reserve; a small
+## employer; a typical family house. 0 for civic petitions.
+static func petition_private_cost(w: LTWorld, p: Dictionary) -> int:
+	match str(p["kind"]):
+		"grocery":
+			return int(LTEconomy.startup_costs(w, "grocery", false)["total"])
+		"jobs":
+			return int(LTEconomy.startup_costs(w, "construction", false)["total"])
+		"housing":
+			return LTGeography.home_cost(LTHomes.upgrade({"beds": 3, "baths": 2.0, "stories": 1, "garage": 1, "basement": false}))
 	return 0
 
 
@@ -1186,8 +1202,8 @@ static func zone_lot(w: LTWorld, lot_id: int, zone: String) -> Dictionary:
 		l["use"] = "empty"
 		l["ref"] = -1
 		l["building"] = ""
-	w.chronicle_add("Lot %d was rezoned from %s to %s." % [lot_id, old, zone], "city", false, [])
-	return {"ok": true, "message": "Lot %d is now zoned %s." % [lot_id, zone]}
+	w.chronicle_add("Lot %d was rezoned from %s to %s." % [lot_id + 1, old, zone], "city", false, [])
+	return {"ok": true, "message": "Lot %d is now zoned %s." % [lot_id + 1, zone]}
 
 
 # ================================================================ laws with estimates

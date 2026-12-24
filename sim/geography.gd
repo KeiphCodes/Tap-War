@@ -481,7 +481,7 @@ static func lot_label(w: LTWorld, lot_id: int) -> String:
 	if lot_id < 0:
 		return "no lot"
 	var l: Dictionary = w.lot(lot_id)
-	return "Lot %d (%s, %s)" % [lot_id, lot_street(w, lot_id)["name"], l["zone"]]
+	return "Lot %d (%s, %s)" % [lot_id + 1, lot_street(w, lot_id)["name"], l["zone"]]
 
 
 static func roll_weather(w: LTWorld) -> void:
@@ -716,6 +716,29 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 			bx = ax
 	if ax == bx and ay == by:
 		return {"ok": false, "message": "Drag farther to draw a road."}
+	# an end that stops one cell short of another road is joined to it: a road that
+	# looks joined on the map must be joined. Straight on if the road lies ahead,
+	# else a one-cell stub to the road beside the end.
+	var stubs: Array = []
+	var ends: Array = [[ax, ay, signi(ax - bx), signi(ay - by)], [bx, by, signi(bx - ax), signi(by - ay)]]
+	for ei in 2:
+		var e: Array = ends[ei]
+		var ex: int = int(e[0])
+		var ey: int = int(e[1])
+		if _has_road(w, ex, ey):
+			continue
+		if _has_road(w, ex + int(e[2]), ey + int(e[3])):
+			if ei == 0:
+				ax += int(e[2])
+				ay += int(e[3])
+			else:
+				bx += int(e[2])
+				by += int(e[3])
+			continue
+		for d in [Vector2i(int(e[3]), int(e[2])), Vector2i(-int(e[3]), -int(e[2]))]:
+			if _has_road(w, ex + d.x, ey + d.y):
+				stubs.append([Vector2i(ex, ey), Vector2i(ex + d.x, ey + d.y)])
+				break
 	if kind == "alley":
 		w.config["alley_i"] = int(w.config.get("alley_i", 0)) + 1
 	# a road drawn straight on from the end of a street is more of that street
@@ -752,6 +775,22 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 		w.road_nodes[q]["planned"].append(sid)
 		street["segments"].append(sid)
 		new_segs.append(sid)
+	for st2 in stubs:
+		var pa2: Vector2i = st2[0]
+		var pb2: Vector2i = st2[1]
+		var pr2: Rect2 = Rect2(Vector2(pa2) * GRID, Vector2.ZERO).expand(Vector2(pb2) * GRID).grow(float(ROW_HALF["alley" if kind == "alley" else "street"]))
+		if _rect_hits_lots(w, pr2) or not bool(LTTerrain.road_cost(w, Vector2(pa2) * GRID, Vector2(pb2) * GRID)["ok"]):
+			continue
+		var p2: int = node_id(w, pa2.x, pa2.y)
+		var q2: int = node_id(w, pb2.x, pb2.y)
+		if seg_between(w, p2, q2) >= 0:
+			continue
+		var sid2: int = w.roads.size()
+		w.roads.append({"id": sid2, "a": p2, "b": q2, "street": int(street["id"]), "condition": 8.0, "quality": 0.0, "last_project": -1, "repaired_day": 0, "planned": true})
+		w.road_nodes[p2]["planned"].append(sid2)
+		w.road_nodes[q2]["planned"].append(sid2)
+		street["segments"].append(sid2)
+		new_segs.append(sid2)
 	if new_segs.is_empty():
 		return {"ok": false, "message": "There is already a road there."}
 	w.streets.append(street)
@@ -762,7 +801,60 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 		pr["spec"]["surface"] = "gravel"
 		LTProjects._apply_spec(pr)
 	r["street"] = int(street["id"])
+	if not reaches_exit(w, node_id(w, ax, ay)):
+		r["warning"] = "This road does not reach the county road yet, so nobody can drive to its lots. Join it to %s." % nearest_road_name(w, Vector2(float(ax + bx), float(ay + by)) * GRID * 0.5, int(street["id"]))
+		r["message"] = str(r.get("message", "")) + " " + str(r["warning"])
 	return r
+
+
+## The name of the built, connected street closest to a point, for telling the
+## player which road to join.
+static func nearest_road_name(w: LTWorld, at: Vector2, skip_street: int = -1) -> String:
+	var best: float = 1e12
+	var name: String = "the county road"
+	for sg in w.roads:
+		if bool(sg.get("removed", false)) or bool(sg.get("planned", false)) or int(sg["street"]) == skip_street:
+			continue
+		var m: Vector2 = (node_pos(w, int(sg["a"])) + node_pos(w, int(sg["b"]))) * 0.5
+		var d: float = m.distance_squared_to(at)
+		if d < best and reaches_exit(w, int(sg["a"])):
+			best = d
+			name = str(w.streets[int(sg["street"])]["name"])
+	return name
+
+
+## Whether a road, built or planned, touches survey corner (i, j).
+static func _has_road(w: LTWorld, i: int, j: int) -> bool:
+	var n: int = find_node(w, i, j)
+	if n < 0:
+		return false
+	for sid in w.road_nodes[n]["edges"] + w.road_nodes[n]["planned"]:
+		if not bool(w.roads[int(sid)].get("removed", false)):
+			return true
+	return false
+
+
+## Whether built or planned road joins node n to a way out of town: for the
+## drafting warning, before the road is built.
+static func reaches_exit(w: LTWorld, n: int) -> bool:
+	var exits: Dictionary = {}
+	for ex in exit_nodes(w):
+		exits[int(ex)] = true
+	var seen: Dictionary = {n: true}
+	var todo: Array = [n]
+	while not todo.is_empty():
+		var cur: int = int(todo.pop_back())
+		if exits.has(cur):
+			return true
+		for sid in w.road_nodes[cur]["edges"] + w.road_nodes[cur]["planned"]:
+			var sg: Dictionary = w.roads[int(sid)]
+			if bool(sg.get("removed", false)):
+				continue
+			var o: int = int(sg["b"]) if int(sg["a"]) == cur else int(sg["a"])
+			if not seen.has(o):
+				seen[o] = true
+				todo.append(o)
+	return false
 
 
 ## The name of a town street that runs the same way as a new road and meets it
@@ -1077,7 +1169,7 @@ static func unplot(w: LTWorld, lot_id: int) -> Dictionary:
 			return {"ok": false, "message": "A published need is waiting on that lot."}
 	l["removed"] = true
 	l["use"] = "removed"
-	return {"ok": true, "message": "Lot %d is open prairie again." % lot_id}
+	return {"ok": true, "message": "Lot %d is open prairie again." % (lot_id + 1)}
 
 
 

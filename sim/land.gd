@@ -74,7 +74,7 @@ static func merge(w: LTWorld, a_id: int, b_id: int, why: String) -> Dictionary:
 	b.erase("for_sale")
 	if not a.has("record"):
 		a["record"] = []
-	a["record"].append({"day": w.day, "text": "Combined with lot %d by the owner. %s" % [b_id, why]})
+	a["record"].append({"day": w.day, "text": "Combined with lot %d by the owner. %s" % [b_id + 1, why]})
 	w.dist_cache.clear()
 	_count(w, "lot_merges")
 	return {"ok": true, "message": "Lots %d and %d are now one lot." % [a_id, b_id]}
@@ -172,7 +172,7 @@ static func split(w: LTWorld, lot_id: int, new_width: float) -> Dictionary:
 	var l: Dictionary = w.lot(lot_id)
 	var sp: Dictionary = split_plan(w, l, new_width)
 	if not bool(sp["ok"]):
-		return {"ok": false, "message": "Cannot split lot %d: %s." % [lot_id, sp["why"]]}
+		return {"ok": false, "message": "Cannot split lot %d: %s." % [lot_id + 1, sp["why"]]}
 	var ax: String = "x" if ["n", "s"].has(str(l["front"])) else "z"
 	var old: Dictionary = l.duplicate(true)
 	var r: Array = [float(l["x0"]), float(l["z0"]), float(l["x1"]), float(l["z1"])]
@@ -205,13 +205,13 @@ static func split(w: LTWorld, lot_id: int, new_width: float) -> Dictionary:
 	var share: float = new_width / LTGeography.lot_frontage(old)
 	n["value"] = int(float(land_old) * share)
 	l["value"] = maxi(0, int(l["value"]) - int(n["value"]))
-	n["record"] = [{"day": w.day, "text": "Split off lot %d by its owner, plat approved by the city." % lot_id}]
+	n["record"] = [{"day": w.day, "text": "Split off lot %d by its owner, plat approved by the city." % (lot_id + 1)}]
 	if not l.has("record"):
 		l["record"] = []
-	l["record"].append({"day": w.day, "text": "Lot %d was split off this lot." % nid})
+	l["record"].append({"day": w.day, "text": "Lot %d was split off this lot." % (nid + 1)})
 	w.dist_cache.clear()
 	_count(w, "lot_splits")
-	return {"ok": true, "message": "Lot %d was split; the new lot is %d." % [lot_id, nid], "new_lot": nid}
+	return {"ok": true, "message": "Lot %d was split; the new lot is %d." % [lot_id + 1, nid + 1], "new_lot": nid}
 
 
 # ---------------------------------------------------------------- what owners decide
@@ -454,7 +454,7 @@ static func _file_plat(w: LTWorld, l: Dictionary, owner: Dictionary, width: floa
 	var dp: float = LTGeography.lot_depth(l)
 	var p: Dictionary = {"id": w.city["plats"].size(), "lot": int(l["id"]), "cid": int(owner["id"]), "width": width, "why": why,
 		"day": w.day, "status": "pending", "for": for_n, "against": against_n, "voices": voices,
-		"text": "Split lot %d (%d by %d feet) into a %d foot wide lot to sell and a %d foot wide lot that keeps %s." % [int(l["id"]), int(fw * 3.28), int(dp * 3.28), int(width * 3.28), int((fw - width) * 3.28), "the house" if str(l["use"]) == "house" else "the rest"]}
+		"text": "Split lot %d (%d by %d feet) into a %d foot wide lot to sell and a %d foot wide lot that keeps %s." % [int(l["id"]) + 1, int(fw * 3.28), int(dp * 3.28), int(width * 3.28), int((fw - width) * 3.28), "the house" if str(l["use"]) == "house" else "the rest"]}
 	w.city["plats"].append(p)
 	w.log_sim(owner, "Asked the city to approve splitting %s into two lots. Reason: %s." % [LTGeography.lot_label(w, int(l["id"])), why], true)
 	w.chronicle_add("Plat request: %s wants to split %s to sell a new building lot. Neighbors: %d for, %d against. The mayor decides." % [w.full_name(owner), LTGeography.lot_label(w, int(l["id"])), for_n, against_n], "city", true, [owner["id"]])
@@ -484,7 +484,7 @@ static func decide(w: LTWorld, pid: int, approve: bool) -> Dictionary:
 		if not owner.is_empty():
 			owner["trust_city"] = clampf(float(owner.get("trust_city", 50.0)) - 6.0, 0.0, 100.0)
 			w.log_sim(owner, "The city denied the request to split %s." % LTGeography.lot_label(w, int(p["lot"])), true)
-		return {"ok": true, "message": "Plat denied. Lot %d stays one lot." % int(p["lot"])}
+		return {"ok": true, "message": "Plat denied. Lot %d stays one lot." % (int(p["lot"]) + 1)}
 	if str(l["owner_kind"]) != "sim" or int(l["owner_id"]) != int(p["cid"]):
 		p["status"] = "void"
 		return {"ok": true, "message": "The owner sold the lot before the decision; the request is void."}

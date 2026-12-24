@@ -185,7 +185,7 @@ static func define_project(w: LTWorld, ptype: String, target: int, ceiling: int,
 			if dno != "":
 				return {"ok": false, "message": dno}
 		if not allowed.has(str(l["zone"])):
-			return {"ok": false, "message": "Lot %d is zoned %s. This project needs %s. Rezone it first." % [target, l["zone"], " or ".join(allowed)]}
+			return {"ok": false, "message": "Lot %d is zoned %s. This project needs %s. Rezone it first." % [target + 1, l["zone"], " or ".join(allowed)]}
 		p["lot"] = target
 		p["title"] = TITLES[ptype]
 		l["use"] = "reserved"

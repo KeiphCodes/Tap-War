@@ -289,11 +289,14 @@ func _page_main() -> void:
 
 # ---------------------------------------------------------------- the deed
 
-const PAPER: Color = Color("f3ead3")
-const PAPER_EDGE: Color = Color("b89b6a")
-const INK: Color = Color("3a2a1a")
-const INK_2: Color = Color("7a6448")
-const STAMP: Color = Color("b3261e")
+# the deed and oath in the bright look: a white card, a blue rule across the
+# top, dark text, and blue "ink" for what you write in
+const PAPER: Color = Color("ffffff")
+const PAPER_EDGE: Color = Color("e1e7f0")
+const INK: Color = Color("1b2433")
+const INK_2: Color = Color("556274")
+const STAMP: Color = Color("c62828")
+const PEN: Color = Color("1765cc")
 const COUNTIES: Array = ["Prairie", "Meadow", "Buffalo", "Spirit Lake", "Wolf Creek", "Antelope", "Cedar", "Sand Hill", "Big Stone", "Pheasant"]
 
 var deed_layer: Control
@@ -313,7 +316,7 @@ func _page_new() -> void:
 	root.add_child(deed_layer)
 	root.move_child(fade, root.get_child_count() - 1)
 	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0.1, 0.16, 0.26, 0.35)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	deed_layer.add_child(dim)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -339,9 +342,10 @@ func _page_new() -> void:
 	ps.bg_color = PAPER
 	ps.border_color = PAPER_EDGE
 	ps.set_border_width_all(1)
-	ps.set_corner_radius_all(2)
-	ps.shadow_color = Color(0, 0, 0, 0.5)
-	ps.shadow_size = 18
+	ps.border_width_top = 6
+	ps.set_corner_radius_all(18)
+	ps.shadow_color = Color(0.1, 0.2, 0.35, 0.22)
+	ps.shadow_size = 22
 	ps.content_margin_left = 48
 	ps.content_margin_right = 48
 	ps.content_margin_top = 30
@@ -349,7 +353,7 @@ func _page_new() -> void:
 	paper.add_theme_stylebox_override("panel", ps)
 	paper.custom_minimum_size = Vector2(920, 0)
 	var th: Theme = Theme.new()
-	th.default_font = _serif()
+	th.default_font = LTPal.font("body")
 	paper.theme = th
 	right.add_child(paper)
 	var v: VBoxContainer = VBoxContainer.new()
@@ -374,7 +378,7 @@ func _serif() -> Font:
 ## Handwriting: the same face, slanted and heavier.
 func _hand() -> Font:
 	var fv: FontVariation = FontVariation.new()
-	fv.base_font = ThemeDB.fallback_font
+	fv.base_font = LTPal.font("bold")
 	fv.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(0.32, 1.0), Vector2.ZERO)
 	fv.variation_embolden = 0.4
 	return fv
@@ -407,7 +411,7 @@ func _blank(text: String, width: float, on_change: Callable, placeholder: String
 	fo.bg_color = Color(1, 1, 1, 0.35)
 	fo.border_color = INK
 	e.add_theme_stylebox_override("focus", fo)
-	e.add_theme_color_override("font_color", Color("1d2a6b"))
+	e.add_theme_color_override("font_color", PEN)
 	e.add_theme_color_override("font_placeholder_color", Color(INK_2, 0.6))
 	e.add_theme_color_override("caret_color", INK)
 	e.add_theme_font_size_override("font_size", 19)
@@ -421,7 +425,7 @@ func _paper_check(cb: CheckBox) -> void:
 		cb.add_theme_stylebox_override(k, none)
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
 		cb.add_theme_color_override(k, INK)
-	cb.add_theme_color_override("checkbox_checked_color", Color("1d2a6b"))
+	cb.add_theme_color_override("checkbox_checked_color", PEN)
 	cb.add_theme_color_override("checkbox_unchecked_color", INK_2)
 
 
@@ -429,10 +433,7 @@ func _paper_check(cb: CheckBox) -> void:
 func _paper_btn(text: String, cb: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = text
-	b.add_theme_stylebox_override("normal", _box(Color(1, 1, 1, 0.25), INK_2, 6))
-	b.add_theme_stylebox_override("hover", _box(Color(1, 1, 1, 0.55), INK, 6))
-	b.add_theme_stylebox_override("pressed", _box(Color(1, 1, 1, 0.7), INK, 6))
-	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), INK, 6))
+	LTPal.style_key(b, 10, 12, 6)
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(k, INK)
 	b.add_theme_font_size_override("font_size", 15)
@@ -454,7 +455,7 @@ func _age_box() -> SpinBox:
 	st.border_width_bottom = 2
 	le.add_theme_stylebox_override("normal", st)
 	le.add_theme_stylebox_override("focus", st)
-	le.add_theme_color_override("font_color", Color("1d2a6b"))
+	le.add_theme_color_override("font_color", PEN)
 	le.add_theme_font_size_override("font_size", 19)
 	ag.value_changed.connect(func(x): _deed["age"] = int(x))
 	return ag
@@ -473,7 +474,7 @@ func _checks(items: Array, sel: int, on_pick: Callable) -> HBoxContainer:
 		cb.button_pressed = i == sel
 		cb.add_theme_color_override("font_color", INK)
 		cb.add_theme_color_override("font_pressed_color", INK)
-		cb.add_theme_color_override("font_hover_color", Color("1d2a6b"))
+		cb.add_theme_color_override("font_hover_color", PEN)
 		cb.add_theme_font_size_override("font_size", 17)
 		var ii: int = i
 		cb.toggled.connect(func(on):
@@ -622,7 +623,7 @@ func _deed_body(v: VBoxContainer) -> void:
 		var g: Array = _grantors(int(d["seed"]))
 		v.add_child(_ink("%s and %s, husband and wife, GRANTORS, of Rural Route 2, %s, State of Northland, for and in consideration of TEN DOLLARS ($10.00) and other good and valuable consideration in hand paid, GRANT, CONVEY AND WARRANT to" % [g[0], g[1], county], 17))
 		if sim:
-			v.add_child(_ink("%s, GRANTEE, whose post office address is %s," % [who["name"], who["hometown"]], 17, Color("1d2a6b")))
+			v.add_child(_ink("%s, GRANTEE, whose post office address is %s," % [who["name"], who["hometown"]], 17, PEN))
 		else:
 			_row(v, [_blank(str(d["name"]), 330, func(t): d["name"] = t, "your full name"), _ink(", GRANTEE, whose address is")])
 			_row(v, [_blank(str(d["home"]), 260, func(t): d["home"] = t, "city"), _ink(", the following described real estate:")])
@@ -634,7 +635,7 @@ func _deed_body(v: VBoxContainer) -> void:
 		v.add_child(lgm)
 		var pr: HBoxContainer = _row(v, [_ink("Parcel No.", 15, INK_2), _blank(str(d["seed"]), 130, func(t):
 			if t.strip_edges().is_valid_int():
-				d["seed"] = int(t.strip_edges()), ""), _ink("  " + _survey(int(d["seed"])) + "  ", 14, Color("1d2a6b"))])
+				d["seed"] = int(t.strip_edges()), ""), _ink("  " + _survey(int(d["seed"])) + "  ", 14, PEN)])
 		pr.add_child(_paper_btn("Survey another parcel", func():
 			d["seed"] = randi() % 999999 + 1
 			redo.call()))
@@ -647,7 +648,7 @@ func _deed_body(v: VBoxContainer) -> void:
 		for nm in g:
 			var col: VBoxContainer = VBoxContainer.new()
 			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var hs: Label = _ink(str(nm), 24, Color("1d2a6b"))
+			var hs: Label = _ink(str(nm), 24, PEN)
 			hs.add_theme_font_override("font", _hand())
 			col.add_child(hs)
 			var ln: ColorRect = ColorRect.new()
@@ -677,7 +678,7 @@ func _deed_body(v: VBoxContainer) -> void:
 	# the new owner's signature
 	var sig_box: VBoxContainer = VBoxContainer.new()
 	v.add_child(sig_box)
-	_sig = _ink("", 32, Color("1d2a6b"))
+	_sig = _ink("", 32, PEN)
 	_sig.add_theme_font_override("font", _hand())
 	_sig.custom_minimum_size = Vector2(0, 44)
 	sig_box.add_child(_sig)
@@ -955,7 +956,7 @@ func _page_help() -> void:
 
 [b]Every map is different.[/b] Open prairie, a mountain town, lake country or the north woods, with or without a railroad. Each is harder in its own way and pays back in its own way.
 
-[b]Time.[/b] Normal, Fast and Turbo run the days; Live runs in real time; Today catches up to your own date and clock. Fast and Turbo stop for big events (change it in Settings).
+[b]Time.[/b] The speed keys show how much game time passes in one real second: 1x is real time, then 12 min/s, 8 hr/s, 4.4 days/s and 15 days/s. Today catches up to your own date and clock. The two fastest stop for big events (change it in Settings).
 
 [b]Look closer.[/b] Tap any home, business, Sim or road for everything about it. The Dashboard has the town's numbers, its people and every business."""))
 	body.add_child(_back())

@@ -98,10 +98,35 @@ static func turned_away(w: LTWorld, n: int) -> void:
 			if not bool(l.get("removed", false)) and ["residential", "mixed"].has(str(l["zone"])) and str(l["use"]) != "empty":
 				taken += 1
 		var fam: String = "%d %s" % [waiting(w), "family" if waiting(w) == 1 else "families"]
-		if taken == 0:
+		var cut: Dictionary = cut_off_lots(w)
+		if int(cut["n"]) > 0:
+			w.chronicle_add("%s looked for a place lately and went elsewhere. %s" % [fam, cut["text"]], "city", true, [])
+		elif taken == 0:
 			w.chronicle_add("The town has no house lots yet, and %s looked for a place lately and went elsewhere. Plot a street of lots to let them in." % fam, "city", true, [])
 		else:
-			w.chronicle_add("All %d house lots are taken, and %s looked for a place lately and went elsewhere. Plot a new street of lots to let them in." % [taken, fam], "city", true, [])
+			w.chronicle_add("%s taken, and %s looked for a place lately and went elsewhere. Plot a new street of lots to let them in." % ["The only house lot is" if taken == 1 else "All %d house lots are" % taken, fam], "city", true, [])
+
+
+## Empty house lots no road reaches from the county road: nobody can drive to
+## them, so nobody buys them. {n, street, join, text}
+static func cut_off_lots(w: LTWorld) -> Dictionary:
+	var n: int = 0
+	var street: String = ""
+	var at: Vector2 = Vector2.ZERO
+	for l in w.lots:
+		if str(l["use"]) != "empty" or bool(l.get("removed", false)) or not ["residential", "mixed"].has(str(l["zone"])):
+			continue
+		if LTGeography.connected(w, int(l["id"])):
+			continue
+		n += 1
+		if street == "":
+			street = str(LTGeography.lot_street(w, int(l["id"])).get("name", ""))
+			at = Vector2((float(l["x0"]) + float(l["x1"])) * 0.5, (float(l["z0"]) + float(l["z1"])) * 0.5)
+	if n == 0:
+		return {"n": 0, "street": "", "join": "", "text": ""}
+	var join: String = LTGeography.nearest_road_name(w, at)
+	var what: String = "%d house %s on %s" % [n, "lot" if n == 1 else "lots", street] if street != "" else "%d house %s" % [n, "lot" if n == 1 else "lots"]
+	return {"n": n, "street": street, "join": join, "text": "%s %s no finished road to the county road, so families cannot get to %s. Join %s to %s, or finish the road that does." % [what, "has" if n == 1 else "have", "it" if n == 1 else "them", street if street != "" else "their street", join]}
 
 
 ## Empty house lots a family could buy today.
@@ -324,7 +349,10 @@ static func next_steps(w: LTWorld) -> Array:
 				if ["building", "done"].has(str(p["status"])):
 					awarded = true
 				if str(p["status"]) == "done":
-					built_road = true
+					# finished and joined to the county road
+					var st: Dictionary = w.streets[int(p.get("street", p.get("target", -1)))] if int(p.get("street", p.get("target", -1))) >= 0 and int(p.get("street", p.get("target", -1))) < w.streets.size() else {}
+					if not st.is_empty() and not st["segments"].is_empty() and LTGeography.reaches_exit(w, int(w.roads[int(st["segments"][0])]["a"])):
+						built_road = true
 			if str(p["ptype"]) == "mayor_house" and not ["draft", "cancelled"].has(str(p["status"])):
 				house_live = true
 		var homes: bool = false
@@ -344,7 +372,10 @@ static func next_steps(w: LTWorld) -> Array:
 		]
 		for st in steps:
 			out.append({"text": st[0], "done": bool(st[1])})
-	if waiting(w) > 0 and free_house_lots(w) == 0:
+	var cut: Dictionary = cut_off_lots(w)
+	if int(cut["n"]) > 0:
+		out.push_front({"text": str(cut["text"]), "done": false})
+	elif waiting(w) > 0 and free_house_lots(w) == 0:
 		out.push_front({"text": "%d %s wanted to move in lately and found no lot. Plot a new street of house lots" % [waiting(w), "family" if waiting(w) == 1 else "families"], "done": false})
 	var gm = w.city.get("milestones", {})
 	var got: Dictionary = gm if gm is Dictionary else {}

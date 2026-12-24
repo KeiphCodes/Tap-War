@@ -792,6 +792,29 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 				w.log_sim(c, "Worked out a loan modification with the bank instead of losing the house. The payment is now %s a month." % LTMoney.fmt(int(d["payment"])), true)
 			w.counters["loan_mods"] = int(w.counters.get("loan_mods", 0)) + 1
 			return
+	if secured == "house" and str(d["type"]) == "mortgage" and int(d["missed"]) == 5 and not bool(d.get("forborne", false)) and not people.is_empty():
+		# before the sheriff's sale, the bank tries once more, as real servicers must:
+		# a second modification for a family with work again, or a few months of
+		# forbearance for one between jobs, or relatives who help catch up
+		var earner2: bool = false
+		var adults2: int = 0
+		for m2 in w.household_members(w.hh(int(people[0]["household"]))):
+			if w.age_years(m2) >= 18:
+				adults2 += 1
+			if ["business", "outside", "city", "owner", "nonprofit"].has(str(m2["job"]["kind"])):
+				earner2 = true
+		var chance: float = 0.6 if earner2 else 0.45
+		if w.rng.randf() < chance:
+			d["forborne"] = true
+			d["missed"] = 1
+			d["status"] = "late"
+			d["payment"] = int(float(d["payment"]) * (0.85 if earner2 else 0.7))
+			var how: String = "a second loan modification" if earner2 else ("forbearance while the family looks for work" if adults2 > 0 else "forbearance")
+			_dhist(w, d, "Before foreclosing, the bank agreed to %s. The payment is now %s." % [how, LTMoney.fmt(int(d["payment"]))])
+			for c in people:
+				w.log_sim(c, "The bank agreed to %s instead of taking the house. The payment is now %s a month." % [how, LTMoney.fmt(int(d["payment"]))], true)
+			w.counters["loan_mods"] = int(w.counters.get("loan_mods", 0)) + 1
+			return
 	if secured == "house" and int(d["missed"]) >= 6:
 		_foreclose(w, d, people)
 		return
@@ -1049,7 +1072,14 @@ static func _chapter7(w: LTWorld, c: Dictionary, h: Dictionary) -> void:
 	var unsecured_total: int = 0
 	for d in exp:
 		if str(d["secured_by"]) == "house":
-			if int(d["missed"]) >= 2:
+			# with a paycheck, Chapter 13 lets a family keep the house and catch up over
+			# three to five years; without one, the house goes back to the bank
+			var works: bool = ["business", "outside", "city", "owner", "nonprofit"].has(str(c["job"]["kind"]))
+			if int(d["missed"]) >= 2 and works:
+				d["missed"] = 0
+				d["status"] = "current"
+				_dhist(w, d, "Kept through a Chapter 13 plan: the missed payments are paid off over the plan.")
+			elif int(d["missed"]) >= 2:
 				_foreclose(w, d, [c])
 			else:
 				_dhist(w, d, "Kept through the bankruptcy. Payments continue.")

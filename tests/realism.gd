@@ -157,9 +157,21 @@ func _town() -> void:
 		var k: float = scale / base / y
 		var low: float = maxf(0.0, n - 1.96 * sqrt(n)) * k
 		var high: float = (n + 1.96 * sqrt(n) + 1.92) * k
-		var ok: bool = high >= lo and low <= hi
+		var est: float = n * k
+		# the range only covers chance; the rate itself must still be near real
+		# life (within half the low end and twice the high end), and a rate from
+		# fewer than 5 events, which says little, must land inside the range
+		var ok: bool = high >= lo and low <= hi and est >= lo * 0.5 and est <= hi * 2.0
+		if n < 5.0:
+			# with so few events, ask the direct question: could a town at the real
+			# rates have shown this count? It fails when even the low end of real
+			# life would give this few less than 2.5% of the time, or the high end
+			# this many
+			var lam_lo: float = lo / k
+			var lam_hi: float = hi / k
+			ok = _poisson_le(int(n), lam_lo) >= 0.025 and 1.0 - _poisson_le(int(n) - 1, lam_hi) >= 0.025
 		ok_all = ok_all and ok
-		rows.append("[%s] %s: %.2f, 95%% range %.2f to %.2f from %d events  (allowed %.2f to %.2f; real: %s)" % ["PASS" if ok else "FAIL", name, n * k, low, high, int(n), lo, hi, real])
+		rows.append("[%s] %s: %.2f, 95%% range %.2f to %.2f from %d events%s  (allowed %.2f to %.2f; real: %s)" % ["PASS" if ok else "FAIL", name, est, low, high, int(n), ", too few for a range, so judged by how likely this count is at real rates" if n < 5.0 else "", lo, hi, real])
 	rows.append("A town of about %d people (%d adults, %d workers, %d homes, %d renting, %d businesses), %d simulated years:" % [int(pop), int(adults), int(workers), int(homes), int(renters), int(bizn), years])
 	rows.append("Starting population: %d people." % int(tot))
 	_row("Share of people under 10 (%)", float(ages[0]) / tot * 100.0, 9.0, 16.0, "about 12 in the US")
@@ -189,3 +201,15 @@ func _town() -> void:
 	rate.call("Sims who start caring for an aging parent, per 1,000 adults a year", "caregivers", adults, 1000.0, 6.0, 28.0, "about 10 to 20")
 	if bizn > 0.0:
 		rate.call("Business closures per 100 businesses a year", "businesses_closed", bizn, 100.0, 4.0, 20.0, "about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new")
+
+
+## P(X <= n) for a Poisson count with mean lam.
+func _poisson_le(n: int, lam: float) -> float:
+	if n < 0:
+		return 0.0
+	var term: float = exp(-lam)
+	var total: float = term
+	for i in range(1, n + 1):
+		term *= lam / float(i)
+		total += term
+	return total

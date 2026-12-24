@@ -51,6 +51,8 @@ func _init() -> void:
 	_life_work_money()
 	_life_nonprofit()
 	_sim_nonprofit()
+	_road_one_short()
+	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
 	_property_lines_and_bank()
@@ -1318,6 +1320,9 @@ func _foundations() -> void:
 	var founder: Dictionary = _adult(w, func(c): return w.cash(c) > LTMoney.dollars(2000.0))
 	var f: Dictionary = LTFoundations.found(w, founder, "food")
 	var board_ok: bool = f["board"].size() == 3 and str(f["status"]) == "pending"
+	# a church's first-year gift, as a new food fund in a small town usually gets,
+	# so the test does not hang on how generous six months of neighbors happen to be
+	LTFoundations._donate(w, f, "outside", LTMoney.dollars(1500.0), -1)
 	for i in 6:
 		for h in hhs:
 			LTFoundations.note_need(w, "food", int(h["id"]))
@@ -1844,6 +1849,102 @@ func _city_debt_limits() -> void:
 			doctor = true
 	var ok: bool = not bool(big["ok"]) and bool(small["ok"]) and by_law and owed <= cap + LTMoney.dollars(1000.0) and not doctor and a.ledger.bal("city") < LTMoney.dollars(1500000.0)
 	_check("City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size", ok, "$5M asked: %s Small loan: %s Room now %s. Sim mayor town after 2 years: %d people, owes %s of a %s limit, cash %s, doctor on payroll %s." % [big["message"], small["message"], LTMoney.fmt(most), a.residents(), LTMoney.fmt(owed), LTMoney.fmt(cap), LTMoney.fmt(a.ledger.bal("city")), doctor], w)
+
+
+func _board_governs() -> void:
+	# a Sim's nonprofit: the founder names the first board, the board elects
+	# officers (the director is not treasurer), terms are staggered, the board
+	# votes down a raise it thinks is too much, and when the founder leaves town
+	# the board hires a new executive director
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "classic"})
+	w.run_days(20)
+	var c: Dictionary = {}
+	for o in w.citizens:
+		if w.is_present(o) and w.age_years(o) >= 30 and w.age_years(o) <= 55 and o["owns"].is_empty() and str(o["job"]["kind"]) != "owner" and o.get("founded", {}).is_empty():
+			c = o
+			break
+	w.ledger.pay("outside", w.acct_p(c), LTMoney.dollars(150000.0), "test")
+	var f: Dictionary = LTNonprofit.sim_found(w, c, "food")
+	LTFoundations._donate(w, f, "outside", LTMoney.dollars(120000.0), -1)
+	f["status"] = "exempt"
+	var first3: bool = f["board"].size() >= 3 and f["board"][0] == int(c["id"])
+	var terms: Array = []
+	for bid in f["board"]:
+		terms.append(int(f["terms"].get(str(bid), -1)))
+	var staggered: bool = terms.min() != terms.max()
+	w.run_days(120)
+	var director_pay: int = int(f["ceo_salary"])
+	var not_treasurer: bool = int(f["treasurer"]) != LTBoard.director_id(f) and f["board"].has(int(f.get("chair", -1)))
+	# the director asks for a 40% raise a year on: the board says no
+	f["ceo_pay_day"] = w.day - 400
+	var greedy: Dictionary = LTNonprofit.set_my_pay(w, c, f, mini(int(float(maxi(director_pay, LTMoney.dollars(40000.0))) * 1.4), LTNonprofit.pay_ceiling(w, f)))
+	var voted_down: bool = not bool(greedy["ok"]) and str(greedy["message"]).contains("voted")
+	# the founder moves away
+	var fid: int = int(f["id"])
+	if str(c["job"]["kind"]) != "none":
+		LTEconomy.leave_job(w, c, "moved away for family")
+	c["left_town"] = true
+	var gone: bool = not w.is_present(c)
+	w.run_days(150)
+	var newd: Dictionary = w.cit(LTBoard.director_id(f))
+	var replaced: bool = LTBoard.director_id(f) >= 0 and LTBoard.director_id(f) != int(c["id"]) and w.is_present(newd) and str(newd["job"]["kind"]) == "nonprofit" and int(newd["job"]["employer"]) == fid
+	var minutes: String = ""
+	for e in f["log"]:
+		if str(e.get("text", e)).contains("voted"):
+			minutes = str(e.get("text", e))
+	var ok: bool = first3 and staggered and not_treasurer and voted_down and gone and replaced and LTFoundations.is_active(f)
+	_check("Charity boards: votes on members and pay, the director never keeps the books, and the board hires a successor", ok, "first board of %d named by the founder %s, staggered terms %s; chair %s, treasurer %s, director %s; raise: %s; founder gone %s; new director %s (%s); last minutes: %s" % [f["board"].size(), first3, staggered, w.full_name(w.cit(int(f.get("chair", -1)))) if int(f.get("chair", -1)) >= 0 else "-", w.full_name(w.cit(int(f["treasurer"]))) if int(f["treasurer"]) >= 0 else "-", w.full_name(w.cit(LTBoard.director_id(f))) if LTBoard.director_id(f) >= 0 else "none", greedy["message"], gone, replaced, w.full_name(newd) if not newd.is_empty() else "-", minutes], w)
+
+
+func _road_one_short() -> void:
+	# a street drawn to stop one 10 m cell short of County Road 12 is joined to
+	# it; one drawn well clear of any road is warned about, and the news, Room
+	# to grow and Next steps all say no road reaches its lots
+	var award_all: Callable = func(w: LTWorld, days: int) -> void:
+		for d in days:
+			for p in w.projects:
+				if str(p["status"]) == "draft" and str(p["ptype"]) == "road_build":
+					w.apply_action({"kind": "go_live", "project_id": int(p["id"])})
+				if str(p["status"]) == "review" and not p["bids"].is_empty():
+					w.apply_action({"kind": "award_bid", "project_id": int(p["id"]), "bid_index": 0})
+			w.tick_day()
+	var w: LTWorld = LTWorld.new()
+	w.new_town(SEED, {}, {"start": "founder", "town_name": "New Hope", "player_name": "Sam Carter"})
+	var county_ok: bool = LTGeography._has_road(w, 70, 60) and not LTGeography._has_road(w, 70, 59)
+	var r: Dictionary = w.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w, 70, 59), "b": LTGeography.node_id(w, 70, 45), "live": true})
+	var snapped: bool = bool(r["ok"]) and not r.has("warning")
+	w.apply_action({"kind": "plot_lots", "x0": 707.5, "z0": 452.5, "x1": 800.0, "z1": 492.5, "zone": "residential", "width": 20.0})
+	award_all.call(w, 200)
+	var joined: int = 0
+	var lots_n: int = 0
+	var sold: int = 0
+	for l in w.lots:
+		lots_n += 1
+		if LTGeography.connected(w, int(l["id"])):
+			joined += 1
+		if str(l["use"]) != "empty" or str(l["owner_kind"]) != "city":
+			sold += 1
+	# a street far from any road: nothing to snap to
+	var w2: LTWorld = LTWorld.new()
+	w2.new_town(SEED, {}, {"start": "founder", "town_name": "New Hope", "player_name": "Sam Carter"})
+	var r2: Dictionary = w2.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w2, 70, 56), "b": LTGeography.node_id(w2, 70, 44), "live": true})
+	var warned: bool = bool(r2["ok"]) and str(r2.get("warning", "")).contains("County Road")
+	w2.apply_action({"kind": "plot_lots", "x0": 707.5, "z0": 452.5, "x1": 800.0, "z1": 492.5, "zone": "residential", "width": 20.0})
+	award_all.call(w2, 200)
+	var cut: Dictionary = LTFounder.cut_off_lots(w2)
+	var news: String = ""
+	for e in w2.chronicle:
+		if str(e["text"]).contains("no finished road"):
+			news = str(e["text"])
+	var steps: Array = LTFounder.next_steps(w2)
+	var step_first: bool = not steps.is_empty() and str(steps[0]["text"]).contains("no finished road")
+	var road_ticked: bool = false
+	for st in steps:
+		if str(st["text"]).begins_with("Wait for a contractor") and bool(st["done"]):
+			road_ticked = true
+	var ok: bool = county_ok and snapped and lots_n > 0 and joined == lots_n and sold > 0 and warned and int(cut["n"]) > 0 and news != "" and step_first and not road_ticked
+	_check("Roads: a street one cell short of the county road is joined; one that is not joined is called out", ok, "county road at y60 %s; snapped %s (%s); %d of %d lots reach the county road; %d sold to settlers. Unjoined street warned %s: %s. Cut off lots %d. News: %s. Next step first %s, road step ticked %s" % [county_ok, snapped, r.get("message", ""), joined, lots_n, sold, warned, r2.get("warning", ""), int(cut["n"]), news, step_first, road_ticked], w)
 
 
 func _sim_nonprofit() -> void:
