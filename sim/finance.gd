@@ -750,7 +750,9 @@ static func _missed(w: LTWorld, d: Dictionary, paid: int, due: int, people: Arra
 		credit_event(w, c, "late")
 		w.log_sim(c, "Missed the %s payment to %s (paid %s of %s). The debt is now %s." % [what, cname, LTMoney.fmt(paid), LTMoney.fmt(due), status_text(str(d["status"]))], true)
 		c["needs"]["money_security"] = float(c["needs"]["money_security"]) - 8.0
-	if m >= 4:
+	# the creditor starts acting at 60 days late: a workout or a sale before
+	# anything harsher
+	if m >= 2:
 		_enforce(w, d, people)
 
 
@@ -769,20 +771,23 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 		var l0: Dictionary = w.lot(int(d["collateral_lot"]))
 		if int(h0.get("mortgage", -1)) == int(d["id"]) and int(h0["lot"]) == int(l0["id"]) and float(l0["value"]) * 0.9 > float(bal):
 			var sense: float = float(c0["skills"]["finance"]) * 0.4 + float(c0["traits"]["discipline"]) * 0.3 + float(int(d["missed"]) - 2) * 25.0 - float(c0["traits"]["risk"]) * 0.2
-			if sense + w.rng.randf_range(-10.0, 10.0) > 15.0:
+			# deciding to sell is not the same as selling: a house takes time to sell,
+			# and some do not close before the bank's deadline
+			if sense + w.rng.randf_range(-10.0, 10.0) > 15.0 and w.rng.randf() < 0.55:
 				sell_house(w, h0, "behind on the mortgage; selling before the bank forecloses keeps the equity and the credit record")
 				h0["tenure"] = "rent"
 				h0["rent"] = int(l0["unit_rent"])
 				w.counters["distress_sales"] = int(w.counters.get("distress_sales", 0)) + 1
 				return
-	if secured == "house" and str(d["type"]) == "mortgage" and int(d["missed"]) == 3 and not bool(d.get("modified", false)) and not people.is_empty():
+	if secured == "house" and int(d["missed"]) == 3 and not bool(d.get("modified", false)) and not people.is_empty():
 		# most delinquent mortgages never reach foreclosure: with a paycheck coming
 		# in, the bank would rather stretch the loan than take the house
 		var earner: bool = false
 		for m in w.household_members(w.hh(int(people[0]["household"]))):
 			if ["business", "outside", "city", "owner", "nonprofit"].has(str(m["job"]["kind"])):
 				earner = true
-		if earner and w.rng.randf() < 0.65:
+		# about half of seriously late mortgages get a workout; the rest go on
+		if earner and w.rng.randf() < 0.45:
 			d["modified"] = true
 			d["missed"] = 0
 			d["status"] = "current"
@@ -792,7 +797,7 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 				w.log_sim(c, "Worked out a loan modification with the bank instead of losing the house. The payment is now %s a month." % LTMoney.fmt(int(d["payment"])), true)
 			w.counters["loan_mods"] = int(w.counters.get("loan_mods", 0)) + 1
 			return
-	if secured == "house" and str(d["type"]) == "mortgage" and int(d["missed"]) == 5 and not bool(d.get("forborne", false)) and not people.is_empty():
+	if secured == "house" and int(d["missed"]) == 5 and not bool(d.get("forborne", false)) and not people.is_empty():
 		# before the sheriff's sale, the bank tries once more, as real servicers must:
 		# a second modification for a family with work again, or a few months of
 		# forbearance for one between jobs, or relatives who help catch up
@@ -803,7 +808,7 @@ static func _enforce(w: LTWorld, d: Dictionary, people: Array) -> void:
 				adults2 += 1
 			if ["business", "outside", "city", "owner", "nonprofit"].has(str(m2["job"]["kind"])):
 				earner2 = true
-		var chance: float = 0.6 if earner2 else 0.45
+		var chance: float = 0.35 if earner2 else 0.25
 		if w.rng.randf() < chance:
 			d["forborne"] = true
 			d["missed"] = 1
@@ -1514,6 +1519,9 @@ static func city_credit_rating(w: LTWorld) -> String:
 		return "C"
 	if ratio < 0.1 and w.ledger.bal("city") > LTMoney.dollars(50000.0):
 		return "A"
+	# two years in the black earned the town an upgrade
+	if bool(w.city.get("rating_boost", false)) and ratio < 0.25:
+		return "A"
 	if ratio < 0.25:
 		return "B"
 	return "C"
@@ -1565,3 +1573,30 @@ static func loan_settlement(w: LTWorld) -> void:
 				w.log_sim(o, "%s received a %s hardship gift from %s." % [b["name"], LTMoney.fmt(paid), BANK_NAME], true)
 	if n > 0:
 		w.chronicle_add("%s paid %s in hardship gifts to %d open businesses: $100,000 to each with its own building and $10,000 to each run from home, after loans it signed were not paid out in full." % [BANK_NAME, LTMoney.fmt(total), n], "business", true, [])
+
+
+## How much a bank lends a family on a house: the payment with taxes and
+## insurance kept under 31% of the household's income (the usual front-end
+## limit), at least 10% down, and the rest from the family's savings or the sale
+## of the home they left, up to half the price.
+static func settler_loan(w: LTWorld, h: Dictionary, price: int, rate: float) -> int:
+	var income: int = 0
+	for a in w.household_adults(h):
+		income += monthly_income(w, a)
+	var tax_ins: float = float(price) * (float(w.city["laws"].get("property_tax", 0.0045)) + LTCivic.COUNTY_SCHOOL_LEVY + 0.005) / 12.0
+	var room: float = float(income) * 0.31 - tax_ins
+	var r: float = rate / 12.0
+	var most: int = int(maxf(0.0, room) * (1.0 - pow(1.0 + r, -360)) / r)
+	return clampi(most, int(float(price) * 0.5), int(float(price) * 0.9))
+
+
+## Families who move in with a mortgage bring some savings: about three months
+## of the payment, as lenders like to see in reserve.
+static func settler_reserves(w: LTWorld, h: Dictionary, payment: int) -> void:
+	var adults: Array = w.household_adults(h)
+	if adults.is_empty():
+		return
+	var want: int = payment * 3
+	var have: int = w.household_cash(h)
+	if have < want:
+		w.ledger.pay("outside", w.acct_p(adults[0]), want - have, "savings_brought")

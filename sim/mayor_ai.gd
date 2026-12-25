@@ -81,6 +81,8 @@ static func daily(w: LTWorld) -> void:
 		_city_hall(w, t)
 	if w.day % 7 == 5:
 		_award(w, t)
+	if LTCalendar.day_of_month(w.day) == 8:
+		LTPlan.ai(w, t)
 	if LTCalendar.day_of_month(w.day) == 6:
 		_budget(w, t)
 		_needs(w, t)
@@ -200,9 +202,11 @@ static func _contracts(w: LTWorld, t: Dictionary) -> void:
 ## Picks a bid: the careful and honest weigh quality and record; the greedy take
 ## the cheapest. Waits if the city cannot afford any of them.
 static func _award(w: LTWorld, t: Dictionary) -> void:
-	for p in w.projects:
-		if str(p["status"]) != "review" or bool(p["private"]):
-			continue
+	# what grows the town is paid for first: new streets of lots and schools,
+	# then repairs and the rest
+	var waiting: Array = w.projects.filter(func(p): return str(p["status"]) == "review" and not bool(p["private"]))
+	waiting.sort_custom(func(a, b): return _award_rank(a) < _award_rank(b) or (_award_rank(a) == _award_rank(b) and int(a["id"]) < int(b["id"])))
+	for p in waiting:
 		var quality_w: float = (float(t["honesty"]) + float(t["discipline"]) - float(t["greed"])) / 100.0
 		var best: int = -1
 		var best_s: float = -1e18
@@ -226,7 +230,9 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 					low = int(b["price"])
 			var short: int = int(float(LTProjects.city_share(str(p["ptype"]), low)) * 1.1) - cash
 			var room: int = LTFinance.city_borrow_room(w, 0.06, 180)
-			if low > 0 and short > 0 and short <= room and float(t["risk"]) > 45.0 and w.day - int(p.get("bid_close_day", 0)) > 20:
+			# a bold mayor borrows soon; a careful one once the town has waited two months
+			var waited: int = w.day - int(p.get("bid_close_day", 0))
+			if low > 0 and short > 0 and short <= room and ((float(t["risk"]) > 45.0 and waited > 20) or (waited > 60 and _award_rank(p) == 0)):
 				var r0: Dictionary = _act(w, {"kind": "city_borrow", "amount": short, "purpose": str(p["title"])})
 				if bool(r0.get("ok", false)):
 					_say(w, "borrowed for \"%s\". Reason: the town needs it and waiting costs more." % p["title"])
@@ -235,6 +241,10 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 		var r: Dictionary = _act(w, {"kind": "award_bid", "project_id": int(p["id"]), "bid_index": best})
 		if bool(r.get("ok", false)):
 			_say(w, "awarded \"%s\" to %s for %s. Reason: %s." % [p["title"], bid["name"], LTMoney.fmt(int(bid["price"])), "the best work for the money" if quality_w > 0.3 else "the lowest price"])
+
+
+static func _award_rank(p: Dictionary) -> int:
+	return 0 if ["road_build", "school", "school_small"].has(str(p["ptype"])) else 1
 
 
 static func _mayors_house(w: LTWorld, t: Dictionary) -> void:

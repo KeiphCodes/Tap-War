@@ -825,6 +825,7 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 		w.lot(int(p["lot"]))["build_quality"] = q
 	p["done_day"] = w.day
 	p["warranty_until"] = w.day + 365 * int(p["warranty_years"])
+	LTPlan.street_grant(w, p)
 	var late: int = (w.day - int(p["start_day"])) - int(p["days_promised"])
 	var over: int = int(p["change_orders"])
 	_event(w, p, "Finished. Quality %d of 100 (grade %s). %s %s" % [int(q * 100.0), _grade(q), "Finished %d days late." % late if late > 0 else "On time.", "Cost %s over the bid in change orders." % LTMoney.fmt(over) if over > 0 else "No change orders."])

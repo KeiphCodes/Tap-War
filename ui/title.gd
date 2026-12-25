@@ -938,6 +938,15 @@ func _page_settings() -> void:
 		st["daynight"] = on
 		main.save_settings())
 	row.call("Day and night", dn)
+	var ui: OptionButton = OptionButton.new()
+	for it in ["Normal", "Large (phones start here)", "Larger"]:
+		ui.add_item(it)
+	var cur: int = int(st.get("ui_size", -1))
+	ui.selected = cur if cur >= 0 else (1 if OS.has_feature("mobile") else 0)
+	ui.item_selected.connect(func(i):
+		st["ui_size"] = i
+		main.save_settings())
+	row.call("Button size", ui)
 	body.add_child(_label("Settings are kept on this device and apply right away.", 14, TEXT_2))
 	body.add_child(_back())
 

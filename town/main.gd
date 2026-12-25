@@ -45,7 +45,10 @@ var slot: int = 1
 var demo: bool = false
 const SLOTS: int = 3
 const SETTINGS_PATH: String = "user://settings.cfg"
-var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true}
+var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true, "ui_size": -1}
+## Button and text size: normal, large, larger. Phones start at large, where a
+## button is about twice the size it is on a desktop screen of the same pixels.
+const UI_SIZES: Array = [1.0, 1.4, 1.7]
 ## Real seconds for one turn of day and night on screen at Normal, Fast and Turbo.
 const DAY_SECONDS: float = 240.0
 
@@ -106,6 +109,11 @@ func apply_settings() -> void:
 	if sound != null:
 		sound.muted = not bool(settings["sound"])
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(settings["volume"]))))
+	var us: int = int(settings.get("ui_size", -1))
+	if us < 0:
+		us = 1 if OS.has_feature("mobile") else 0
+	if is_inside_tree() and get_window() != null:
+		get_window().content_scale_factor = float(UI_SIZES[clampi(us, 0, UI_SIZES.size() - 1)])
 	var vp: Viewport = get_viewport()
 	var g: int = int(settings["graphics"])
 	vp.msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][g]

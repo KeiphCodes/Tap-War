@@ -143,7 +143,28 @@ func _scroll_friendly(node: Node) -> void:
 			continue
 		if ch is Control:
 			(ch as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		_fit_width(ch)
 		_scroll_friendly(ch)
+
+
+## A long key or list never holds the sheet wider than the screen gives it: a
+## key with a long name wraps its words over two lines, and a list shows its
+## choice with "..." when it runs long. Keys in a row of chips keep one line.
+func _fit_width(ch: Node) -> void:
+	if ch is OptionButton:
+		var ob: OptionButton = ch
+		ob.fit_to_longest_item = false
+		ob.clip_text = true
+		ob.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ob.custom_minimum_size.x = maxf(ob.custom_minimum_size.x, 160.0)
+		if ob.get_parent() is HBoxContainer:
+			ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	elif ch is Button and not (ch.get_parent() is HFlowContainer) and (ch as Button).text.length() > 34:
+		var b: Button = ch
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 44.0)
+		if b.get_parent() is HBoxContainer:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _make_scroll(sc: ScrollContainer) -> void:
@@ -442,6 +463,7 @@ func _build_top() -> void:
 				main.set_speed(i), tip)
 		# the key says how fast it really runs, so it reads on a phone with no hover
 		b.text = _speed_label(sp)
+		b.set_meta("label", b.text)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_font_override("font", LTPal.font("bold"))
@@ -833,7 +855,8 @@ func _on_rail(gi: int) -> void:
 
 ## The left edge of the open map: right of the sheet, or right of the rail.
 func _left_edge() -> float:
-	return float(EDGE + RAIL_W + EDGE) + ((left_w + EDGE) if left.visible else 0.0)
+	# the sheet's real width: a wide card inside can stretch it past left_w
+	return float(EDGE + RAIL_W + EDGE) + ((maxf(float(left_w), left.size.x) + EDGE) if left.visible else 0.0)
 
 
 func _build_right() -> void:
@@ -1153,7 +1176,10 @@ func over_panel(p: Vector2) -> bool:
 func free_span() -> Vector2:
 	var vw: float = root.size.x
 	var l: float = _left_edge()
+	# the detail panel's real edge: on a small screen it can be wider than RIGHT_W
 	var r: float = vw - TOOL_COL_W - 16.0 - ((RIGHT_W + 8.0) if right.visible else 0.0)
+	if right.visible and right.size.x > 2.0:
+		r = minf(r, right.get_global_rect().position.x - 8.0)
 	return Vector2(l, maxf(l + 200.0, r))
 
 
@@ -1477,8 +1503,18 @@ func refresh_top() -> void:
 	var shops: int = ww.open_businesses().size()
 	lbl_stats.text = "%s, %s · %d %s" % [LTCalendar.season(ww.day), str(ww.weather).to_lower(), shops, "business" if shops == 1 else "businesses"]
 	lbl_stats.tooltip_text = "Season and weather, and Sim run businesses open"
+	_fit_speed_keys()
+
+
+## On a narrow screen (a tablet at large buttons) only the running speed keeps
+## its words; the others show their icon, so the bar never runs off the edge.
+func _fit_speed_keys() -> void:
+	var narrow: bool = root.size.x < 1320.0
 	for i in speed_btns.size():
-		(speed_btns[i] as Button).button_pressed = i == main.speed
+		var b: Button = speed_btns[i]
+		b.button_pressed = i == main.speed
+		b.text = str(b.get_meta("label", "")) if (not narrow or i == main.speed) and i > 0 else ""
+		b.custom_minimum_size.x = 56.0 if b.text == "" else 0.0
 
 
 func refresh_tab() -> void:
@@ -1690,6 +1726,7 @@ func _tab_mayor() -> void:
 	var wide: bool = left_w >= 900
 	var pl: Dictionary = ww.player
 	box.add_child(_h("Mayor's office"))
+	_plan_cards(box, ww)
 	var num: Callable = func(v): return str(int(round(float(v))))
 	var tiles: GridContainer = _cols(box, 4 if wide else 2)
 	var t1: Control = DashScript.new()
@@ -1787,6 +1824,103 @@ func _tab_mayor() -> void:
 const TAX_LAWS: Array = [["property_tax", "property_tax"], ["sales_tax", "sales_tax"], ["income_tax", "income_tax"], ["business_tax", "business_tax"], ["transfer_tax", "transfer_tax"]]
 
 
+## The town's asks and the goals ahead, at the top of the mayor's office.
+func _plan_cards(box: VBoxContainer, ww: LTWorld) -> void:
+	var asks: Array = LTPlan.open_asks(ww)
+	var ab: VBoxContainer = _card(box, "The town asks", "What is holding the town back now, and what is behind it. Answer the usual way here, or do it yourself on the map.")
+	if asks.is_empty():
+		ab.add_child(_lbl("Nothing pressing. The town will ask when growth stalls or a need builds up.", 14, LTPal.SUB))
+	for a in asks:
+		var id: String = str(a["id"])
+		ab.add_child(_lbl(str(a["title"]), 16, LTPal.TEXT))
+		ab.add_child(_rtl(str(a["why"])))
+		var row: HBoxContainer = HBoxContainer.new()
+		var answered: bool = int(a.get("answered_day", -1)) >= 0
+		var b: Button = _btn(str(a["label"]), func():
+			var r: Dictionary = main.act({"kind": "plan_ask", "ask": id})
+			show_toast(str(r.get("message", "")))
+			refresh_tab(), "Sends it out the usual way. Bids, votes and builders take their time.")
+		row.add_child(b)
+		if answered:
+			row.add_child(_lbl("  Under way since %s." % LTCalendar.short(int(a["answered_day"])), 13, LTPal.SUB))
+		ab.add_child(row)
+	var gb: VBoxContainer = _card(box, "Goals ahead", "Each one brings something real when the town reaches it.")
+	for g in LTPlan.GOALS:
+		var id2: String = str(g["id"])
+		var pr: Array = LTPlan.goal_progress(ww, id2)
+		var met: bool = LTPlan.goal_met(ww, id2)
+		var line: String = "[b]%s[/b]  %s" % [g["label"], ("reached " + LTCalendar.short(int(ww.city["goals_met"][id2]))) if met else ("%d of %d" % [int(pr[0]), int(pr[1])] if int(pr[1]) > 1 else "not yet")]
+		gb.add_child(_rtl(line + "\n[color=#556274]%s[/color]" % g["reward"]))
+		if not met and int(pr[1]) > 1:
+			var bar: ProgressBar = ProgressBar.new()
+			bar.max_value = float(pr[1])
+			bar.value = float(pr[0])
+			bar.show_percentage = false
+			bar.custom_minimum_size = Vector2(0, 8)
+			gb.add_child(bar)
+
+
+## The year's budget: each line is a law the board votes on with the budget.
+func _budget_card(box: VBoxContainer, ww: LTWorld) -> void:
+	if not bool(ww.city.get("incorporated", false)):
+		return
+	var bp: Dictionary = LTPlan.budget(ww)
+	var open: bool = str(bp.get("status", "")) == "open"
+	var title: String = "Year %d budget" % int(bp.get("year", LTCalendar.year(ww.day)))
+	var sub: String = "Proposed in January; the board votes on it." if open else ("Adopted %s." % LTCalendar.short(int(bp["adopted_day"])) if str(bp.get("status", "")) == "adopted" else "The next budget is due in January.")
+	var cb: VBoxContainer = _card(box, title, sub)
+	if bp.has("hearing"):
+		cb.add_child(_rtl("[color=#556274]At the hearing, residents said:[/color] %s." % "; ".join(bp["hearing"])))
+	var spend: Dictionary = {}
+	var bm: Array = ww.city["budget_months"]
+	for i in range(maxi(0, bm.size() - 12), bm.size()):
+		for k in bm[i]["spend"]:
+			spend[k] = int(spend.get(k, 0)) + int(bm[i]["spend"][k])
+	var cat: Dictionary = {"road_funding": "road patching", "police_funding": "police (county sheriff contract)", "fire_funding": "fire protection", "parks_funding": "park upkeep"}
+	for ln in LTPlan.BUDGET_LINES:
+		var key: String = str(ln[0])
+		var cfg: Dictionary = LTCivic.LAWS[key]
+		var v: float = float(ww.city["laws"].get(key, LTCivic.DEFAULT_LAWS[key]))
+		var row: HBoxContainer = HBoxContainer.new()
+		var shown: String = ("%.2f%%" % (v * 100.0)) if bool(cfg.get("pct", false)) else ("%.2fx" % v)
+		var last: String = (", %s last 12 months" % _money(int(spend.get(cat.get(key, ""), 0)))) if cat.has(key) else ""
+		var l: Label = _lbl("%s: %s%s" % [ln[1], shown, last], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.tooltip_text = str(ln[2])
+		row.add_child(l)
+		for dir in [-1, 1]:
+			var nv: float = clampf(v + float(dir) * float(cfg["step"]), float(cfg["min"]), float(cfg["max"]))
+			var bb: Button = _btn("−" if dir < 0 else "+", func():
+				var r: Dictionary = main.act({"kind": "set_law", "law": key, "value": nv})
+				show_toast(str(r.get("message", "")))
+				refresh_tab(), str(ln[2]))
+			bb.icon = null
+			bb.custom_minimum_size = Vector2(56, 48)
+			bb.add_theme_font_size_override("font_size", 22)
+			bb.disabled = nv == v
+			row.add_child(bb)
+		cb.add_child(row)
+	var gap: int = LTFinance.city_regular_income(ww) - LTFinance.city_regular_spend(ww)
+	cb.add_child(_rtl("Regular money in against money out: [b]%s a year %s[/b]." % [_money(absi(gap * 12)), "to spare" if gap >= 0 else "short"]))
+	var owed: int = 0
+	for d in LTFinance.debts_of(ww, "city", 0):
+		owed += int(d["balance"])
+	var acts: HFlowContainer = HFlowContainer.new()
+	if open:
+		acts.add_child(_btn("Send the budget to the board", func():
+			var r: Dictionary = main.act({"kind": "adopt_budget"})
+			show_toast(str(r.get("message", "")))
+			refresh_tab(), "The board votes. If it fails, change a line and try again before February."))
+	if owed > 0:
+		for amt in [25000.0, 100000.0]:
+			var a2: int = LTMoney.dollars(amt)
+			acts.add_child(_btn("Pay %s off the debt" % _money(mini(a2, owed)), func():
+				var r2: Dictionary = main.act({"kind": "pay_down", "amount": a2})
+				show_toast(str(r2.get("message", "")))
+				refresh_tab(), "Less interest later, less cash now. The city owes %s." % _money(owed)))
+	cb.add_child(acts)
+
+
 func _tab_budget() -> void:
 	var box: VBoxContainer = tab_boxes["Budget"]
 	_clear(box)
@@ -1796,6 +1930,7 @@ func _tab_budget() -> void:
 	var bm: Array = ww.city["budget_months"]
 	box.add_child(_h("City budget"))
 	box.add_child(_lbl("Credit standing %s. Hover the charts to read any month." % LTFinance.city_credit_rating(ww), 13, LTPal.SUB))
+	_budget_card(box, ww)
 	var inc: Array = []
 	var spd: Array = []
 	var net: Array = []

@@ -298,6 +298,8 @@ func tick_phase(i: int) -> void:
 				LTRail.monthly(self)
 			if LTCalendar.day_of_month(day) == 20:
 				LTLand.monthly(self)
+			if LTCalendar.day_of_month(day) == 7:
+				LTPlan.monthly(self)
 			if LTCalendar.day_of_month(day) == 24:
 				LTApartments.monthly(self)
 			LTHomes.lapse(self)
@@ -414,6 +416,12 @@ func apply_action(a: Dictionary) -> Dictionary:
 			if bool(act["on"]) and int(city["next_election_day"]) <= day:
 				city["next_election_day"] = day + 365
 			result = {"ok": true, "message": "Elections are %s. %s" % ["on" if bool(act["on"]) else "off", "The next one is %s." % LTCalendar.short(int(city["next_election_day"])) if bool(act["on"]) else "You stay mayor for as long as you like."]}
+		"plan_ask":
+			result = LTPlan.answer(self, str(act.get("ask", "")))
+		"adopt_budget":
+			result = LTPlan.adopt(self)
+		"pay_down":
+			result = LTPlan.pay_down(self, int(act.get("amount", 0)))
 		"decide_plat":
 			result = LTLand.decide(self, int(act["plat_id"]), bool(act["approve"]))
 		"decide_variance":

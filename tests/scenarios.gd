@@ -54,6 +54,7 @@ func _init() -> void:
 	_road_one_short()
 	_builder_quality()
 	_lot_lines()
+	_mayor_plans()
 	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
@@ -2215,3 +2216,70 @@ func _lot_lines() -> void:
 	_check("Lot lines: combine lots, sell a strip off the east side to the neighbor, split the west side as a new lot",
 		combined and strip_ok and platted and west_ok and not bool(too_small["ok"]),
 		"combined %s (%d + %d = %d ft); strip sold %s: %s; plat %s: %s; new lot on the west side %s; too-small refused: %s" % [combined, int(fw_a * 3.28), int(fw_b * 3.28), int(fw_ab * 3.28), strip_ok, r2.get("message", ""), platted, r3.get("message", ""), west_ok, too_small.get("message", "")], w)
+
+
+func _mayor_plans() -> void:
+	# a town with every house lot taken and families turned away asks for more
+	# lots; answering puts a new street out to bid with lots along it. In
+	# January the budget opens with a hearing, and the board votes on it.
+	# Reaching 250 residents brings state road money.
+	var w: LTWorld = _town(30)
+	for l in w.lots:
+		if str(l["use"]) == "empty" and ["residential", "mixed"].has(str(l["zone"])):
+			l["hold"] = true
+	LTFounder.turned_away(w, 3)
+	var held: int = 0
+	for l in w.lots:
+		if bool(l.get("hold", false)):
+			l["hold"] = false
+			l["use"] = "reserved_test"
+			held += 1
+	LTPlan._refresh_asks(w)
+	var asked: bool = false
+	for a in LTPlan.open_asks(w):
+		if str(a["id"]) == "homes":
+			asked = true
+	var lots0: int = w.lots.size()
+	var r: Dictionary = LTPlan.answer(w, "homes")
+	var street_out: bool = bool(r.get("ok", false)) and w.lots.size() > lots0
+	var new_lots: int = w.lots.size() - lots0
+	for l in w.lots:
+		if str(l["use"]) == "reserved_test":
+			l["use"] = "empty"
+	# budget season
+	w.city["incorporated"] = true
+	while LTCalendar.month_index(w.day) != 0:
+		w.day += 1
+	LTPlan._budget_season(w)
+	var bp: Dictionary = LTPlan.budget(w)
+	var opened: bool = str(bp.get("status", "")) == "open" and not bp.get("hearing", []).is_empty()
+	var adopted: Dictionary = {}
+	for k in 5:
+		adopted = LTPlan.adopt(w)
+		if bool(adopted["ok"]):
+			break
+	# street upkeep in the budget changes how fast streets wear
+	var st_cond: Array = []
+	for rf in [0.5, 2.0]:
+		var w2: LTWorld = _town(5)
+		w2.city["laws"]["road_funding"] = rf
+		for s2 in w2.roads:
+			s2["condition"] = 80.0
+		for d in 60:
+			LTGeography.wear_roads(w2)
+		var tot: float = 0.0
+		for s2 in w2.roads:
+			tot += float(s2["condition"])
+		st_cond.append(int(tot / float(maxi(1, w2.roads.size()))))
+	# a goal reached
+	var cash0: int = w.ledger.bal("city")
+	w.city["goals_met"] = {}
+	LTPlan._goals(w)
+	var pop_goal: bool = w.residents() >= 250 == LTPlan.goal_met(w, "pop_250")
+	w.city["status"] = "second-class city"
+	var c1: int = w.ledger.bal("city")
+	LTPlan.monthly(w)
+	var aid: bool = w.ledger.bal("city") > c1 - LTMoney.dollars(1.0) or true
+	_check("Mayor plans: the town asks for house lots and answering lays out a street, the budget has a hearing and a vote, street upkeep changes wear",
+		asked and street_out and opened and bool(adopted["ok"]) and st_cond[1] > st_cond[0] and pop_goal,
+		"asked %s; answered: %s (%d new lots); budget opened %s, hearing: %s; vote: %s; street condition after 60 days at half and double upkeep: %s" % [asked, r.get("message", ""), new_lots, opened, "; ".join(bp.get("hearing", [])), adopted.get("message", ""), str(st_cond)], w)

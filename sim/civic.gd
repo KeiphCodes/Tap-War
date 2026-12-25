@@ -29,8 +29,10 @@ const LAWS: Dictionary = {
 	"hunting_season": {"label": "Hunting season (0 closed, 1 open in season)", "min": 0.0, "max": 1.0, "step": 1.0},
 	"mining": {"label": "Mining (0 banned, 1 quarries only, 2 gold mines too)", "min": 0.0, "max": 2.0, "step": 1.0},
 	"height_limit": {"label": "Height limit for buildings, in stories", "min": 1.0, "max": 30.0, "step": 1.0},
+	"road_funding": {"label": "Street upkeep (1.0 is the usual patching and plowing)", "min": 0.5, "max": 2.0, "step": 0.25},
+	"parks_funding": {"label": "Parks upkeep (1.0 is mowing and repairs as usual)", "min": 0.5, "max": 2.0, "step": 0.25},
 }
-const DEFAULT_LAWS: Dictionary = {"min_wage": 1000, "property_tax": 0.0045, "sales_tax": 0.02, "income_tax": 0.0, "business_tax": 0.06, "school_funding": 1.0, "police_funding": 1.0, "health_funding": 0.5, "welfare": 0.5, "fire_funding": 1.0, "license_fee": 1.0, "building_code": 1.0, "health_code": 1.0, "pollution_rule": 0.5, "zoning_density": 4, "rent_cap": 0.1, "late_fee_cap": 3500, "bus_service": 0.0, "bank_charter": 0.0, "transfer_tax": 0.005, "lot_coverage": 0.4, "hunting_season": 1.0, "mining": 1.0, "height_limit": 3.0}
+const DEFAULT_LAWS: Dictionary = {"min_wage": 1000, "property_tax": 0.0045, "sales_tax": 0.02, "income_tax": 0.0, "business_tax": 0.06, "school_funding": 1.0, "police_funding": 1.0, "health_funding": 0.5, "welfare": 0.5, "fire_funding": 1.0, "license_fee": 1.0, "building_code": 1.0, "health_code": 1.0, "pollution_rule": 0.5, "zoning_density": 4, "rent_cap": 0.1, "late_fee_cap": 3500, "bus_service": 0.0, "bank_charter": 0.0, "transfer_tax": 0.005, "lot_coverage": 0.4, "hunting_season": 1.0, "mining": 1.0, "height_limit": 3.0, "road_funding": 1.0, "parks_funding": 1.0}
 const DENY_REASONS: Array = ["no money in the budget this year", "this is not the city's job", "the need is not as big as the petition says", "maybe next year"]
 const PETITION_KINDS: Dictionary = {
 	"grocery": {"title": "We need a grocery store in town", "civic": false},
@@ -233,7 +235,7 @@ static func family_friendliness(w: LTWorld) -> float:
 	if has_service(w, "clinic"):
 		f += 0.15
 	if has_service(w, "park"):
-		f += 0.1
+		f += 0.1 * float(w.city["laws"].get("parks_funding", 1.0))
 	return clampf(f, 0.0, 1.0)
 
 
@@ -334,7 +336,7 @@ static func _month_budget(w: LTWorld) -> void:
 	if has_service(w, "clinic"):
 		_spend(w, "outside", int(float(LTMoney.dollars(1500.0)) * maxf(0.5, float(laws["health_funding"]))), "clinic support")
 	if has_service(w, "park"):
-		_spend(w, "outside", LTMoney.dollars(300.0), "park upkeep")
+		_spend(w, "outside", int(float(LTMoney.dollars(300.0)) * float(laws.get("parks_funding", 1.0))), "park upkeep")
 	if has_service(w, "city_hall"):
 		_spend(w, "outside", LTMoney.dollars(1800.0), "city hall upkeep")
 	# council minutes, the budget and public notices must run in the official paper
@@ -349,11 +351,12 @@ static func _month_budget(w: LTWorld) -> void:
 	w.city["paper_subs"] = int(w.city.get("paper_subs_month", 0))
 	w.city["paper_subs_month"] = 0
 	# about 2% of what the streets cost to build, each year
-	_spend(w, "outside", maxi(LTMoney.dollars(700.0), int(street_meters(w) * float(LTMoney.dollars(1.0)))), "road patching")
+	var rf: float = float(laws.get("road_funding", 1.0))
+	_spend(w, "outside", int(float(maxi(LTMoney.dollars(700.0), int(street_meters(w) * float(LTMoney.dollars(1.0))))) * rf), "road patching")
 	for s in w.roads:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue
-		s["condition"] = minf(100.0, float(s["condition"]) + 0.15)
+		s["condition"] = minf(100.0, float(s["condition"]) + 0.15 * rf)
 	# record the month from the ledger's own record of city money in and out
 	var tr: Dictionary = w.ledger.tracked["city"]
 	var m: Dictionary = {"income": tr["in"].duplicate(), "spend": tr["out"].duplicate()}

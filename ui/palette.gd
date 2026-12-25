@@ -287,8 +287,9 @@ static func make_theme() -> Theme:
 	var none: StyleBoxEmpty = StyleBoxEmpty.new()
 	none.content_margin_left = 4
 	none.content_margin_right = 4
-	none.content_margin_top = 4
-	none.content_margin_bottom = 4
+	# tall enough to hit with a thumb: the whole row is the target
+	none.content_margin_top = 10
+	none.content_margin_bottom = 10
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		t.set_stylebox(st, "CheckBox", none)
 		t.set_stylebox(st, "CheckButton", none)

@@ -497,7 +497,8 @@ static func wear_roads(w: LTWorld) -> void:
 		wx = 2.2
 	elif w.weather == "Rain":
 		wx = 1.2
-	var street_crew: float = 2.0 - LTGov.factor(w, "street_super")
+	# the budget's street upkeep: less patching and plowing, faster wear
+	var street_crew: float = (2.0 - LTGov.factor(w, "street_super")) * (1.25 - 0.25 * float(w.city["laws"].get("road_funding", 1.0)))
 	for s in w.roads:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue

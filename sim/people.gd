@@ -1497,6 +1497,7 @@ static func town_pull(w: LTWorld) -> float:
 	pull += (8.0 if LTCivic.has_service(w, "school") else 0.0) + (6.0 if LTCivic.has_service(w, "clinic") else 0.0)
 	pull += (6.0 if not w.open_businesses("grocery").is_empty() else -4.0)
 	pull -= LTCivic.total_property_tax(w) * 400.0
+	pull += LTPlan.pull_bonus(w)
 	return pull
 
 

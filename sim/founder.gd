@@ -68,6 +68,7 @@ static func settler_pull(w: LTWorld) -> float:
 	pull += LTCivic.safety_level(w) * 0.1
 	pull += LTGeography.amenity_share(w, "sidewalks") * 8.0
 	pull += 6.0 if LTRail.passenger_service(w) else 0.0
+	pull += LTPlan.pull_bonus(w)
 	# cheap land and a fresh start draw people early on
 	pull += clampf(30.0 - float(w.residents()) * 0.1, 5.0, 30.0)
 	var paved: float = 0.0
@@ -228,7 +229,8 @@ static func _settler_buys_house(w: LTWorld, l: Dictionary) -> void:
 	var kids: int = [0, 1, 2, 2, 3][w.rng.randi_range(0, 4)] if adults == 2 else w.rng.randi_range(0, 2)
 	var h: Dictionary = LTPeople.make_family(w, adults, kids)
 	var head: Dictionary = w.household_adults(h)[0]
-	var down: int = int(float(price) * 0.1)
+	var loan: int = LTFinance.settler_loan(w, h, price, 0.064)
+	var down: int = price - loan
 	w.ledger.pay("outside", seller, down, "house_purchases")
 	var d: Dictionary = LTFinance.new_debt(w, "p", int(head["id"]), "bank", -1, "mortgage", price - down, 0.064, 360, "house", int(l["id"]), [])
 	LTLoans.attach(w, d, "30-year fixed", "mortgage", {"insurance": 0.005})
@@ -242,6 +244,7 @@ static func _settler_buys_house(w: LTWorld, l: Dictionary) -> void:
 	h["tenure"] = "own"
 	h["rent"] = 0
 	h["mortgage"] = int(d["id"])
+	LTFinance.settler_reserves(w, h, int(d["payment"]))
 	l["owner_kind"] = "sim"
 	l["owner_id"] = int(head["id"])
 	for m in w.household_members(h):
@@ -270,10 +273,17 @@ static func settler_moves_in(w: LTWorld, p: Dictionary, l: Dictionary) -> void:
 	var head: Dictionary = adults[0]
 	l["owner_kind"] = "sim"
 	l["owner_id"] = int(head["id"])
+	# the bank sized the loan to the family's income before the first nail; the
+	# rest, change orders included, is their own money from the home they sold
 	var price: int = int(p["price"]) + int(p["change_orders"])
-	var d: Dictionary = LTFinance.new_debt(w, "p", int(head["id"]), "bank", -1, "mortgage", price, 0.062, 360, "house", int(l["id"]), [])
+	var loan: int = LTFinance.settler_loan(w, h, price, 0.062)
+	# the family's own share pays back what the bank advanced to the builder
+	if str(dev.get("acct", "")) == "bank":
+		w.ledger.pay("outside", "bank", price - loan, "house_purchases")
+	var d: Dictionary = LTFinance.new_debt(w, "p", int(head["id"]), "bank", -1, "mortgage", loan, 0.062, 360, "house", int(l["id"]), [])
 	LTLoans.attach(w, d, "30-year fixed construction to permanent loan", "mortgage")
 	h["mortgage"] = int(d["id"])
+	LTFinance.settler_reserves(w, h, int(d["payment"]))
 	LTFinance._dhist(w, d, "The bank's construction loan became the mortgage when the family moved in.")
 	for m in w.household_members(h):
 		m["moved_in"] = w.day
@@ -373,10 +383,18 @@ static func next_steps(w: LTWorld) -> Array:
 		for st in steps:
 			out.append({"text": st[0], "done": bool(st[1])})
 	var cut: Dictionary = cut_off_lots(w)
+	var blocked: bool = int(cut["n"]) > 0 or (waiting(w) > 0 and free_house_lots(w) == 0)
 	if int(cut["n"]) > 0:
 		out.push_front({"text": str(cut["text"]), "done": false})
 	elif waiting(w) > 0 and free_house_lots(w) == 0:
 		out.push_front({"text": "%d %s wanted to move in lately and found no lot. Plot a new street of house lots" % [waiting(w), "family" if waiting(w) == 1 else "families"], "done": false})
+	# the town's asks come right after what blocks growth outright
+	for ask in LTPlan.open_asks(w):
+		if str(ask["id"]) != "homes" or int(cut["n"]) == 0:
+			out.insert(mini(1, out.size()), {"text": "The town asks for %s (Mayor's office)" % str(ask["title"]).to_lower(), "done": false})
+	if str(LTPlan.budget(w).get("status", "")) == "open":
+		# due this month, but what keeps families out comes first
+		out.insert(1 if blocked else 0, {"text": "Send the Year %d budget to the board by the end of January (Budget)" % int(LTPlan.budget(w)["year"]), "done": false})
 	var gm = w.city.get("milestones", {})
 	var got: Dictionary = gm if gm is Dictionary else {}
 	for m in MILESTONES:
