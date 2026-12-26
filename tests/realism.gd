@@ -99,20 +99,12 @@ func _county() -> void:
 
 
 func _town() -> void:
-	var w: LTWorld = LTWorld.new()
-	w.new_town(77, {"town_blocks_x": 9, "town_blocks_y": 8, "target_households": 330, "target_population": 1000, "house_lots": 200, "apartment_lots": 22, "apartment_units": 6, "city_start_cash": LTMoney.dollars(1500000.0)})
+	# rare events (foreclosures, evictions, burglaries) come a few at a time in one
+	# town, so the rates pool several towns on different seeds, each settled for a
+	# year and then measured for three
+	var seeds: Array = [77, 177, 277]
+	var years_each: int = 3
 	var ages: Array = [0, 0, 0]
-	for cz in w.citizens:
-		if w.is_present(cz):
-			var ag: int = w.age_years(cz)
-			ages[0 if ag < 10 else (2 if ag >= 60 else 1)] += 1
-	var tot: float = float(ages[0] + ages[1] + ages[2])
-	# a year to settle first: the test town starts with almost no businesses, so the
-	# first year is a founding boom that no real town is in
-	for d in 365:
-		w.tick_day()
-	var base_counters: Dictionary = w.counters.duplicate()
-	var years: int = 3
 	var pop: float = 0.0
 	var adults: float = 0.0
 	var workers: float = 0.0
@@ -120,24 +112,45 @@ func _town() -> void:
 	var renters: float = 0.0
 	var bizn: float = 0.0
 	var samples: int = 0
-	for d in years * 365:
-		w.tick_day()
-		if d % 30 == 0:
-			samples += 1
-			for c in w.citizens:
-				if not w.is_present(c):
-					continue
-				pop += 1.0
-				if w.age_years(c) >= 18:
-					adults += 1.0
-				if str(c["job"]["kind"]) != "none":
-					workers += 1.0
-			for h in w.households:
-				if int(h["lot"]) >= 0 and w.household_members(h).size() > 0:
-					homes += 1.0
-					if str(h["tenure"]) == "rent":
-						renters += 1.0
-			bizn += float(w.open_businesses().size())
+	var c: Dictionary = {}
+	var fires_exp: float = 0.0
+	var w: LTWorld
+	for sd in seeds:
+		w = LTWorld.new()
+		w.new_town(int(sd), {"town_blocks_x": 9, "town_blocks_y": 8, "target_households": 330, "target_population": 1000, "house_lots": 200, "apartment_lots": 22, "apartment_units": 6, "city_start_cash": LTMoney.dollars(1500000.0)})
+		for cz in w.citizens:
+			if w.is_present(cz):
+				var ag: int = w.age_years(cz)
+				ages[0 if ag < 10 else (2 if ag >= 60 else 1)] += 1
+		# a year to settle first: the test town starts with almost no businesses, so the
+		# first year is a founding boom that no real town is in
+		for d in 365:
+			w.tick_day()
+		var base_counters: Dictionary = w.counters.duplicate()
+		for d in years_each * 365:
+			w.tick_day()
+			if d % 30 == 0:
+				samples += 1
+				for cc in w.citizens:
+					if not w.is_present(cc):
+						continue
+					pop += 1.0
+					if w.age_years(cc) >= 18:
+						adults += 1.0
+					if str(cc["job"]["kind"]) != "none":
+						workers += 1.0
+				for h in w.households:
+					if int(h["lot"]) >= 0 and w.household_members(h).size() > 0:
+						homes += 1.0
+						if str(h["tenure"]) == "rent":
+							renters += 1.0
+				bizn += float(w.open_businesses().size())
+		for k in w.counters:
+			c[k] = int(c.get(k, 0)) + int(w.counters[k]) - int(base_counters.get(k, 0))
+		fires_exp += LTHazards.expected_fires_per_year(w)
+	fires_exp /= float(seeds.size())
+	var tot: float = float(ages[0] + ages[1] + ages[2]) / float(seeds.size())
+	ages = [ages[0] / seeds.size(), ages[1] / seeds.size(), ages[2] / seeds.size()]
 	var s: float = float(samples)
 	pop /= s
 	adults /= s
@@ -145,10 +158,8 @@ func _town() -> void:
 	homes /= s
 	renters /= s
 	bizn /= s
+	var years: int = years_each * seeds.size()
 	var y: float = float(years)
-	var c: Dictionary = {}
-	for k in w.counters:
-		c[k] = int(w.counters[k]) - int(base_counters.get(k, 0))
 	var per: Callable = func(key: String, base: float, scale: float) -> float: return float(c.get(key, 0)) / base / y * scale
 	# a rate from a few dozen events swings by chance from run to run; it passes
 	# when its 95% range (Poisson, from the count of events) overlaps the real range
@@ -172,7 +183,7 @@ func _town() -> void:
 			ok = _poisson_le(int(n), lam_lo) >= 0.025 and 1.0 - _poisson_le(int(n) - 1, lam_hi) >= 0.025
 		ok_all = ok_all and ok
 		rows.append("[%s] %s: %.2f, 95%% range %.2f to %.2f from %d events%s  (allowed %.2f to %.2f; real: %s)" % ["PASS" if ok else "FAIL", name, est, low, high, int(n), ", too few for a range, so judged by how likely this count is at real rates" if n < 5.0 else "", lo, hi, real])
-	rows.append("A town of about %d people (%d adults, %d workers, %d homes, %d renting, %d businesses), %d simulated years:" % [int(pop), int(adults), int(workers), int(homes), int(renters), int(bizn), years])
+	rows.append("%d towns of about %d people each (%d adults, %d workers, %d homes, %d renting, %d businesses), %d simulated town-years in all (seeds %s, 3 years each after a year to settle):" % [seeds.size(), int(pop), int(adults), int(workers), int(homes), int(renters), int(bizn), years, ", ".join(seeds.map(func(x): return str(x)))])
 	rows.append("Starting population: %d people." % int(tot))
 	_row("Share of people under 10 (%)", float(ages[0]) / tot * 100.0, 9.0, 16.0, "about 12 in the US")
 	_row("Share of people 60 and over (%)", float(ages[2]) / tot * 100.0, 17.0, 32.0, "about 24 in the US, more in rural towns")
@@ -191,8 +202,8 @@ func _town() -> void:
 	rate.call("Evictions carried out per 100 renting households a year", "evictions", maxf(renters, 1.0), 100.0, 0.0, 4.0, "about 1 to 2 of those filings end in a move out order")
 	# fires are rare (a few a year here), so the check uses the model's expected rate
 	# for this town; the count that happened in these three years is shown beside it
-	_row("Building fires per 1,000 homes a year (expected)", LTHazards.expected_fires_per_year(w) / homes * 1000.0, 0.5, 6.0, "about 2.5 home fires plus some businesses")
-	_info("Building fires per 1,000 homes a year (these three years)", per.call("fires", homes, 1000.0), "about 2.5, plus some businesses")
+	_row("Building fires per 1,000 homes a year (expected)", fires_exp / homes * 1000.0, 0.5, 6.0, "about 2.5 home fires plus some businesses")
+	_info("Building fires per 1,000 homes a year (these town-years)", per.call("fires", homes, 1000.0), "about 2.5, plus some businesses")
 	rate.call("Layoffs per 100 workers a year", "layoffs", workers, 100.0, 6.0, 20.0, "about 13 (all layoffs and discharges, JOLTS)")
 	rate.call("Sims taking extra work, per 1,000 adults a year", "side_jobs", adults, 1000.0, 25.0, 110.0, "about 50 to 80 take a second job")
 	rate.call("Sims starting night classes, per 1,000 adults a year", "night_classes", adults, 1000.0, 10.0, 50.0, "about 20 to 40 adult learners")

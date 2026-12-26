@@ -103,10 +103,15 @@ func setup(p_main: Node) -> void:
 	nv.add_child(notice_text)
 	var nh: HBoxContainer = HBoxContainer.new()
 	nh.alignment = BoxContainer.ALIGNMENT_END
-	nh.add_child(_btn("Keep going", func():
+	_page_btn = _btn("Next", func(): _show_page(_page_i + 1))
+	_page_btn.visible = false
+	nh.add_child(_page_btn)
+	_keep_btn = _btn("Keep going", func():
 		notice.visible = false
-		main.set_speed(main.last_fast_speed)))
-	nh.add_child(_btn("OK", func(): notice.visible = false))
+		main.set_speed(main.last_fast_speed))
+	nh.add_child(_keep_btn)
+	_ok_btn = _btn("OK", func(): notice.visible = false)
+	nh.add_child(_ok_btn)
 	nv.add_child(nh)
 	notice.visible = false
 	_build_follow_bar()
@@ -1265,6 +1270,10 @@ func show_interrupt(events: Array) -> void:
 	var linked: Array = []
 	for e in events.slice(0, 6):
 		linked.append("[color=#556274]%s[/color]  %s" % [LTCalendar.short(int(e["day"])), _linkify(str(e["text"]), e["refs"])])
+	_pages = []
+	_page_btn.visible = false
+	_keep_btn.visible = true
+	_ok_btn.text = "OK"
 	notice_text.text = "[b]Time stopped because:[/b]\n" + "\n".join(linked)
 	# each event shows once: the card has these, so the news lane lets them go
 	var shown: Dictionary = {}
@@ -1421,19 +1430,49 @@ func _welcome() -> void:
 		if LTLife.cid(w()) < 0:
 			show_life_pick()
 		else:
-			notice_text.text = "[b]Welcome back to %s.[/b]\nYou are %s. My Life, under Me on the left rail, has your work, money, home, people and goals." % [w().city["name"], w().full_name(LTLife.me(w()))]
-			notice.visible = true
+			_show_pages(["[b]Welcome back to %s.[/b]\nYou are %s. My Life, under Me on the left rail, has your work, money, home, people and goals." % [w().city["name"], w().full_name(LTLife.me(w()))]])
 		return
 	if LTMayorAI.is_on(w()):
 		var pl: Dictionary = w().player
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s.\nYou are watching. The Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.\nTake over from the [b]Menu[/b] whenever you like, and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]%s[/b] or a faster speed key at the top to start." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl), _sl(3)]
-		notice.visible = true
+		_show_pages([
+			"[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)],
+			"[b]You are watching.[/b]\nThe Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.",
+			"[b]Take over any time[/b] from the [b]Menu[/b], and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]%s[/b] or a faster speed key at the top to start." % _sl(3)])
 		return
 	if str(w().mode.get("start", "classic")) == "founder":
-		notice_text.text = "[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper.\nUse [b]Draw road[/b] (right side) to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it. Then [b]Plot lots[/b] beside your roads and pick a zone. Settlers will come, buy residential lots, and build their own homes. Draft the mayor's house on the Projects tab and send it live. At %d residents the town incorporates and city taxes begin%s.\nYou cannot build businesses or hire anyone. Settlers decide that, and every big decision is written in their history with the reason.\nPress [b]%s[/b] at the top to start time, [b]%s[/b] for real time, or [b]Today[/b] to match your own date and clock. Help is in the [b]Menu[/b] at the top right." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"])), LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else "", _sl(3), _sl(1)]
-		notice.visible = true
+		_show_pages([
+			"[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"]))],
+			"[b]1. Roads.[/b] Use [b]Draw road[/b] on the right to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it.",
+			"[b]2. Lots.[/b] [b]Plot lots[/b] beside your roads and pick a zone. Settlers come, buy residential lots and build their own homes. Draft the mayor's house on the Projects tab and send it live.",
+			"[b]3. A town.[/b] At %d residents the town incorporates and city taxes begin%s. You cannot build businesses or hire anyone: settlers decide that, and every big decision is written in their history with the reason." % [LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else ""],
+			"[b]Start time[/b] with [b]%s[/b] at the top, [b]%s[/b] for real time, or [b]Today[/b] to match your own date and clock. Help is in the [b]Menu[/b] at the top right." % [_sl(3), _sl(1)]])
 		return
-	notice_text.text = "[b]Welcome, Mayor of %s.[/b]\n%d people live here. Most drive to the next town to work and shop. There is no grocery, no school, no clinic.\nYou cannot build any of that yourself. Zone land, set laws, answer petitions, and put public projects out to bid. The people decide the rest, and every big decision they make is written in their history with the reason.\nPress [b]%s[/b] at the top to start time, [b]%s[/b] for real time, or [b]%s[/b] to see a single day up close. Help is in the [b]Menu[/b] at the top right.%s" % [w().city["name"], w().residents(), _sl(3), _sl(1), _sl(2), "\nThis town holds elections. Keep the people's trust to stay mayor." if bool(w().mode.get("elections", false)) else ""]
+	_show_pages([
+		"[b]Welcome, Mayor of %s.[/b]\n%d people live here. Most drive to the next town to work and shop. There is no grocery, no school, no clinic." % [w().city["name"], w().residents()],
+		"[b]Your job.[/b] You cannot build a store or a school yourself. Zone land, set laws, answer petitions and the town's asks, and put public projects out to bid. The people decide the rest, and every big decision is written in their history with the reason.%s" % ("\nThis town holds elections. Keep the people's trust to stay mayor." if bool(w().mode.get("elections", false)) else ""),
+		"[b]Start time[/b] with [b]%s[/b] at the top, [b]%s[/b] for real time, or [b]%s[/b] to see a single day up close. Help is in the [b]Menu[/b] at the top right." % [_sl(3), _sl(1), _sl(2)]])
+
+
+## The welcome comes as short cards, one idea each, with Next between them.
+var _pages: Array = []
+var _page_i: int = 0
+var _page_btn: Button
+var _keep_btn: Button
+var _ok_btn: Button
+
+
+func _show_pages(pages: Array) -> void:
+	_pages = pages
+	_show_page(0)
+
+
+func _show_page(i: int) -> void:
+	_page_i = clampi(i, 0, maxi(0, _pages.size() - 1))
+	var more: bool = _page_i < _pages.size() - 1
+	notice_text.text = str(_pages[_page_i]) + ("\n[color=#6b7a90]%d of %d[/color]" % [_page_i + 1, _pages.size()] if _pages.size() > 1 else "")
+	_page_btn.visible = more
+	_keep_btn.visible = false
+	_ok_btn.text = "Skip" if more else "OK"
 	notice.visible = true
 
 

@@ -121,6 +121,9 @@ static func _refresh_asks(w: LTWorld) -> void:
 		for a in w.city["asks"]:
 			if str(a["id"]) == id and str(a["status"]) == "open":
 				open = true
+			# people who gave up asking take half a year to ask again
+			if str(a["id"]) == id and str(a["status"]) == "lapsed" and w.day - int(a.get("lapsed_day", 0)) < 180:
+				open = true
 		if open:
 			continue
 		var s: Dictionary = sig[id]
@@ -177,11 +180,17 @@ static func _any_city_lot(w: LTWorld) -> int:
 ## long running out from a corner of an existing street, with room for lots on
 ## both sides, then puts the street out to bid and plats the lots along it.
 static func new_street(w: LTWorld, zone: String, lot_w: float) -> Dictionary:
-	var site: Dictionary = find_street_site(w)
-	if site.is_empty():
+	var sites: Array = street_sites(w)
+	if sites.is_empty():
 		return {"ok": false, "message": "There is no open ground beside a street for a new block. Annex land or draw a street by hand."}
-	# a Sim mayor sends it straight out to bid; a player mayor gets a draft to look over
-	var r: Dictionary = w.apply_action({"kind": "plan_road", "a": int(site["a"]), "b": int(site["b"]), "live": LTMayorAI.is_on(w)})
+	# the best spot first; one the road rules refuse (along the railroad, say)
+	# gives way to the next
+	var r: Dictionary = {}
+	for site in sites.slice(0, 12):
+		# a Sim mayor sends it straight out to bid; a player mayor gets a draft to look over
+		r = w.apply_action({"kind": "plan_road", "a": int(site["a"]), "b": int(site["b"]), "live": LTMayorAI.is_on(w)})
+		if bool(r.get("ok", false)):
+			break
 	if not bool(r.get("ok", false)):
 		return r
 	var st: int = int(r.get("street", -1))
@@ -192,8 +201,13 @@ static func new_street(w: LTWorld, zone: String, lot_w: float) -> Dictionary:
 
 
 static func find_street_site(w: LTWorld) -> Dictionary:
-	var best: Dictionary = {}
-	var best_s: float = -1e9
+	var all: Array = street_sites(w)
+	return {} if all.is_empty() else all[0]
+
+
+## Every place a new block fits, best first.
+static func street_sites(w: LTWorld) -> Array:
+	var out: Array = []
 	var center: Vector2 = Vector2.ZERO
 	var n: int = 0
 	for l in w.lots:
@@ -219,10 +233,9 @@ static func find_street_site(w: LTWorld) -> Dictionary:
 					continue
 				var mid: Vector2 = (LTGeography.node_pos(w, nid) + LTGeography.node_pos(w, int(ok["b"]))) * 0.5
 				var s: float = -mid.distance_to(center) + (40.0 if LTGeography.reaches_exit(w, nid) else -1000.0)
-				if s > best_s:
-					best_s = s
-					best = {"a": nid, "b": int(ok["b"])}
-	return best
+				out.append({"a": nid, "b": int(ok["b"]), "score": s})
+	out.sort_custom(func(x, y): return float(x["score"]) > float(y["score"]))
+	return out
 
 
 static func _street_fits(w: LTWorld, i: int, j: int, dv: Vector2i) -> Dictionary:
@@ -454,13 +467,56 @@ static func _goals(w: LTWorld) -> void:
 
 ## Extra pull on newcomers and shoppers from goals met.
 static func pull_bonus(w: LTWorld) -> float:
-	return 6.0 if bool(w.city.get("main_street", false)) else 0.0
+	var b: float = 6.0 if bool(w.city.get("main_street", false)) else 0.0
+	# word gets around: a town whose mayor sits on what people ask for, or let
+	# their asks lapse in the last year, looks like a place that does not listen
+	return b - ignored_penalty(w)
+
+
+## What months of unanswered asks cost the town's appeal to families thinking
+## of moving in: 4 for each ask left unanswered three months or more, 5 for
+## each one that lapsed in the last year, at most 20.
+static func ignored_penalty(w: LTWorld) -> float:
+	var pen: float = 0.0
+	for a in w.city.get("asks", []):
+		if str(a["status"]) == "open" and int(a.get("answered_day", -1)) < 0 and w.day - int(a["day"]) >= IGNORED_DAYS:
+			pen += 4.0
+		elif str(a["status"]) == "lapsed" and w.day - int(a.get("lapsed_day", 0)) < 365:
+			pen += 5.0
+	return minf(20.0, pen)
+
+
+const IGNORED_DAYS: int = 90
+const LAPSE_DAYS: int = 365
+
+
+## An ask the mayor has not answered wears on people: each month past three it
+## costs some trust, and after a year people stop asking and say so.
+static func _ignored(w: LTWorld) -> void:
+	for a in w.city.get("asks", []):
+		if str(a["status"]) != "open" or int(a.get("answered_day", -1)) >= 0:
+			continue
+		var age: int = w.day - int(a["day"])
+		if age < IGNORED_DAYS:
+			continue
+		var hit: float = 1.0
+		if age >= LAPSE_DAYS:
+			a["status"] = "lapsed"
+			a["lapsed_day"] = w.day
+			hit = 4.0
+			w.chronicle_add("People have stopped asking the mayor for %s. At the cafe they say the mayor does not listen. (%s)" % [str(a["title"]).to_lower(), a["why"]], "city", true, [])
+		elif age < IGNORED_DAYS + 31:
+			w.chronicle_add("Three months on, the town's ask for %s has no answer from the mayor. People are starting to notice." % str(a["title"]).to_lower(), "city", true, [])
+		for c in w.citizens:
+			if w.is_present(c) and w.age_years(c) >= 18:
+				c["trust_city"] = clampf(float(c["trust_city"]) - hit, 0.0, 100.0)
 
 
 # ================================================================ the month
 
 static func monthly(w: LTWorld) -> void:
 	_refresh_asks(w)
+	_ignored(w)
 	_goals(w)
 	_budget_season(w)
 	if str(w.city.get("status", "")) == "second-class city":
@@ -513,7 +569,11 @@ static func ai(w: LTWorld, t: Dictionary) -> void:
 				# builders buy them; the street goes out to bid when cash and what the
 				# bank will lend cover it, and the award borrows the difference
 				var room: int = LTFinance.city_borrow_room(w, 0.06, 180) if LTFinance.city_credit_rating(w) != "D" else 0
-				ok = cash + room > LTMoney.dollars(200000.0 if float(t["risk"]) > 50.0 else 260000.0)
+				var need: float = 200000.0 if float(t["risk"]) > 50.0 else 260000.0
+				# even a careful council acts once families have been turned away for months
+				if w.day - int(a["day"]) > 120:
+					need -= 60000.0
+				ok = cash + room > LTMoney.dollars(need)
 			"school":
 				# a caring or driven mayor builds soon; any mayor does after a year of asking
 				ok = cash > LTMoney.dollars(150000.0) and (float(t["kindness"]) + float(t["ambition"]) > 90.0 or w.day - int(a["day"]) > 365)

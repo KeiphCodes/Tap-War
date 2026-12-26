@@ -6,7 +6,8 @@ extends RefCounted
 
 ## Version 5 is the real scale map (meters, 100 meter blocks, lots of any size);
 ## older saves were on the old tiny grid and are not loaded.
-const SAVE_VERSION: int = 5
+## 6: the town's asks, the yearly budget, street and park upkeep (filled in on load).
+const SAVE_VERSION: int = 6
 
 var seed_value: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()

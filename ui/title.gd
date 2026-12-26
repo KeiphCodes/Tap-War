@@ -947,6 +947,16 @@ func _page_settings() -> void:
 		st["ui_size"] = i
 		main.save_settings())
 	row.call("Button size", ui)
+	var pm: CheckButton = CheckButton.new()
+	pm.flat = true
+	pm.text = "Shown" if bool(st.get("perf", false)) else "Hidden"
+	pm.button_pressed = bool(st.get("perf", false))
+	pm.tooltip_text = "Frames per second, the slowest frame, and how long the town's day takes, to measure this device."
+	pm.toggled.connect(func(on):
+		pm.text = "Shown" if on else "Hidden"
+		st["perf"] = on
+		main.save_settings())
+	row.call("Speed meter", pm)
 	body.add_child(_label("Settings are kept on this device and apply right away.", 14, TEXT_2))
 	body.add_child(_back())
 

@@ -228,6 +228,7 @@ static func _settler_buys_house(w: LTWorld, l: Dictionary) -> void:
 	var adults: int = 2 if roll < 0.78 else 1
 	var kids: int = [0, 1, 2, 2, 3][w.rng.randi_range(0, 4)] if adults == 2 else w.rng.randi_range(0, 2)
 	var h: Dictionary = LTPeople.make_family(w, adults, kids)
+	line_up_work(w, h)
 	var head: Dictionary = w.household_adults(h)[0]
 	var loan: int = LTFinance.settler_loan(w, h, price, 0.064)
 	var down: int = price - loan
@@ -258,6 +259,7 @@ static func _settler_buys_house(w: LTWorld, l: Dictionary) -> void:
 static func settler_moves_in(w: LTWorld, p: Dictionary, l: Dictionary) -> void:
 	var dev: Dictionary = p["developer"]
 	var h: Dictionary = LTPeople.make_household(w, true, true, true) if not dev.has("adults") else LTPeople.make_family(w, int(dev["adults"]), int(dev["kids"]))
+	line_up_work(w, h)
 	if p.has("home"):
 		l["home"] = p["home"]
 	var fam: String = str(p["developer"].get("family", ""))
@@ -413,3 +415,19 @@ static func _all_paved(w: LTWorld) -> bool:
 		if LTGeography.street_condition(w, int(st["id"])) < 60.0:
 			return false
 	return true
+
+
+## A family buying a house in a brand new town has its work lined up first: a
+## bank will not write the mortgage without income, and few people move to a
+## prairie town of twenty on hope. About nine in ten working-age adults arrive
+## with a job in the county; the rest (a spouse between jobs, a new graduate)
+## arrive looking, as people really do.
+static func line_up_work(w: LTWorld, h: Dictionary) -> void:
+	for c in w.household_adults(h):
+		if str(c["job"]["kind"]) != "none" or w.age_years(c) >= 65 or c.get("retired", false) == true:
+			continue
+		if w.rng.randf() < 0.88:
+			var j: Dictionary = LTPeople.pick_outside_job(w, c)
+			LTPeople.set_job(w, c, "outside", -1, str(j["title"]), LTPeople._outside_wage(w, c, j), str(j["skill"]))
+			c["days_unemployed"] = 0
+			w.log_sim(c, "Took a job in the county as a %s before moving. Reason: the family would not buy a house out here without work lined up." % c["job"]["title"], true)

@@ -1498,7 +1498,25 @@ static func town_pull(w: LTWorld) -> float:
 	pull += (6.0 if not w.open_businesses("grocery").is_empty() else -4.0)
 	pull -= LTCivic.total_property_tax(w) * 400.0
 	pull += LTPlan.pull_bonus(w)
+	# a family driving in on broken streets notices: below 45 of 100 on average
+	# the town looks run down
+	pull -= clampf((45.0 - avg_street_condition(w)) * 0.35, 0.0, 12.0)
 	return pull
+
+
+## The town's own streets, averaged by length: county roads and alleys left out.
+static func avg_street_condition(w: LTWorld) -> float:
+	var t: float = 0.0
+	var n: int = 0
+	for sg in w.roads:
+		if bool(sg.get("planned", false)) or bool(sg.get("removed", false)):
+			continue
+		var k: String = str(w.streets[int(sg["street"])]["kind"])
+		if ["county", "highway", "alley"].has(k):
+			continue
+		t += float(sg["condition"])
+		n += 1
+	return 100.0 if n == 0 else t / float(n)
 
 
 static func _monthly_migration(w: LTWorld) -> void:

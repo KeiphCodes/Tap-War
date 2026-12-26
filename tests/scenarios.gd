@@ -55,6 +55,8 @@ func _init() -> void:
 	_builder_quality()
 	_lot_lines()
 	_mayor_plans()
+	_old_saves()
+	_ignored_asks()
 	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
@@ -2283,3 +2285,87 @@ func _mayor_plans() -> void:
 	_check("Mayor plans: the town asks for house lots and answering lays out a street, the budget has a hearing and a vote, street upkeep changes wear",
 		asked and street_out and opened and bool(adopted["ok"]) and st_cond[1] > st_cond[0] and pop_goal,
 		"asked %s; answered: %s (%d new lots); budget opened %s, hearing: %s; vote: %s; street condition after 60 days at half and double upkeep: %s" % [asked, r.get("message", ""), new_lots, opened, "; ".join(bp.get("hearing", [])), adopted.get("message", ""), str(st_cond)], w)
+
+
+func _old_saves() -> void:
+	# saves made by earlier builds load in this one, run two more months with
+	# the books balanced, and save again under the current version
+	var dir: String = "res://tests/fixtures/"
+	var notes: Array = []
+	var ok: bool = true
+	var names: Array = Array(DirAccess.get_files_at(dir)).filter(func(f): return str(f).ends_with(".ltsave"))
+	names.sort()
+	for f in names:
+		var w: LTWorld = LTWorld.new()
+		var err: Error = w.load_from_file(dir + f)
+		if err != OK:
+			ok = false
+			notes.append("%s would not load (%d)" % [f, err])
+			continue
+		var pop0: int = w.residents()
+		var day0: int = w.day
+		w.run_days(60)
+		var a: Dictionary = w.ledger.audit()
+		var tmp: String = "user://_old_save_check.ltsave"
+		var w2: LTWorld = LTWorld.new()
+		var back: bool = w.save_to_file(tmp) == OK and w2.load_from_file(tmp) == OK and w2.day == w.day and w2.residents() == w.residents()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		var good: bool = bool(a["ok"]) and w.day == day0 + 60 and w.residents() > 0 and back and w.city["laws"].has("road_funding")
+		ok = ok and good
+		notes.append("%s: day %d, %d people, then %d people after 60 days, books %s, saves again %s" % [f.replace(".ltsave", ""), day0, pop0, w.residents(), "balanced" if bool(a["ok"]) else "OUT", back])
+	ok = ok and names.size() >= 6
+	var wz: LTWorld = LTWorld.new()
+	wz.new_town(SEED)
+	_check("Old saves: towns saved by the Dec 19 and Dec 22 builds load, run and save again", ok, "; ".join(notes), wz)
+
+
+func _ignored_asks() -> void:
+	# an ask the mayor sits on costs trust and the town's appeal each month past
+	# three, and after a year people stop asking and say the mayor does not listen
+	var w: LTWorld = _town(20)
+	LTPlan._refresh_asks(w)
+	var a: Dictionary = {}
+	for x in LTPlan.open_asks(w):
+		if str(x["id"]) != "homes":
+			a = x
+			break
+	if a.is_empty():
+		_check("Ignored asks cost trust and appeal, then lapse", false, "no ask opened in the test town: %s" % str(LTPlan.signals(w).keys()), w)
+		return
+	var trust: Callable = func() -> float:
+		var t: float = 0.0
+		var n: int = 0
+		for c in w.citizens:
+			if w.is_present(c) and w.age_years(c) >= 18:
+				t += float(c["trust_city"])
+				n += 1
+		return t / float(maxi(1, n))
+	var pull0: float = LTPeople.town_pull(w)
+	var t0: float = trust.call()
+	LTPlan._ignored(w)
+	var fresh_same: bool = is_equal_approx(trust.call(), t0)
+	a["day"] = w.day - 100
+	LTPlan._ignored(w)
+	var t1: float = trust.call()
+	var pull1: float = LTPeople.town_pull(w)
+	# an answered ask costs nothing, however old
+	a["answered_day"] = w.day
+	LTPlan._ignored(w)
+	var answered_free: bool = is_equal_approx(trust.call(), t1)
+	a.erase("answered_day")
+	a["day"] = w.day - 370
+	LTPlan._ignored(w)
+	var lapsed: bool = str(a["status"]) == "lapsed"
+	var t2: float = trust.call()
+	var told: bool = false
+	for c in w.chronicle.slice(-5):
+		if str(c["text"]).contains("does not listen"):
+			told = true
+	LTPlan._refresh_asks(w)
+	var reopened: bool = false
+	for x in LTPlan.open_asks(w):
+		if str(x["id"]) == str(a["id"]):
+			reopened = true
+	var pen: float = LTPlan.ignored_penalty(w)
+	var ok: bool = fresh_same and t1 < t0 and pull1 < pull0 and answered_free and lapsed and t2 < t1 - 2.0 and told and not reopened and pen >= 3.0
+	_check("Ignored asks cost trust and appeal, then lapse", ok, "ask %s; trust %.1f, after 3 months unanswered %.1f, after a year %.1f (lapsed %s, news %s, asked again at once %s); pull %.1f to %.1f; answered asks cost nothing %s; appeal penalty now %.0f" % [a["id"], t0, t1, t2, lapsed, told, reopened, pull0, pull1, answered_free, pen], w)

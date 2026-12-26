@@ -45,7 +45,9 @@ var slot: int = 1
 var demo: bool = false
 const SLOTS: int = 3
 const SETTINGS_PATH: String = "user://settings.cfg"
-var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true, "ui_size": -1}
+var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true, "ui_size": -1, "perf": false}
+## The speed meter in the corner, made when the setting is on.
+var perf: LTPerfMeter = null
 ## Button and text size: normal, large, larger. Phones start at large, where a
 ## button is about twice the size it is on a desktop screen of the same pixels.
 const UI_SIZES: Array = [1.0, 1.4, 1.7]
@@ -112,6 +114,13 @@ func apply_settings() -> void:
 	var us: int = int(settings.get("ui_size", -1))
 	if us < 0:
 		us = 1 if OS.has_feature("mobile") else 0
+	if bool(settings.get("perf", false)) and perf == null and is_inside_tree():
+		perf = LTPerfMeter.new()
+		add_child(perf)
+		perf.setup(self)
+	elif not bool(settings.get("perf", false)) and perf != null:
+		perf.queue_free()
+		perf = null
 	if is_inside_tree() and get_window() != null:
 		get_window().content_scale_factor = float(UI_SIZES[clampi(us, 0, UI_SIZES.size() - 1)])
 	var vp: Viewport = get_viewport()
@@ -459,10 +468,15 @@ func _run_pending() -> void:
 		if _phase == 0:
 			_pending -= 1
 			_stops0 = _life_stops()
+		var u0: int = Time.get_ticks_usec()
 		world.tick_phase(_phase)
+		if perf != null:
+			perf.add_sim(Time.get_ticks_usec() - u0)
 		_phase = (_phase + 1) % LTWorld.DAY_PHASES
 		if _phase == 0:
 			done_any = true
+			if perf != null:
+				perf.day_done()
 			if _after_day():
 				return
 		if Time.get_ticks_msec() - t0 >= FRAME_BUDGET_MS:
@@ -528,7 +542,11 @@ func _advance(days: int, quiet: bool = false) -> void:
 	finish_day()
 	var important: Array = []
 	for i in days:
+		var u0: int = Time.get_ticks_usec()
 		world.tick_day()
+		if perf != null:
+			perf.add_sim(Time.get_ticks_usec() - u0)
+			perf.day_done()
 		for e in world.events_today:
 			if bool(e["important"]) and interrupt_kinds.get(str(e["kind"]), false):
 				important.append(e)

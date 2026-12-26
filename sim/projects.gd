@@ -861,6 +861,8 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 			b["defects"] = int(b["defects"]) + 1
 		w.log_biz(b, "Finished \"%s\" with quality %d." % [p["title"], int(q * 100.0)])
 	var ptype: String = str(p["ptype"])
+	# the news says it is finished before anyone moves in or opens the doors
+	w.chronicle_add("\"%s\" is finished by %s. Quality %d of 100.%s" % [p["title"], p["winner_name"], int(q * 100.0), " %d days late." % late if late > 0 else ""], "project", true, [])
 	w.dist_cache.clear()
 	if ptype == "road_build":
 		var st2: Dictionary = w.streets[int(p["street"])]
@@ -961,7 +963,6 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 		var kind: String = ptype.replace("_small", "")
 		LTCivic.add_service(w, kind, int(p["lot"]), q, "small" if ptype.ends_with("_small") else "full")
 	w.counters["projects_done"] = int(w.counters["projects_done"]) + 1
-	w.chronicle_add("\"%s\" is finished by %s. Quality %d of 100.%s" % [p["title"], p["winner_name"], int(q * 100.0), " %d days late." % late if late > 0 else ""], "project", true, [])
 
 
 static func _fail_inspection(w: LTWorld, p: Dictionary, q: float, mark: float) -> void:
