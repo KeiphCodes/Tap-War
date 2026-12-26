@@ -56,6 +56,8 @@ const DAY_SECONDS: float = 240.0
 
 
 func _ready() -> void:
+	# towns saved under the game's old name come along
+	LTSaveCarry.on_start()
 	# pick up where the player left off
 	if FileAccess.file_exists(AUTOSAVE_PATH):
 		var w: LTWorld = LTWorld.new()

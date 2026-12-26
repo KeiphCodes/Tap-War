@@ -1,8 +1,8 @@
 # Privacy policy (draft)
 
-_Placeholder name: the game's real name goes here once it is chosen. Effective date: to fill in on publishing._
+_Effective date: to fill in on publishing._
 
-**[Game name]** is a single-player town and life simulation. It works fully offline.
+**Nousopolis** is a single-player town and life simulation. It works fully offline.
 
 ## What the game collects
 Nothing. The game:

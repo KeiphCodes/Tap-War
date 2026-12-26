@@ -1,9 +1,9 @@
 # Store listing drafts (Google Play)
 
-_Every "[Game name]" is a placeholder until the name is chosen. Limits: title 30 characters, short description 80, full description 4,000._
+_Limits: title 30 characters, short description 80, full description 4,000._
 
 ## Title
-[Game name]: Town and Life Sim
+Nousopolis: Town and Life Sim
 
 ## Short description (80 max)
 Grow a small prairie town, or live one life in it. Every Sim has their reasons.

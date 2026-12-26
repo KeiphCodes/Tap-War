@@ -81,7 +81,7 @@ func setup(p_main: Node) -> void:
 	margin.add_child(body)
 	# the footer
 	var foot: Label = Label.new()
-	foot.text = "Living Town  ·  early access  ·  made with Godot"
+	foot.text = "Nousopolis  ·  early access  ·  made with Godot"
 	foot.add_theme_color_override("font_color", TEXT_2)
 	foot.add_theme_constant_override("outline_size", 6)
 	foot.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.85))
@@ -262,7 +262,7 @@ func _page_main() -> void:
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size = Vector2(0, 30)
 	body.add_child(spacer)
-	var t: Label = LTPal.heading(_label("Living Town", 76, GOLD), 76, GOLD)
+	var t: Label = LTPal.heading(_label("Nousopolis", 76, GOLD), 76, GOLD)
 
 	body.add_child(t)
 	body.add_child(_label("Found a town, run it, or live in one. Every Sim has a life, and a reason for everything they do.", 18, TEXT_2))
@@ -987,7 +987,7 @@ func _page_credits() -> void:
 	var card: PanelContainer = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _box(Color(PANEL, 0.9), LINE))
 	body.add_child(card)
-	card.add_child(_rich("""[b]Living Town[/b]
+	card.add_child(_rich("""[b]Nousopolis[/b]
 Designed by KeiphCodes, built with Claude.
 
 [b]Engine[/b]

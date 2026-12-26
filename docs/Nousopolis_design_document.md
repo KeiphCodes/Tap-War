@@ -1,4 +1,6 @@
-# Living Town - Design Document (LOCKED V1)
+# Nousopolis - Design Document (LOCKED V1)
+
+(Written under the working title Living Town; the game was renamed Nousopolis, Greek for "city of minds", in Dec 2026.)
 
 Working title only. Name is not final and must be cleared before any public release.
 Status: Design locked by Keith on 2026-11-20. No building before this doc. Building starts from this doc.

@@ -3,8 +3,8 @@
 Store prep only. The steps marked **Keith** need his accounts, keys or money and are not done from here.
 
 ## 1. Name (Keith)
-- [ ] Pick the name (four checked candidates are in the audit chat). Then replace "Living Town" in `project.godot` (`config/name`), `export_presets.cfg` (`package/name`), the title screen, `docs/store/*` and the save folder name. Saves live under the app's user folder, which follows `config/name`, so moving old saves needs a one-time copy on first launch. Do that in the rename batch.
-- [ ] Decide the package id **before the first upload**. Play never lets it change. It is now `com.keiphcodes.livingtown`; a name change is the last chance to pick, e.g. `com.keiphcodes.<newname>`.
+- [x] Name: **Nousopolis** (Greek, "city of minds"), chosen Dec 26, 2026. Renamed in `project.godot`, `export_presets.cfg`, the title screen, credits, README and these drafts. Computers copy saves from the old "Living Town" folder on first start (`town/save_carry.gd`).
+- [x] Package id: `com.keiphcodes.nousopolis`, set before any upload. Play never lets it change after the first upload, so leave it as is from now on. The phone build installs as a new app beside an old Living Town install; towns saved inside the old app stay there (uninstall it when done with them).
 
 ## 2. Version
 - `export_presets.cfg`: `version/code` must go up by one with every upload (now 3); `version/name` is what players see (now 1.2).

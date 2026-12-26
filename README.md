@@ -1,10 +1,12 @@
-# Living Town (working title)
+# Nousopolis
+
+Greek for "city of minds". (Called Living Town while in development.)
 
 A city builder where the player does not build the city. The citizens do.
 
 You are the mayor of Prairie Hollow, a town of about 100 people. You zone land, pass laws, set taxes, answer petitions, publish city needs with incentives, and put public projects out to bid. Every business, job, house, debt, success and failure belongs to a simulated citizen (a Sim). Every big decision a Sim makes is written in their history with the reason, so you can open anyone and read why they did what they did.
 
-This repository builds everything in `docs/Living_Town_design_document.md` (locked 2026-11-20), not only the V1 slice: 21 Sim run business types and a city chartered local bank, supply chains from farm to mill to bakery to grocery, crime with police, courts and jail, pregnancy, injuries, depression and addiction with treatment, divorce and child support, the full law list, city bonds, a county bus, annexing new land into new districts, the county economy around town with its booms, recessions and failing employers, storms and fires, a weekly town newspaper, optional elections, and procedural sound. Built in Godot 4.4.1. What is done, what is simplified, and what waits for V2 is listed in `docs/STATUS.md`. Every judgment call made while building it is in `docs/DECISIONS.md`.
+This repository builds everything in `docs/Nousopolis_design_document.md` (locked 2026-11-20), not only the V1 slice: 21 Sim run business types and a city chartered local bank, supply chains from farm to mill to bakery to grocery, crime with police, courts and jail, pregnancy, injuries, depression and addiction with treatment, divorce and child support, the full law list, city bonds, a county bus, annexing new land into new districts, the county economy around town with its booms, recessions and failing employers, storms and fires, a weekly town newspaper, optional elections, and procedural sound. Built in Godot 4.4.1. What is done, what is simplified, and what waits for V2 is listed in `docs/STATUS.md`. Every judgment call made while building it is in `docs/DECISIONS.md`.
 
 ## Game modes
 

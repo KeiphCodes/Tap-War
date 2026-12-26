@@ -56,6 +56,7 @@ func _init() -> void:
 	_lot_lines()
 	_mayor_plans()
 	_old_saves()
+	_renamed_saves()
 	_ignored_asks()
 	_board_governs()
 	_growth_blocked()
@@ -2369,3 +2370,32 @@ func _ignored_asks() -> void:
 	var pen: float = LTPlan.ignored_penalty(w)
 	var ok: bool = fresh_same and t1 < t0 and pull1 < pull0 and answered_free and lapsed and t2 < t1 - 2.0 and told and not reopened and pen >= 3.0
 	_check("Ignored asks cost trust and appeal, then lapse", ok, "ask %s; trust %.1f, after 3 months unanswered %.1f, after a year %.1f (lapsed %s, news %s, asked again at once %s); pull %.1f to %.1f; answered asks cost nothing %s; appeal penalty now %.0f" % [a["id"], t0, t1, t2, lapsed, told, reopened, pull0, pull1, answered_free, pen], w)
+
+
+func _renamed_saves() -> void:
+	# the game was renamed from Living Town to Nousopolis: a computer's saves in
+	# the old folder are copied into the new one on first start, an existing
+	# save in the new folder is never overwritten, and it happens only once
+	var base: String = ProjectSettings.globalize_path("user://_rename_check")
+	var old: String = base.path_join("Living Town")
+	var new: String = base.path_join("Nousopolis")
+	for d in [old, new]:
+		DirAccess.make_dir_recursive_absolute(d)
+		for f in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d.path_join(f))
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/build_2026-12-22_classic.ltsave"), old.path_join("living_town_auto.ltsave"))
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/build_2026-12-22_founder.ltsave"), old.path_join("living_town.ltsave"))
+	var cf: FileAccess = FileAccess.open(old.path_join("settings.cfg"), FileAccess.WRITE)
+	cf.store_string("[s]\nui_size=2\n")
+	cf.close()
+	var keep: FileAccess = FileAccess.open(new.path_join("living_town.ltsave"), FileAccess.WRITE)
+	keep.store_string("newer")
+	keep.close()
+	var n1: int = LTSaveCarry.carry(old, new)
+	var n2: int = LTSaveCarry.carry(old, new)
+	var w: LTWorld = LTWorld.new()
+	var loaded: bool = w.load_from_file(new.path_join("living_town_auto.ltsave")) == OK and w.residents() > 0
+	var kept: bool = FileAccess.get_file_as_string(new.path_join("living_town.ltsave")) == "newer"
+	var old_left: bool = FileAccess.file_exists(old.path_join("living_town_auto.ltsave"))
+	var ok: bool = n1 == 2 and n2 == 0 and loaded and kept and old_left and FileAccess.file_exists(new.path_join("settings.cfg"))
+	_check("Saves from the Living Town folder carry over to Nousopolis", ok, "copied %d then %d; old autosave loads %s; newer save kept %s; old folder left as backup %s" % [n1, n2, str(loaded), str(kept), str(old_left)], w if loaded else _town(1))
