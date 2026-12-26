@@ -2383,6 +2383,7 @@ func _renamed_saves() -> void:
 		DirAccess.make_dir_recursive_absolute(d)
 		for f in DirAccess.get_files_at(d):
 			DirAccess.remove_absolute(d.path_join(f))
+		DirAccess.remove_absolute(d.path_join(LTSaveCarry.MARK))
 	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/build_2026-12-22_classic.ltsave"), old.path_join("living_town_auto.ltsave"))
 	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/build_2026-12-22_founder.ltsave"), old.path_join("living_town.ltsave"))
 	var cf: FileAccess = FileAccess.open(old.path_join("settings.cfg"), FileAccess.WRITE)

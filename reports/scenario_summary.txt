@@ -1,5 +1,5 @@
 LIVING TOWN SCENARIO CHECKS
-Generated 2026-12-26T20:24:36 by tests/scenarios.gd.
+Generated 2026-12-26T21:55:01 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Kevin Perez was charged with burglary. Case status: convicted. Sentence: fined $1,000, 78 days in the county jail. Job before: nursing aide, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 78 days in the county jail.
@@ -141,6 +141,9 @@ Generated 2026-12-26T20:24:36 by tests/scenarios.gd.
 
 [PASS] Old saves: towns saved by the Dec 19 and Dec 22 builds load, run and save again
   build_2026-12-19_classic: day 400, 108 people, then 125 people after 60 days, books balanced, saves again true; build_2026-12-19_founder: day 400, 24 people, then 30 people after 60 days, books balanced, saves again true; build_2026-12-19_life: day 230, 84 people, then 94 people after 60 days, books balanced, saves again true; build_2026-12-22_classic: day 400, 97 people, then 99 people after 60 days, books balanced, saves again true; build_2026-12-22_founder: day 400, 29 people, then 33 people after 60 days, books balanced, saves again true; build_2026-12-22_life: day 230, 74 people, then 81 people after 60 days, books balanced, saves again true
+
+[PASS] Saves from the Living Town folder carry over to Nousopolis
+  copied 2 then 0; old autosave loads true; newer save kept true; old folder left as backup true
 
 [PASS] Ignored asks cost trust and appeal, then lapse
   ask grocery; trust 50.8, after 3 months unanswered 49.8, after a year 45.8 (lapsed true, news true, asked again at once false); pull 0.9 to -3.1; answered asks cost nothing true; appeal penalty now 5
