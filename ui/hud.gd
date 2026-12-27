@@ -1882,6 +1882,13 @@ func _plan_cards(box: VBoxContainer, ww: LTWorld) -> void:
 		row.add_child(b)
 		if answered:
 			row.add_child(_lbl("  Under way since %s." % LTCalendar.short(int(a["answered_day"])), 13, LTPal.SUB))
+		elif a.has("deferred_day"):
+			row.add_child(_lbl("  Promised for next year; people wait until %s." % LTCalendar.short(int(a["deferred_day"]) + LTPlan.PROMISE_DAYS), 13, LTPal.SUB))
+		else:
+			row.add_child(_btn("Next year", func():
+				var r2: Dictionary = main.act({"kind": "defer_ask", "ask": id})
+				show_toast(str(r2.get("message", "")))
+				refresh_tab(), "Say at the next meeting that it goes in next year's plan. People give you a year; a broken promise costs more than silence."))
 		ab.add_child(row)
 	var gb: VBoxContainer = _card(box, "Goals ahead", "Each one brings something real when the town reaches it.")
 	for g in LTPlan.GOALS:

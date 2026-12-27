@@ -169,6 +169,27 @@ static func answer(w: LTWorld, id: String) -> Dictionary:
 	return r
 
 
+## The honest answer when the money is not there: the ask goes into next
+## year's plan, said out loud at a meeting. People give a mayor a year on a
+## promise; a promise that comes to nothing costs more than silence.
+const PROMISE_DAYS: int = 365
+
+
+static func defer(w: LTWorld, id: String, reason: String = "") -> Dictionary:
+	for a in open_asks(w):
+		if str(a["id"]) != id:
+			continue
+		if int(a.get("answered_day", -1)) >= 0:
+			return {"ok": false, "message": "That ask is already being answered."}
+		if a.has("deferred_day"):
+			return {"ok": false, "message": "It is already in next year's plan, promised %s." % LTCalendar.short(int(a["deferred_day"]))}
+		a["deferred_day"] = w.day
+		var why: String = reason if reason != "" else "the money is not there this year"
+		w.chronicle_add("Mayor %s put the town's ask for %s in next year's plan. Reason: %s. People will hold the mayor to it." % [w.player["name"], str(a["title"]).to_lower(), why], "city", true, [])
+		return {"ok": true, "message": "Promised for next year. People wait a year on a promise; if nothing happens by %s it counts against you more than silence would." % LTCalendar.short(w.day + PROMISE_DAYS)}
+	return {"ok": false, "message": "The town no longer asks for that."}
+
+
 static func _any_city_lot(w: LTWorld) -> int:
 	for l in w.lots:
 		if str(l["use"]) == "empty" and str(l["owner_kind"]) == "city" and not bool(l.get("removed", false)) and LTGeography.connected(w, int(l["id"])) and not bool(l.get("hold", false)):
@@ -479,7 +500,9 @@ static func pull_bonus(w: LTWorld) -> float:
 static func ignored_penalty(w: LTWorld) -> float:
 	var pen: float = 0.0
 	for a in w.city.get("asks", []):
-		if str(a["status"]) == "open" and int(a.get("answered_day", -1)) < 0 and w.day - int(a["day"]) >= IGNORED_DAYS:
+		if str(a["status"]) == "open" and int(a.get("answered_day", -1)) < 0 and a.has("deferred_day"):
+			pen += 1.5
+		elif str(a["status"]) == "open" and int(a.get("answered_day", -1)) < 0 and w.day - int(a["day"]) >= IGNORED_DAYS:
 			pen += 4.0
 		elif str(a["status"]) == "lapsed" and w.day - int(a.get("lapsed_day", 0)) < 365:
 			pen += 5.0
@@ -497,9 +520,22 @@ static func _ignored(w: LTWorld) -> void:
 		if str(a["status"]) != "open" or int(a.get("answered_day", -1)) >= 0:
 			continue
 		var age: int = w.day - int(a["day"])
+		var hit: float = 1.0
+		if a.has("deferred_day"):
+			var promised: int = int(a["deferred_day"])
+			# a promise holds people's patience for a year; broken, it costs more
+			if w.day - promised < PROMISE_DAYS:
+				continue
+			a["status"] = "lapsed"
+			a["lapsed_day"] = w.day
+			hit = 6.0
+			w.chronicle_add("A year after the mayor promised %s for next year, nothing has happened. People say the mayor's word is no good." % str(a["title"]).to_lower(), "city", true, [])
+			for c in w.citizens:
+				if w.is_present(c) and w.age_years(c) >= 18:
+					c["trust_city"] = clampf(float(c["trust_city"]) - hit, 0.0, 100.0)
+			continue
 		if age < IGNORED_DAYS:
 			continue
-		var hit: float = 1.0
 		if age >= LAPSE_DAYS:
 			a["status"] = "lapsed"
 			a["lapsed_day"] = w.day
@@ -550,13 +586,16 @@ static func ai(w: LTWorld, t: Dictionary) -> void:
 	# growth first: new lots add to the tax base that pays for everything else
 	var order: Array = ["homes", "grocery", "shops", "school", "roads"]
 	var asks: Array = open_asks(w)
-	asks.sort_custom(func(x, y): return order.find(str(x["id"])) < order.find(str(y["id"])))
+	# promises made come first, then growth
+	asks.sort_custom(func(x, y): return (x.has("deferred_day") and not y.has("deferred_day")) or ((x.has("deferred_day")) == (y.has("deferred_day")) and order.find(str(x["id"])) < order.find(str(y["id"]))))
 	var homes_waiting: bool = false
 	for a in asks:
 		if str(a["id"]) == "homes":
 			homes_waiting = true
 	for a in asks:
-		cash = w.ledger.bal("city")
+		# what is free to spend: the bank, less signed contracts and two months of bills
+		cash = LTMayorAI.spare_cash(w)
+		var behind: bool = LTMayorAI.contracts_late(w)
 		if int(a.get("answered_day", -1)) >= 0 and w.day - int(a["answered_day"]) < 120:
 			continue
 		var id: String = str(a["id"])
@@ -568,28 +607,41 @@ static func ai(w: LTWorld, t: Dictionary) -> void:
 				# the lots are the city's to sell, so a new street pays itself back as
 				# builders buy them; the street goes out to bid when cash and what the
 				# bank will lend cover it, and the award borrows the difference
-				var room: int = LTFinance.city_borrow_room(w, 0.06, 180) if LTFinance.city_credit_rating(w) != "D" else 0
+				var room: int = LTFinance.city_borrow_room(w, 0.06, 180) if LTFinance.city_credit_rating(w) != "D" and not behind and LTMayorAI.debt_ok(w, LTMoney.dollars(150000.0)) else 0
 				var need: float = 200000.0 if float(t["risk"]) > 50.0 else 260000.0
 				# even a careful council acts once families have been turned away for months
 				if w.day - int(a["day"]) > 120:
 					need -= 60000.0
-				ok = cash + room > LTMoney.dollars(need)
+				ok = cash + room > LTMoney.dollars(need) and not LTMayorAI.big_job_underway(w)
 			"school":
 				# a caring or driven mayor builds soon; any mayor does after a year of asking
-				ok = cash > LTMoney.dollars(150000.0) and (float(t["kindness"]) + float(t["ambition"]) > 90.0 or w.day - int(a["day"]) > 365)
+				# a promised school is kept: the state pays most of a schoolhouse, and the
+				# award borrows the town's share if the bank will lend it
+				var kept: bool = a.has("deferred_day") and cash + (LTFinance.city_borrow_room(w, 0.06, 180) if LTMayorAI.debt_ok(w, LTMoney.dollars(60000.0)) else 0) > LTMoney.dollars(90000.0)
+				ok = not behind and not LTMayorAI.big_job_underway(w) and (kept or cash > LTMoney.dollars(150000.0)) and (kept or float(t["kindness"]) + float(t["ambition"]) > 90.0 or w.day - int(a["day"]) > 365)
 			"grocery":
 				ok = true
 			"roads":
-				if homes_waiting and float(a["data"].get("worst", 30.0)) > 20.0:
+				if homes_waiting and not a.has("deferred_day") and float(a["data"].get("worst", 30.0)) > 20.0:
 					continue
 				var growth_unpaid: bool = false
 				for p in w.projects:
 					if str(p["status"]) == "review" and ["road_build", "school", "school_small"].has(str(p["ptype"])):
 						growth_unpaid = true
-				if growth_unpaid and float(a["data"].get("worst", 30.0)) > 10.0:
+				if growth_unpaid and not a.has("deferred_day") and float(a["data"].get("worst", 30.0)) > 10.0:
+					continue
+				if behind or LTMayorAI.big_job_underway(w):
+					continue
+				# a promise half a year old with no money for a rebuild: patch it now,
+				# the way a council keeps its word on a small budget
+				if a.has("deferred_day") and w.day - int(a["deferred_day"]) > 180 and cash < LTMoney.dollars(160000.0) and cash > LTMoney.dollars(45000.0):
+					var pr: Dictionary = LTProjects.define_project(w, "road_patch", int(a["data"]["street"]), int(float(LTProjects.BASE_COST["road_patch"]) * 1.3), -1)
+					if bool(pr.get("ok", false)):
+						a["answered_day"] = w.day
+						w.chronicle_add("Mayor %s kept the promise on %s with a patch for now: a full rebuild is more than the city can pay this year." % [w.player["name"], str(a["title"]).to_lower()], "city", false, [])
 					continue
 				ok = cash > LTMoney.dollars(160000.0)
-				if not ok and LTFinance.city_credit_rating(w) != "D" and cash > LTMoney.dollars(40000.0):
+				if not ok and LTFinance.city_credit_rating(w) != "D" and cash > LTMoney.dollars(40000.0) and LTMayorAI.debt_ok(w, LTMoney.dollars(150000.0)):
 					var rl: int = mini(LTMoney.dollars(150000.0), LTFinance.city_borrow_room(w, 0.06, 120))
 					if rl >= LTMoney.dollars(80000.0):
 						ok = bool(w.apply_action({"kind": "city_borrow", "amount": rl, "purpose": "street repair"}).get("ok", false))
@@ -598,6 +650,11 @@ static func ai(w: LTWorld, t: Dictionary) -> void:
 		var r: Dictionary = answer(w, id)
 		if bool(r.get("ok", false)):
 			w.chronicle_add("Mayor %s answered the town's ask for %s. Reason: %s" % [w.player["name"], str(a["title"]).to_lower(), a["why"]], "city", false, [])
+	# what it cannot do this year it says so, before people give up asking
+	for a in open_asks(w):
+		if int(a.get("answered_day", -1)) < 0 and not a.has("deferred_day") and w.day - int(a["day"]) >= 200:
+			var why: String = "the city is behind on what it owes contractors" if LTMayorAI.contracts_late(w) else ("one big job at a time, and one is under way" if LTMayorAI.big_job_underway(w) else "the money is not there this year")
+			defer(w, str(a["id"]), why)
 	var bp: Dictionary = budget(w)
 	if str(bp.get("status", "")) == "open":
 		_ai_balance(w, t)
@@ -620,7 +677,7 @@ static func _ai_balance(w: LTWorld, t: Dictionary) -> void:
 		step.call("property_tax", 1)
 		if float(t["kindness"]) < 50.0:
 			step.call("parks_funding", -1)
-	elif gap * 12 > LTMoney.dollars(80000.0) and cash > LTMoney.dollars(400000.0):
+	elif gap * 12 > LTMoney.dollars(80000.0) and LTMayorAI.spare_cash(w) > LTMoney.dollars(400000.0) and not LTMayorAI.contracts_late(w):
 		step.call("property_tax", -1)
 	var worst: float = 100.0
 	for st in w.streets:
@@ -628,7 +685,10 @@ static func _ai_balance(w: LTWorld, t: Dictionary) -> void:
 			var c: float = LTGeography.street_condition(w, int(st["id"]))
 			if c > 0.0:
 				worst = minf(worst, c)
-	if worst < 50.0 and float(laws["road_funding"]) < 1.5:
+	# upkeep money comes after paying the bills: a town short of cash patches less
+	if LTMayorAI.spare_cash(w) < 0 and float(laws["road_funding"]) > 1.0:
+		step.call("road_funding", -1)
+	elif worst < 50.0 and float(laws["road_funding"]) < 1.5 and gap > 0:
 		step.call("road_funding", 1)
 	elif worst > 80.0 and float(laws["road_funding"]) > 1.0:
 		step.call("road_funding", -1)

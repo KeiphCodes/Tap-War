@@ -419,6 +419,8 @@ func apply_action(a: Dictionary) -> Dictionary:
 			result = {"ok": true, "message": "Elections are %s. %s" % ["on" if bool(act["on"]) else "off", "The next one is %s." % LTCalendar.short(int(city["next_election_day"])) if bool(act["on"]) else "You stay mayor for as long as you like."]}
 		"plan_ask":
 			result = LTPlan.answer(self, str(act.get("ask", "")))
+		"defer_ask":
+			result = LTPlan.defer(self, str(act.get("ask", "")), str(act.get("reason", "")))
 		"adopt_budget":
 			result = LTPlan.adopt(self)
 		"pay_down":

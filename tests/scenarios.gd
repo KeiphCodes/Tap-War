@@ -58,6 +58,8 @@ func _init() -> void:
 	_old_saves()
 	_renamed_saves()
 	_ignored_asks()
+	_promised_asks()
+	_mayor_minds_the_money()
 	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
@@ -2400,3 +2402,84 @@ func _renamed_saves() -> void:
 	var old_left: bool = FileAccess.file_exists(old.path_join("living_town_auto.ltsave"))
 	var ok: bool = n1 == 2 and n2 == 0 and loaded and kept and old_left and FileAccess.file_exists(new.path_join("settings.cfg"))
 	_check("Saves from the Living Town folder carry over to Nousopolis", ok, "copied %d then %d; old autosave loads %s; newer save kept %s; old folder left as backup %s" % [n1, n2, str(loaded), str(kept), str(old_left)], w if loaded else _town(1))
+
+
+func _promised_asks() -> void:
+	# "next year" is an honest answer: no monthly trust cost for a year, then a
+	# broken promise costs more than silence would have
+	var w: LTWorld = _town(20)
+	LTPlan._refresh_asks(w)
+	var a: Dictionary = {}
+	for x in LTPlan.open_asks(w):
+		if str(x["id"]) != "homes":
+			a = x
+			break
+	if a.is_empty():
+		_check("Asks promised for next year: a year's patience, then a broken promise costs more", false, "no ask opened: %s" % str(LTPlan.signals(w).keys()), w)
+		return
+	var trust: Callable = func() -> float:
+		var t: float = 0.0
+		var n: int = 0
+		for c in w.citizens:
+			if w.is_present(c) and w.age_years(c) >= 18:
+				t += float(c["trust_city"])
+				n += 1
+		return t / float(maxi(1, n))
+	a["day"] = w.day - 150
+	var r: Dictionary = w.apply_action({"kind": "defer_ask", "ask": str(a["id"])})
+	var again: Dictionary = w.apply_action({"kind": "defer_ask", "ask": str(a["id"])})
+	var t0: float = trust.call()
+	LTPlan._ignored(w)
+	var patient: bool = is_equal_approx(trust.call(), t0) and str(a["status"]) == "open"
+	var pen: float = LTPlan.ignored_penalty(w)
+	a["deferred_day"] = w.day - 370
+	LTPlan._ignored(w)
+	var t1: float = trust.call()
+	var broken: bool = str(a["status"]) == "lapsed" and t0 - t1 >= 5.0
+	var told: bool = false
+	for c in w.chronicle.slice(-4):
+		if str(c["text"]).contains("word is no good"):
+			told = true
+	_check("Asks promised for next year: a year's patience, then a broken promise costs more", bool(r["ok"]) and not bool(again["ok"]) and patient and pen < 4.0 and broken and told, "promise %s, twice refused %s; no trust lost inside the year %s, appeal cost %.1f (silence costs 4); a year on: lapsed %s, trust %.1f -> %.1f, news %s" % [str(r["ok"]), str(not bool(again["ok"])), str(patient), pen, str(str(a["status"]) == "lapsed"), t0, t1, str(told)], w)
+
+
+func _mayor_minds_the_money() -> void:
+	# the Sim mayor counts what it still owes on signed contracts and two months
+	# of bills; it takes one big job at a time; and while a contract payment is
+	# late it neither cuts taxes nor adds spending
+	var w: LTWorld = _town(20)
+	w.city["incorporated"] = true
+	var site: int = LTGeography.best_site(w, ["civic", "mixed"], [])
+	if site < 0:
+		site = LTPlan._any_city_lot(w)
+		LTCivic.zone_lot(w, site, "civic")
+	var r: Dictionary = LTProjects.define_project(w, "school_small", site, 0, -1)
+	var p: Dictionary = w.projects[w.projects.size() - 1]
+	p["status"] = "building"
+	p["price"] = LTMoney.dollars(400000.0)
+	p["paid"] = LTMoney.dollars(100000.0)
+	var owed: int = LTMayorAI.owed_on_contracts(w)
+	var bal: int = w.ledger.bal("city")
+	var spare: int = LTMayorAI.spare_cash(w)
+	var counts: bool = owed == LTProjects.city_share("school_small", LTMoney.dollars(300000.0)) and spare == bal - owed - LTFinance.city_regular_spend(w) * 2
+	var one_at_a_time: bool = LTMayorAI.big_job_underway(w) and not LTMayorAI.big_job_underway(w, int(p["id"]))
+	# a late payment: a fat surplus still brings no tax cut and no new school money
+	p["payment_late"] = true
+	w.ledger.pay("outside", "city", LTMoney.dollars(2000000.0), "test")
+	var t: Dictionary = {"kindness": 80.0, "greed": 20.0, "ambition": 50.0, "risk": 50.0, "discipline": 50.0, "honesty": 60.0, "sociability": 50.0, "intelligence": 50.0}
+	var laws: Dictionary = w.city["laws"]
+	var tax0: float = float(laws["property_tax"])
+	var school0: float = float(laws["school_funding"])
+	# a year of steady tax money well above the bills
+	w.city["budget_months"] = []
+	for i in 12:
+		w.city["budget_months"].append({"total_income": LTMoney.dollars(75000.0), "income": {}, "total_spend": LTMoney.dollars(20000.0), "spend": {}})
+	LTMayorAI._budget(w, t)
+	LTPlan._ai_balance(w, t)
+	var held: bool = is_equal_approx(float(laws["property_tax"]), tax0) and is_equal_approx(float(laws["school_funding"]), school0)
+	# and the same surplus, paid up, does bring a change: the hold is the late payment
+	p["payment_late"] = false
+	LTMayorAI._budget(w, t)
+	var moves_when_paid: bool = not is_equal_approx(float(laws["property_tax"]), tax0) or not is_equal_approx(float(laws["school_funding"]), school0)
+	p["payment_late"] = true
+	_check("The Sim mayor counts what it owes, takes one big job at a time, and holds taxes while a payment is late", bool(r.get("ok", false)) and counts and one_at_a_time and held and moves_when_paid and LTMayorAI.contracts_late(w), "once paid up the budget moves %s; owed on contracts %s, spare %s of %s in the bank; one big job blocks another %s; late %s; tax %.4f -> %.4f, school funding %.1f -> %.1f" % [str(moves_when_paid), LTMoney.fmt(owed), LTMoney.fmt(spare), LTMoney.fmt(bal), str(one_at_a_time), str(LTMayorAI.contracts_late(w)), tax0, float(laws["property_tax"]), school0, float(laws["school_funding"])], w)

@@ -119,8 +119,14 @@ static func _month(w: LTWorld) -> void:
 				e["health"] = 0.6
 				w.chronicle_add("%s reopened in the county seat and is hiring." % e["name"], "region", true, [])
 			continue
-		e["health"] = clampf(float(e["health"]) + (idx - 1.0) * 0.08 + w.rng.randf_range(-0.05, 0.05), 0.0, 1.0)
-		if float(e["health"]) < 0.15 and w.rng.randf() < 0.35:
+		# a company's health follows the region but is pulled back toward its own
+		# normal: most firms ride out a bad year by cutting hours and staff
+		var hv: float = float(e["health"])
+		e["health"] = clampf(hv + (idx - 1.0) * 0.08 + (0.6 - hv) * 0.05 + w.rng.randf_range(-0.04, 0.04), 0.0, 1.0)
+		# a big county employer closing is rare, about 1 to 3% of them a year;
+		# two in the same year is a bad year indeed, so the next waits
+		if float(e["health"]) < 0.15 and w.rng.randf() < 0.35 and w.day - int(r.get("last_failure_day", -9999)) > 365:
+			r["last_failure_day"] = w.day
 			_employer_fails(w, e)
 
 

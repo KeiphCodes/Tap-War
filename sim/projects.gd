@@ -710,7 +710,8 @@ static func _build_day(w: LTWorld, p: Dictionary) -> void:
 		if co <= room:
 			p["change_orders"] = int(p["change_orders"]) + co
 			_event(w, p, "Change order for %s from %s: \"unexpected ground conditions\". It fits under the ceiling and was paid." % [LTMoney.fmt(co), p["winner_name"]])
-			w.chronicle_add("%s billed the city %s extra on \"%s\" through a change order." % [p["winner_name"], LTMoney.fmt(co), p["title"]], "project", false, [])
+			var billed: String = "the city" if not bool(p["private"]) else str(p["developer"].get("name", "the owner"))
+			w.chronicle_add("%s billed %s %s extra on \"%s\" through a change order." % [p["winner_name"], billed, LTMoney.fmt(co), p["title"]], "project", false, [])
 		else:
 			p["change_orders"] = int(p["change_orders"]) + maxi(0, room)
 			p["days_promised"] = int(p["days_promised"]) + 20

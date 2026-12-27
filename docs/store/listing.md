@@ -11,7 +11,7 @@ Grow a small prairie town, or live one life in it. Every Sim has their reasons.
 ## Full description
 A small town on the Northland prairie, where every resident lives a full life of their own.
 
-**Be the mayor.** Draw streets, plot lots and put projects out to bid. You can't build the grocery or hire anyone: the people decide that. Answer petitions and the town's asks, write the yearly budget, and win your elections. Contractors bid honestly or cut corners, and inspectors catch some of it. Ignore the town for too long and people stop asking and start leaving.
+**Be the mayor.** Draw streets, plot lots and put projects out to bid. You can't build the grocery or hire anyone: the people decide that. Answer petitions and the town's asks, write the yearly budget, and win your elections. Contractors bid honestly or cut corners, and inspectors catch some of it. Ignore the town for too long and people stop asking, stop trusting you, and fewer families choose to move in.
 
 **Or live a life.** Start as a baby, a teenager or an adult. Go to school, find work, rent or buy a home, marry, start a business or a nonprofit, buy land and build what you want, take out loans and pay them back.
 

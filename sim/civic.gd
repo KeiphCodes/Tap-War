@@ -394,6 +394,7 @@ static func _month_budget(w: LTWorld) -> void:
 		if w.is_present(c) and w.age_years(c) >= 16:
 			var target: float = LTPeople.happiness(c) * 0.6 - LTGov.trust_penalty(w) + safety_level(w) * 0.2 + (10.0 if has_service(w, "school") else 0.0) + (6.0 if has_service(w, "clinic") else 0.0) + (4.0 if has_service(w, "city_hall") else 0.0)
 			c["trust_city"] = float(c["trust_city"]) + (target - float(c["trust_city"])) * 0.08
+	report_shortfalls(w)
 	if w.ledger.bal("city") < LTMoney.dollars(10000.0):
 		w.chronicle_add("City budget crisis: only %s left in the city account." % LTMoney.fmt(w.ledger.bal("city")), "city", true, [])
 
@@ -401,8 +402,25 @@ static func _month_budget(w: LTWorld) -> void:
 static func _spend(w: LTWorld, to_acct: String, cents: int, cat: String) -> int:
 	var paid: int = w.ledger.pay("city", to_acct, cents, cat)
 	if paid < cents:
-		w.chronicle_add("The city could not fully pay for %s. Short by %s." % [cat, LTMoney.fmt(cents - paid)], "city", true, [])
+		# the shortfall adds up over the month and is reported once, at month's end
+		if not w.city.has("short_month"):
+			w.city["short_month"] = {}
+		w.city["short_month"][cat] = int(w.city["short_month"].get(cat, 0)) + cents - paid
 	return paid
+
+
+## Once a month: what the city could not pay, all in one line.
+static func report_shortfalls(w: LTWorld) -> void:
+	var sm: Dictionary = w.city.get("short_month", {})
+	if sm.is_empty():
+		return
+	var parts: Array = []
+	var total: int = 0
+	for cat in sm:
+		parts.append("%s %s" % [str(cat).replace("_", " "), LTMoney.fmt(int(sm[cat]))])
+		total += int(sm[cat])
+	w.chronicle_add("This month the city came up %s short on its bills: %s." % [LTMoney.fmt(total), ", ".join(parts)], "city", true, [])
+	w.city["short_month"] = {}
 
 
 static func income_note(w: LTWorld, cat: String, cents: int) -> void:
@@ -1057,18 +1075,21 @@ static func respond_petition(w: LTWorld, pid: int, response: String, act: Dictio
 			return {"ok": false, "message": "Unknown response."}
 	p["response"] = response
 	p["response_day"] = w.day
+	# the toast keeps the how-to for the player; the news and the Sims' own
+	# histories get only what happened
+	var news: String = for_news(msg)
 	for sid in p["signers"]:
 		var c: Dictionary = w.cit(int(sid))
 		if w.is_present(c):
 			c["trust_city"] = clampf(float(c["trust_city"]) + trust_delta, 0.0, 100.0)
-			w.log_sim(c, "The mayor answered the petition \"%s\": %s" % [p["title"], msg], false)
+			w.log_sim(c, "The mayor answered the petition \"%s\": %s" % [p["title"], news], false)
 	for aid in p["affected"]:
 		if not p["signers"].has(aid):
 			var c2: Dictionary = w.cit(int(aid))
 			if w.is_present(c2):
 				c2["trust_city"] = clampf(float(c2["trust_city"]) + trust_delta * 0.4, 0.0, 100.0)
-	p["outcome"].append("%s: %s Trust in the city among signers changed by %d." % [LTCalendar.short(w.day), msg, int(trust_delta)])
-	w.chronicle_add("The mayor answered \"%s\": %s" % [p["title"], msg], "petition", false, [p["starter"]])
+	p["outcome"].append("%s: %s Trust in the city among signers changed by %d." % [LTCalendar.short(w.day), news, int(trust_delta)])
+	w.chronicle_add("The mayor answered \"%s\": %s" % [p["title"], news], "petition", false, [p["starter"]])
 	return {"ok": true, "message": msg}
 
 
@@ -2132,3 +2153,24 @@ static func fix_service_names(w: LTWorld) -> void:
 		var l: Dictionary = w.lot(int(s["lot"]))
 		if not l.is_empty() and str(l.get("name", "")).begins_with("Prairie Hollow ") and str(w.city["name"]) != "Prairie Hollow":
 			l["name"] = "%s %s" % [w.city["name"], str(s["kind"]).capitalize()]
+
+
+const HOW_TO: Array = ["Tap it", "Tap one", "Open it", "Award it on", "press Go live", "Press Go live", "on the Projects tab"]
+
+
+## A result message as the newspaper would print it: the sentences that tell
+## the player which button to press are left out.
+static func for_news(msg: String) -> String:
+	var out: Array = []
+	var rx: RegEx = RegEx.create_from_string("[^.!?]+[.!?]+\\s*")
+	for m in rx.search_all(msg):
+		var sen: String = m.get_string()
+		var keep: bool = true
+		for h in HOW_TO:
+			if sen.contains(h):
+				keep = false
+		if keep:
+			out.append(sen.strip_edges())
+	if out.is_empty():
+		return msg
+	return " ".join(out)

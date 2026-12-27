@@ -191,7 +191,7 @@ static func _contracts(w: LTWorld, t: Dictionary) -> void:
 			ch["sidewalks"] = float(t["kindness"]) + float(t["ambition"]) > 115.0
 			ch["lights"] = float(t["kindness"]) > 60.0 or float(t["ambition"]) > 70.0
 		elif p.has("spec") and p["spec"].has("grade"):
-			ch["grade"] = "premium" if float(t["ambition"]) > 70.0 else ("budget" if float(t["greed"]) > 70.0 else "standard")
+			ch["grade"] = "premium" if float(t["ambition"]) > 70.0 and spare_cash(w) > int(p["ceiling"]) * 2 else ("budget" if float(t["greed"]) > 70.0 else "standard")
 		if not ch.is_empty():
 			_act(w, {"kind": "edit_project", "project_id": int(p["id"]), "changes": ch})
 		var r: Dictionary = _act(w, {"kind": "go_live", "project_id": int(p["id"])})
@@ -210,7 +210,15 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 		var quality_w: float = (float(t["honesty"]) + float(t["discipline"]) - float(t["greed"])) / 100.0
 		var best: int = -1
 		var best_s: float = -1e18
-		var cash: int = w.ledger.bal("city")
+		# money already promised to contractors and next month's bills are not free to spend
+		var cash: int = spare_cash(w)
+		var low0: int = -1
+		for b in p["bids"]:
+			if int(b["price"]) <= int(p["ceiling"]) and (low0 < 0 or int(b["price"]) < low0):
+				low0 = int(b["price"])
+		# one big job at a time, and none while the city is behind on what it owes
+		if low0 >= BIG_JOB and (big_job_underway(w) or contracts_late(w)):
+			continue
 		for i in p["bids"].size():
 			var b: Dictionary = p["bids"][i]
 			# the state pays its share of schools and clinics; the city needs only the rest
@@ -229,7 +237,7 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 				if int(b["price"]) <= int(p["ceiling"]) and (low < 0 or int(b["price"]) < low):
 					low = int(b["price"])
 			var short: int = int(float(LTProjects.city_share(str(p["ptype"]), low)) * 1.1) - cash
-			var room: int = LTFinance.city_borrow_room(w, 0.06, 180)
+			var room: int = LTFinance.city_borrow_room(w, 0.06, 180) if not contracts_late(w) and debt_ok(w, short) else 0
 			# a bold mayor borrows soon; a careful one once the town has waited two months
 			var waited: int = w.day - int(p.get("bid_close_day", 0))
 			if low > 0 and short > 0 and short <= room and ((float(t["risk"]) > 45.0 and waited > 20) or (waited > 60 and _award_rank(p) == 0)):
@@ -241,6 +249,54 @@ static func _award(w: LTWorld, t: Dictionary) -> void:
 		var r: Dictionary = _act(w, {"kind": "award_bid", "project_id": int(p["id"]), "bid_index": best})
 		if bool(r.get("ok", false)):
 			_say(w, "awarded \"%s\" to %s for %s. Reason: %s." % [p["title"], bid["name"], LTMoney.fmt(int(bid["price"])), "the best work for the money" if quality_w > 0.3 else "the lowest price"])
+
+
+## What the city still owes on contracts it has signed: the unpaid part of
+## every public job under way (the city's share, where the state pays some).
+static func owed_on_contracts(w: LTWorld) -> int:
+	var owed: int = 0
+	for p in w.projects:
+		if bool(p["private"]) or str(p["status"]) != "building":
+			continue
+		var left: int = int(p["price"]) + int(p["change_orders"]) - int(p["paid"])
+		if left > 0:
+			owed += LTProjects.city_share(str(p["ptype"]), left)
+	return owed
+
+
+## Any payment on a public job came up short and has not been made good.
+static func contracts_late(w: LTWorld) -> bool:
+	for p in w.projects:
+		if not bool(p["private"]) and str(p["status"]) == "building" and bool(p.get("payment_late", false)):
+			return true
+	return false
+
+
+## Cash the city can really spend: what is in the bank, less what it owes on
+## signed contracts, less two months of its regular bills (wages, support,
+## upkeep) that come due whatever else happens.
+static func spare_cash(w: LTWorld) -> int:
+	return w.ledger.bal("city") - owed_on_contracts(w) - LTFinance.city_regular_spend(w) * 2
+
+
+## A small town's council keeps its debt under about $2,500 a resident (most
+## Plains towns owe $1,000 to $3,000 a head); past that it pays down first.
+static func debt_ok(w: LTWorld, more: int = 0) -> bool:
+	return LTFinance.city_debt_owed(w) + more <= w.residents() * LTMoney.dollars(2500.0)
+
+
+const BIG_JOB: int = 5000000   # $50,000: a street rebuild, a building, a new block
+
+
+## A big public job (over $50,000) signed and under way, other than `except`.
+## A small town's council takes these one at a time.
+static func big_job_underway(w: LTWorld, except: int = -1) -> bool:
+	for p in w.projects:
+		if bool(p["private"]) or int(p["id"]) == except or str(p["status"]) != "building":
+			continue
+		if int(p["price"]) >= BIG_JOB:
+			return true
+	return false
 
 
 static func _award_rank(p: Dictionary) -> int:
@@ -380,7 +436,10 @@ static func _answer_petitions(w: LTWorld, t: Dictionary) -> void:
 		var kind: String = str(p["kind"])
 		var civic: bool = bool(LTCivic.PETITION_KINDS[kind]["civic"])
 		var cost: int = LTCivic.petition_cost_estimate(w, p)
-		var cash: int = w.ledger.bal("city")
+		var cash: int = spare_cash(w)
+		# a council behind on its bills, or with a big job under way, starts nothing big
+		if civic and cost >= BIG_JOB and (contracts_late(w) or big_job_underway(w)):
+			cash = mini(cash, 0)
 		var yes: float = float(t["kindness"]) * 0.6 + float(t["sociability"]) * 0.3 - float(t["greed"]) * 0.3 + (20.0 if bool(w.city.get("elections", false)) else 0.0)
 		if civic and cost > cash:
 			yes -= 30.0 if float(t["risk"]) < 60.0 else 10.0
@@ -476,14 +535,19 @@ static func _budget(w: LTWorld, t: Dictionary) -> void:
 		# a hard mayor cuts support first; if the board says no, or there is
 		# nothing left to cut, the levy goes up like anywhere else
 		var done: bool = false
-		if float(t["kindness"]) < 45.0 and float(laws["welfare"]) > 0.2:
+		# extra street patching is the first thing to go when the bills outrun the money
+		if float(laws.get("road_funding", 1.0)) > 1.0:
+			done = bool(_act(w, {"kind": "set_law", "law": "road_funding", "value": maxf(1.0, float(laws["road_funding"]) - float(LTCivic.LAWS["road_funding"]["step"]))}).get("ok", false))
+			if done:
+				_say(w, "cut back the extra street patching. Reason: the town spends more than it takes in.")
+		if not done and float(t["kindness"]) < 45.0 and float(laws["welfare"]) > 0.2:
 			done = bool(_act(w, {"kind": "set_law", "law": "welfare", "value": float(laws["welfare"]) - 0.1}).get("ok", false))
 			if done:
 				_say(w, "cut unemployment and food support. Reason: the budget is short and %s thinks people should stand on their own." % w.player_pronoun("subject"))
 		if not done and float(laws["property_tax"]) < 0.009:
 			if bool(_act(w, {"kind": "set_law", "law": "property_tax", "value": float(laws["property_tax"]) + 0.0005}).get("ok", false)):
 				_say(w, "raised the property tax. Reason: the town spends more than it takes in.")
-	elif gap > LTMoney.dollars(40000.0):
+	elif gap > LTMoney.dollars(40000.0) and not contracts_late(w) and spare_cash(w) > LTMoney.dollars(100000.0) + owed_on_contracts(w) / 2:
 		if float(t["kindness"]) > 55.0 and float(laws["school_funding"]) < 1.5:
 			_act(w, {"kind": "set_law", "law": "school_funding", "value": float(laws["school_funding"]) + 0.1})
 			_say(w, "put more money into the schools. Reason: the budget has room and the kids come first.")
