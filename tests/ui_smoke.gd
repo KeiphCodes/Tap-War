@@ -1,4 +1,6 @@
 extends SceneTree
+
+var fails: int = 0
 ## Drives the real game scene headless: plays two months, opens every tab and every
 ## kind of inspector, uses the new mayor actions, and fails on any script error.
 ## Run: godot --headless --script tests/ui_smoke.gd
@@ -37,6 +39,7 @@ func _init() -> void:
 	var drew: bool = main.world.streets.size() == streets_before + 1
 	print("undo: ", main.undo(), " drew ", drew, " back to ", main.world.streets.size() == streets_before and main.world.projects.size() == roads_before)
 	if not drew or main.world.streets.size() != streets_before:
+		fails += 1
 		push_error("undo did not restore the town")
 	main.autosave()
 	var aw: LTWorld = LTWorld.new()
@@ -97,18 +100,32 @@ func _init() -> void:
 	hud.show_interrupt(w.chronicle.slice(maxi(0, w.chronicle.size() - 3)))
 	# Live a life: trouble at home stops Turbo even with events skipped (the Jamie case:
 	# out of work, $1,666 cash, $786 rent), and Pause stops within a day
-	var lw: LTWorld = LTWorld.new()
-	lw.new_town(20261220, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
-	lw.run_days(20)
+	var lw: LTWorld = null
 	var jamie: Dictionary = {}
-	for c in lw.citizens:
-		var hh0: Dictionary = lw.hh(int(c["household"])) if int(c["household"]) >= 0 else {}
-		if lw.is_present(c) and lw.age_years(c) >= 22 and lw.age_years(c) <= 40 and not hh0.is_empty() and str(hh0["tenure"]) == "rent" and lw.household_adults(hh0).size() == 1 and c["owns"].is_empty():
-			jamie = c
+	# a renter living alone, 22 to 40, who owns nothing: the town mix decides who
+	# lives where, so look through a few towns for one
+	for sd in [20261220, 20261221, 20261222, 20261223, 20261224, 20261225]:
+		lw = LTWorld.new()
+		lw.new_town(sd, {}, {"start": "classic", "autonomous": true, "life": {"cid": -1, "cards": [], "lives": []}, "real_calendar": false})
+		lw.run_days(20)
+		for c in lw.citizens:
+			var hh0: Dictionary = lw.hh(int(c["household"])) if int(c["household"]) >= 0 else {}
+			if lw.is_present(c) and lw.age_years(c) >= 22 and lw.age_years(c) <= 40 and not hh0.is_empty() and str(hh0["tenure"]) == "rent" and lw.household_members(hh0).size() == 1 and c["owns"].is_empty():
+				jamie = c
+				break
+		if not jamie.is_empty():
 			break
 	var jh: Dictionary = lw.hh(int(jamie["household"]))
 	LTLife.start(lw, jamie)
 	LTEconomy.leave_job(lw, jamie, "the shop cut hours")
+	# out of work long enough that the 26 weeks of state benefits have run out
+	jamie["days_unemployed"] = 200
+	# and no family or close friend in town to call on (the Jamie case)
+	for k in jamie["rel"].keys():
+		var o: Dictionary = lw.cit(int(k))
+		jamie["rel"].erase(k)
+		if not o.is_empty():
+			o["rel"].erase(int(jamie["id"]))
 	LTLife.L(lw)["searching"] = false
 	lw.ledger.pay(lw.acct_p(jamie), "outside", maxi(0, lw.cash(jamie) - LTMoney.dollars(1666.0)), "test")
 	lw.ledger.pay("outside", lw.acct_p(jamie), maxi(0, LTMoney.dollars(1666.0) - lw.cash(jamie)), "test")
@@ -145,6 +162,7 @@ func _init() -> void:
 	var jamie_ok: bool = halted_kind == "d_rent" and late_at_halt == 1
 	print("life turbo stop: halted on %s with %d month(s) late on day %d" % [halted_kind, late_at_halt, lw.day])
 	if not jamie_ok:
+		fails += 1
 		push_error("Turbo did not halt at the first missed rent in Live a life")
 	main.set_speed(5)
 	main._accum = 9.0
@@ -156,6 +174,7 @@ func _init() -> void:
 		await process_frame
 	print("pause in turbo: %d days ran after Pause" % (lw.day - d0))
 	if lw.day != d0:
+		fails += 1
 		push_error("Pause during Turbo let days keep running")
-	print("UI SMOKE OK: day %d, %d Sims inspected, %d lots, newspaper editions %d, ledger %s" % [w.day, shown, w.lots.size(), w.city["newspapers"].size(), w.ledger.audit()["ok"]])
+	print("UI SMOKE %s: day %d, %d Sims inspected, %d lots, newspaper editions %d, ledger %s" % ["OK" if fails == 0 else "FAIL (%d checks)" % fails, w.day, shown, w.lots.size(), w.city["newspapers"].size(), w.ledger.audit()["ok"]])
 	quit(0)

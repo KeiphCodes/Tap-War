@@ -27,13 +27,15 @@ const MILESTONES: Array = [
 
 
 static func setup(w: LTWorld) -> void:
-	# empty prairie: unzoned land owned by the town fund, county gravel roads
+	# empty prairie: unzoned land owned by the town fund, township gravel roads
 	for l in w.lots:
 		l["zone"] = "none"
 		l["use"] = "empty"
 		l["value"] = LTGeography.land_value("none")
 		l["district"] = "Founders' Plat"
 	for s in w.roads:
+		if str(w.streets[int(s["street"])]["kind"]) == "highway":
+			continue   # the state highway is paved and kept up by the state
 		s["condition"] = w.rng.randf_range(18.0, 28.0)
 		s["quality"] = 0.2
 	for d in w.config["districts"]:
@@ -108,7 +110,7 @@ static func turned_away(w: LTWorld, n: int) -> void:
 			w.chronicle_add("%s taken, and %s looked for a place lately and went elsewhere. Plot a new street of lots to let them in." % ["The only house lot is" if taken == 1 else "All %d house lots are" % taken, fam], "city", true, [])
 
 
-## Empty house lots no road reaches from the county road: nobody can drive to
+## Empty house lots no road reaches from the highway: nobody can drive to
 ## them, so nobody buys them. {n, street, join, text}
 static func cut_off_lots(w: LTWorld) -> Dictionary:
 	var n: int = 0
@@ -127,7 +129,7 @@ static func cut_off_lots(w: LTWorld) -> Dictionary:
 		return {"n": 0, "street": "", "join": "", "text": ""}
 	var join: String = LTGeography.nearest_road_name(w, at)
 	var what: String = "%d house %s on %s" % [n, "lot" if n == 1 else "lots", street] if street != "" else "%d house %s" % [n, "lot" if n == 1 else "lots"]
-	return {"n": n, "street": street, "join": join, "text": "%s %s no finished road to the county road, so families cannot get to %s. Join %s to %s, or finish the road that does." % [what, "has" if n == 1 else "have", "it" if n == 1 else "them", street if street != "" else "their street", join]}
+	return {"n": n, "street": street, "join": join, "text": "%s %s no finished road to the highway, so families cannot get to %s. Join %s to %s, or finish the road that does." % [what, "has" if n == 1 else "have", "it" if n == 1 else "them", street if street != "" else "their street", join]}
 
 
 ## Empty house lots a family could buy today.
@@ -361,7 +363,7 @@ static func next_steps(w: LTWorld) -> Array:
 				if ["building", "done"].has(str(p["status"])):
 					awarded = true
 				if str(p["status"]) == "done":
-					# finished and joined to the county road
+					# finished and joined to the highway
 					var st: Dictionary = w.streets[int(p.get("street", p.get("target", -1)))] if int(p.get("street", p.get("target", -1))) >= 0 and int(p.get("street", p.get("target", -1))) < w.streets.size() else {}
 					if not st.is_empty() and not st["segments"].is_empty() and LTGeography.reaches_exit(w, int(w.roads[int(st["segments"][0])]["a"])):
 						built_road = true
@@ -373,7 +375,7 @@ static func next_steps(w: LTWorld) -> Array:
 				homes = true
 				break
 		var steps: Array = [
-			["Draw your first road off the county road (Draw road, right side)", drawn],
+			["Draw your first road off the highway (Draw road, right side)", drawn],
 			["Tap the road, write its contract, and press Go live", live],
 			["When bids arrive, award one on the Projects tab", awarded],
 			["Plot house lots beside your road (Plot lots; pick a lot width to cut a strip into several)", homes],

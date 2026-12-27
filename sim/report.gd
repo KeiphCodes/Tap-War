@@ -7,7 +7,7 @@ static func year_summary(w: LTWorld, start: Dictionary) -> String:
 	var s: Dictionary = w.snapshot()
 	var c: Dictionary = w.counters
 	var lines: Array = []
-	lines.append("LIVING TOWN RUN SUMMARY")
+	lines.append("NOUSOPOLIS RUN SUMMARY")
 	lines.append("Town: %s. Seed %d. Day %d (%s)." % [w.city["name"], w.seed_value, w.day, LTCalendar.text(w.day)])
 	lines.append("")
 	lines.append("PEOPLE")

@@ -28,7 +28,7 @@ func _init() -> void:
 	_weather()
 	_county()
 	_town()
-	var text: String = "LIVING TOWN REALISM CHECK\nGenerated %s by tests/realism.gd.\n\n%s\n\nRESULT: %s" % [Time.get_datetime_string_from_system(), "\n".join(rows), "ALL RATES REALISTIC" if ok_all else "SOME RATES OUT OF RANGE"]
+	var text: String = "NOUSOPOLIS REALISM CHECK\nGenerated %s by tests/realism.gd.\n\n%s\n\nRESULT: %s" % [Time.get_datetime_string_from_system(), "\n".join(rows), "ALL RATES REALISTIC" if ok_all else "SOME RATES OUT OF RANGE"]
 	print(text)
 	var f: FileAccess = FileAccess.open("res://reports/realism_summary.txt", FileAccess.WRITE)
 	if f != null:
@@ -94,7 +94,13 @@ func _county() -> void:
 		LTRegion.daily(w)
 	var n: float = float(w.region["employers"].size())
 	rows.append("County economy, %d simulated years:" % years)
-	_row("Major county employers that close, per employer per year (%%)" % [], float(w.counters.get("employer_failures", 0)) / n / float(years) * 100.0, 0.5, 4.0, "about 1 to 3% of large plants a year")
+	# closures are rare (six employers, about one closure a decade), so the count
+	# is judged by how likely it is at real rates, as with other rare events
+	var fails: int = int(w.counters.get("employer_failures", 0))
+	var emp_years: float = n * float(years)
+	var f_ok: bool = _poisson_le(fails, 0.005 * emp_years) >= 0.025 and 1.0 - _poisson_le(fails - 1, 0.04 * emp_years) >= 0.025
+	ok_all = ok_all and f_ok
+	rows.append("[%s] Major county employers that close, per employer per year (%%): %.2f from %d closures in %d employer-years, judged by how likely this count is at real rates  (allowed 0.50 to 4.00; real: about 1 to 3%% of large plants a year)" % ["PASS" if f_ok else "FAIL", float(fails) / emp_years * 100.0, fails, int(emp_years)])
 	rows.append("")
 
 

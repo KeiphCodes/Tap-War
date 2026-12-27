@@ -174,7 +174,7 @@ func rebuild(keep_camera: bool = false) -> void:
 	highlight.visible = false
 	extra_root.add_child(highlight)
 	if not keep_camera:
-		# start over the town (or the middle of the county road on open land)
+		# start over the town (or the middle of the highway on open land)
 		var ms: Vector2 = map_size()
 		target = Vector3(ms.x * 0.5, 0.0, ms.y * 0.5)
 		dist = 320.0
@@ -557,7 +557,7 @@ func _build_ground() -> void:
 	pm.size = Vector2(ms.x + 1400.0, ms.y + 1400.0)
 	ground_mi.position = Vector3(ms.x * 0.5, -0.05, ms.y * 0.5)
 	ground_root.add_child(ground_mi)
-	# the county road runs on past the edge of town in both directions
+	# the highway runs on past the edge of town in both directions
 	var names: Array = ["To County Seat (25 min)", "To Mill Creek (25 min)"]
 	var k: int = 0
 	for ex in LTGeography.exit_nodes(w):
@@ -677,6 +677,13 @@ func _rebuild_road_mesh() -> void:
 		if not planned and not _snow and str(st["kind"]) != "alley" and str(st.get("surface", "")) != "gravel" and cnd > 0.3:
 			var dash: Vector3 = Vector3(3.0, 0.02, 0.18) if horiz else Vector3(0.18, 0.02, 3.0)
 			_box(road_root, dash, (pa + pb) * 0.5 + Vector3(0, 0.05, 0), Color(0.93, 0.78, 0.25) if str(st["kind"]) == "highway" else Color(0.9, 0.9, 0.86))
+			# a two lane highway: one 3.6 m lane each way, a white line along each
+			# edge with a narrow paved shoulder outside it
+			if str(st["kind"]) == "highway":
+				for sd in [-1.0, 1.0]:
+					var edge: Vector3 = Vector3(CELL, 0.02, 0.15) if horiz else Vector3(0.15, 0.02, CELL)
+					var off: Vector3 = Vector3(0, 0.05, sd * 3.6) if horiz else Vector3(sd * 3.6, 0.05, 0)
+					_box(road_root, edge, (pa + pb) * 0.5 + off, Color(0.94, 0.94, 0.9))
 	# a square under every corner and crossing, so the pieces join without notches
 	for nk in node_pads:
 		var np: Array = node_pads[nk]
@@ -2891,7 +2898,7 @@ func _listen() -> void:
 var camper: Node3D
 
 
-## Until the mayor's house is built, the founder lives in a camper by the county road.
+## Until the mayor's house is built, the founder lives in a camper by the highway.
 func _refresh_camper() -> void:
 	var need: bool = int(w.player.get("home_lot", -1)) < 0
 	if not need:
@@ -3471,7 +3478,7 @@ var animal_kinds: Dictionary = {}  # animal id -> kind
 var _animal_n: int = 0
 
 
-## A town street (not the county road itself) passes within r meters.
+## A town street (not the highway itself) passes within r meters.
 func _street_near(p: Vector2, r: float) -> bool:
 	for sg in w.roads:
 		if bool(sg.get("removed", false)) or ["highway", "county"].has(str(w.streets[int(sg["street"])]["kind"])):
@@ -3501,7 +3508,7 @@ func _taken(buckets: Dictionary, p: Vector2, r: float) -> bool:
 
 
 ## The farms, elevator, church, schoolhouse, windmills, cabins, lookout, the
-## railroad and the power line along the county road, from the map seed. Anything
+## railroad and the power line along the highway, from the map seed. Anything
 ## the town builds over is gone.
 func _build_landmarks(buckets: Dictionary) -> void:
 	if landmark_root != null:
@@ -3563,7 +3570,7 @@ func _build_landmarks(buckets: Dictionary) -> void:
 				_box(landmark_root, Vector3(0.35, 0.5, 0.35), Vector3(-sgn * 0.45, 1.0, 0), Color(0.2, 0.2, 0.2))
 				for k2 in 5:
 					_box(landmark_root, Vector3(0.12, 0.9, 0.12), Vector3(-sgn * 0.45, 1.7 + float(k2) * 0.9, 0), Color(0.9, 0.12, 0.1) if k2 % 2 == 0 else Color(0.97, 0.97, 0.97))
-	# the power line along the county road: poles stand on the shoulder inside the
+	# the power line along the highway: poles stand on the shoulder inside the
 	# road's own right of way (pavement 4.5 m from the center, right of way 8 m),
 	# so the wires never cross anyone's lot; a pole steps aside where a street meets the road
 	var side: float = (-1.0 if rail_z > rz else 1.0) * (float(LTGeography.ROW_HALF["highway"]) - 1.2)
@@ -3737,7 +3744,7 @@ func _windmill(at: Vector3) -> void:
 
 ## A working farm: the house, a barn, silos, a machine shed, a windbreak of trees
 ## to the back, a fenced pasture with cattle, round bales and a gravel drive out
-## to the county road.
+## to the highway.
 func _farmstead(m: Dictionary, rng: RandomNumberGenerator, leaf: Color, rz: float) -> void:
 	var barn: Color = {"red": Color(0.62, 0.16, 0.12), "white": Color(0.92, 0.91, 0.88), "gray": Color(0.55, 0.55, 0.56)}.get(str(m.get("barn", "red")), Color(0.62, 0.16, 0.12))
 	_box(landmark_root, Vector3(8.0, 5.0, 7.0), Vector3(-10.0, 2.5, 0), Color(0.93, 0.9, 0.82))

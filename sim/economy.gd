@@ -69,7 +69,7 @@ static func analyze_market(w: LTWorld) -> void:
 	m["grocery_outside_share"] = 0.0 if hh_n == 0 else float(outside_grocery) / float(hh_n)
 	m["avg_grocery_trip_minutes"] = 0.0 if outside_grocery == 0 else trip_minutes / float(outside_grocery)
 	# townspeople eat out about once a week at a local diner, and a few travelers
-	# off the county road stop for a meal
+	# off the highway stop for a meal
 	m["cafe_visits_day"] = float(adults) * 0.14 + 18.0 * LTRegion.index(w)
 	# the farm families out on the township roads come in to town too
 	var farm_people: int = 0
@@ -234,6 +234,9 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 		var plan: Dictionary = _evaluate(w, c, btype)
 		if plan.is_empty():
 			continue
+		# the city's own ask gets its numbers run even when they come out badly
+		if bool(plan.get("has_need", false)) and not c.has("studied_need_%d" % int(plan["need_id"])) and need_plan.is_empty():
+			need_plan = plan
 		# nobody opens a shop for customers who are not there: under about
 		# $2,000 a month of spending to win, it never gets past the kitchen table
 		if int(plan.get("gross", 0)) < MIN_DEMAND:
@@ -258,14 +261,16 @@ static func consider_founding(w: LTWorld, c: Dictionary) -> Dictionary:
 			best = plan
 		if bool(plan["has_need"]) and not c.has("studied_need_%d" % int(plan["need_id"])):
 			need_plan = plan
-	if best.is_empty():
-		return {}
 	# a need the city published gets a serious look: the Sim runs the numbers
 	# once and says why they will or will not take it on
 	if not need_plan.is_empty() and need_plan != best:
 		c["studied_need_%d" % int(need_plan["need_id"])] = w.day
 		w.counters["needs_studied"] = int(w.counters.get("needs_studied", 0)) + 1
-		w.log_sim(c, "Studied the %s the city asked for. It would cost about %s to start and earn about %s a month after costs, so passed%s." % [str(tcfg(need_plan["type"])["display"]).to_lower(), LTMoney.fmt(int(need_plan["startup"])), LTMoney.fmt(int(need_plan["est_monthly"])), (": " + str(need_plan["doubt"])) if str(need_plan["doubt"]) != "" else " for now"], true)
+		var em: int = int(need_plan["est_monthly"])
+		var result: String = ("earn about %s a month after costs" % LTMoney.fmt(em)) if em >= 0 else ("lose about %s a month, even with the city's help" % LTMoney.fmt(-em))
+		w.log_sim(c, "Studied the %s the city asked for. It would cost about %s to start and %s, so passed%s." % [str(tcfg(need_plan["type"])["display"]).to_lower(), LTMoney.fmt(int(need_plan["startup"])), result, (": " + str(need_plan["doubt"])) if str(need_plan["doubt"]) != "" else " for now"], true)
+	if best.is_empty():
+		return {}
 	best["reason"] = plan_reason(w, c, best)
 	if float(best["score"]) < 28.0:
 		if w.rng.randf() < 0.15:
@@ -1471,7 +1476,7 @@ static func _farm_families(w: LTWorld) -> void:
 				sale.call(cafe, int(float(MEAL_PRICE) * float(cafe["price_level"])), 1.0)
 
 
-## Travelers on the county road stop to eat where there is a diner.
+## Travelers on the highway stop to eat where there is a diner.
 static func _traveler_meals(w: LTWorld) -> void:
 	var cafes: Array = w.open_businesses("cafe")
 	if cafes.is_empty():

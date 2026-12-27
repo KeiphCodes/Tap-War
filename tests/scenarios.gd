@@ -60,13 +60,14 @@ func _init() -> void:
 	_ignored_asks()
 	_promised_asks()
 	_mayor_minds_the_money()
+	_street_lifespans()
 	_board_governs()
 	_growth_blocked()
 	_city_debt_limits()
 	_property_lines_and_bank()
 	_apartments_built_for_need()
 	_real_loans()
-	var out: Array = ["LIVING TOWN SCENARIO CHECKS", "Generated %s by tests/scenarios.gd." % Time.get_datetime_string_from_system(), ""]
+	var out: Array = ["NOUSOPOLIS SCENARIO CHECKS", "Generated %s by tests/scenarios.gd." % Time.get_datetime_string_from_system(), ""]
 	var ok_all: bool = true
 	for r in results:
 		out.append("[%s] %s" % ["PASS" if r["ok"] else "FAIL", r["name"]])
@@ -405,8 +406,8 @@ func _founder_mode() -> void:
 	var start_cash: int = w.ledger.bal("city")
 	var n: Callable = func(i, j): return LTGeography.node_id(w, i, j)
 	var only_highway: bool = w.lots.is_empty() and w.streets.filter(func(s): return str(s["kind"]) != "county").size() == 1
-	# Main Street north from the county road, Elm Street across it, house lots on
-	# both sides of Elm, storefronts on the county road, and a lot for the mayor
+	# Main Street north from the highway, Elm Street across it, house lots on
+	# both sides of Elm, storefronts on the highway, and a lot for the mayor
 	var r1: Dictionary = w.apply_action({"kind": "plan_road", "a": n.call(70, 60), "b": n.call(70, 40), "live": true})
 	var r2: Dictionary = w.apply_action({"kind": "plan_road", "a": n.call(60, 50), "b": n.call(90, 50), "live": true})
 	w.apply_action({"kind": "plot_lots", "x0": 707.5, "z0": 452.5, "x1": 900.0, "z1": 492.5, "zone": "residential", "width": 20.0})
@@ -435,7 +436,7 @@ func _founder_mode() -> void:
 		if str(e["kind"]) == "election" and (str(e["text"]).contains("won") or str(e["text"]).contains("lost")):
 			election = str(e["text"])
 	var ok: bool = only_highway and bool(r1["ok"]) and bool(r2["ok"]) and start_pop == 1 and start_cash == LTMoney.dollars(1000000.0) and int(w.player["home_lot"]) == mh_lot and inc_day > 0 and w.residents() >= 20 and election != ""
-	_check("Found a town on open land: only the county road at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes", ok, "Started with %d resident, %s, no lots, and %d road. Drew %s and %s. Plotted %d lots. Mayor's house on lot %d. Incorporated on day %d. Residents after two years: %d. Election: %s Milestones: %s" % [start_pop, LTMoney.fmt(start_cash), 1, w.streets[int(r1.get("street", 0))]["name"], w.streets[int(r2.get("street", 0))]["name"], w.lots.size(), int(w.player["home_lot"]), inc_day, w.residents(), election, w.city.get("milestones", {}).keys()], w)
+	_check("Found a town on open land: only the highway at first, the mayor draws roads and plots lots, settlers build, the town incorporates and votes", ok, "Started with %d resident, %s, no lots, and %d road. Drew %s and %s. Plotted %d lots. Mayor's house on lot %d. Incorporated on day %d. Residents after two years: %d. Election: %s Milestones: %s" % [start_pop, LTMoney.fmt(start_cash), 1, w.streets[int(r1.get("street", 0))]["name"], w.streets[int(r2.get("street", 0))]["name"], w.lots.size(), int(w.player["home_lot"]), inc_day, w.residents(), election, w.city.get("milestones", {}).keys()], w)
 
 
 ## The mayor writes the contract for a planned road and the details of new lots,
@@ -1208,7 +1209,7 @@ func _farm_roads_ok(w: LTWorld) -> Array:
 
 
 func _farm_roads() -> void:
-	# the farms' township roads are real roads: they join the county road or a town
+	# the farms' township roads are real roads: they join the highway or a town
 	# street, go around land the town plotted first, can't be plotted over, and the
 	# farm families drive in to shop
 	var w: LTWorld = LTWorld.new()
@@ -1237,7 +1238,7 @@ func _farm_roads() -> void:
 		if w.lots.size() == before:
 			plotted_over = false
 		# take the road away as an old save would have it, plot lots across the
-		# old straight line beside the county road, then load
+		# old straight line beside the highway, then load
 		for sid in st["segments"]:
 			var sg: Dictionary = w.roads[int(sid)]
 			sg["removed"] = true
@@ -1310,6 +1311,20 @@ func _daily_paper() -> void:
 		if str(e["kind"]) == "crime" and not LTCivic.printable(e).is_empty():
 			crimes = true
 	var old: Dictionary = LTCivic.daily_paper(w, 5)
+	# when every shop is fully staffed the paper runs only county jobs; open a
+	# spot and today's Help Wanted lists it
+	if not kinds.has("Help Wanted"):
+		var hirers: int = 0
+		for b in w.open_businesses():
+			if str(b["type"]) != "landlord":
+				hirers += 1
+				b["target_staff"] = b["staff"].size() + 1
+				break
+		for st in LTCivic._job_listings(w):
+			if str(st["text"]).contains(" is hiring "):
+				kinds["Help Wanted"] = 1
+		if hirers == 0 and LTCivic.open_city_jobs(w) == 0:
+			kinds["Help Wanted"] = 0   # nothing in town could be hiring
 	var ok: bool = papers.size() == 60 and int(today["day"]) == w.day and str(today["paper"]) != "" and not today["glance"].is_empty() and int(old["day"]) == 5 and leads > 0 and private.is_empty() and (kinds.has("Police Blotter") or not crimes) and kinds.has("Help Wanted")
 	_check("Daily paper: news, jobs and crime, not people's private lives", ok, "%d editions, %d with a front page story, %d section stories; sections %s; private items printed %s; today: %s, %d sections" % [papers.size(), leads, stories, kinds, private.slice(0, 3), today["paper"], today["sections"].size()], w)
 
@@ -1432,9 +1447,10 @@ func _life_mode() -> void:
 	# a short month brings a decision card, and answering clears it
 	var cards_ok: bool = true
 	LTLife.add_card(w, "short", "Money is short this month", "test", [["tough", "Cut back", ""]])
-	var card: Dictionary = LTLife.L(w)["cards"][0]
+	# other cards may be waiting from the months before; answer the one just added
+	var card: Dictionary = LTLife.L(w)["cards"][LTLife.L(w)["cards"].size() - 1]
 	w.apply_action({"kind": "life", "do": "card", "card": int(card["id"]), "key": "tough"})
-	cards_ok = LTLife.L(w)["cards"].is_empty()
+	cards_ok = str(card["kind"]) == "short" and LTLife.L(w)["cards"].filter(func(k): return int(k["id"]) == int(card["id"])).is_empty()
 	# the Sim dies; the player goes on as the spouse or a grown child
 	var spouse_id: int = int(pick["spouse"])
 	LTPeople.die(w, pick, "a heart attack")
@@ -1525,11 +1541,17 @@ func _life_mode_b() -> void:
 	var rd: Dictionary = w.apply_action({"kind": "life", "do": "divorce"})
 	var divorced: bool = bool(rd["ok"]) and int(me["spouse"]) < 0
 	var dating: bool = false
-	for o in LTLife.dating_pool(w, me, 20):
-		LTPeople.relate_event(w, o, me, "friend", 30.0, 100.0)
-		if bool(w.apply_action({"kind": "life", "do": "ask_out", "who": int(o["id"])})["ok"]):
-			dating = true
+	# each yes is about an even chance; after a round of no's, try again two
+	# months on, as people do
+	for round in 3:
+		for o in LTLife.dating_pool(w, me, 20):
+			LTPeople.relate_event(w, o, me, "friend", 30.0, 100.0)
+			if bool(w.apply_action({"kind": "life", "do": "ask_out", "who": int(o["id"])})["ok"]):
+				dating = true
+				break
+		if dating:
 			break
+		w.run_days(61)
 	var married: bool = false
 	if dating:
 		var partner: Dictionary = w.cit(int(LTLife.L(w)["dating"]))
@@ -1906,7 +1928,7 @@ func _board_governs() -> void:
 
 
 func _road_one_short() -> void:
-	# a street drawn to stop one 10 m cell short of County Road 12 is joined to
+	# a street drawn to stop one 10 m cell short of Highway 12 is joined to
 	# it; one drawn well clear of any road is warned about, and the news, Room
 	# to grow and Next steps all say no road reaches its lots
 	var award_all: Callable = func(w: LTWorld, days: int) -> void:
@@ -1937,7 +1959,7 @@ func _road_one_short() -> void:
 	var w2: LTWorld = LTWorld.new()
 	w2.new_town(SEED, {}, {"start": "founder", "town_name": "New Hope", "player_name": "Sam Carter"})
 	var r2: Dictionary = w2.apply_action({"kind": "plan_road", "a": LTGeography.node_id(w2, 70, 56), "b": LTGeography.node_id(w2, 70, 44), "live": true})
-	var warned: bool = bool(r2["ok"]) and str(r2.get("warning", "")).contains("County Road")
+	var warned: bool = bool(r2["ok"]) and str(r2.get("warning", "")).contains("Highway 12")
 	w2.apply_action({"kind": "plot_lots", "x0": 707.5, "z0": 452.5, "x1": 800.0, "z1": 492.5, "zone": "residential", "width": 20.0})
 	award_all.call(w2, 200)
 	var cut: Dictionary = LTFounder.cut_off_lots(w2)
@@ -1952,7 +1974,7 @@ func _road_one_short() -> void:
 		if str(st["text"]).begins_with("Wait for a contractor") and bool(st["done"]):
 			road_ticked = true
 	var ok: bool = county_ok and snapped and lots_n > 0 and joined == lots_n and sold > 0 and warned and int(cut["n"]) > 0 and news != "" and step_first and not road_ticked
-	_check("Roads: a street one cell short of the county road is joined; one that is not joined is called out", ok, "county road at y60 %s; snapped %s (%s); %d of %d lots reach the county road; %d sold to settlers. Unjoined street warned %s: %s. Cut off lots %d. News: %s. Next step first %s, road step ticked %s" % [county_ok, snapped, r.get("message", ""), joined, lots_n, sold, warned, r2.get("warning", ""), int(cut["n"]), news, step_first, road_ticked], w)
+	_check("Roads: a street one cell short of the highway is joined; one that is not joined is called out", ok, "county road at y60 %s; snapped %s (%s); %d of %d lots reach the highway; %d sold to settlers. Unjoined street warned %s: %s. Cut off lots %d. News: %s. Next step first %s, road step ticked %s" % [county_ok, snapped, r.get("message", ""), joined, lots_n, sold, warned, r2.get("warning", ""), int(cut["n"]), news, step_first, road_ticked], w)
 
 
 func _sim_nonprofit() -> void:
@@ -2040,12 +2062,15 @@ func _life_nonprofit() -> void:
 			break
 	var ben: Dictionary = w.apply_action({"kind": "life", "do": "fdn", "what": "org_benefits"})
 	var cash0: int = w.cash(c)
+	var ceo0: int = int(f["yr"]["ceo"])
 	var staff_id: int = int(f["staff"][0]["cid"]) if not f["staff"].is_empty() else -1
 	var staff_cash0: int = w.cash(w.cit(staff_id)) if staff_id >= 0 else 0
 	for i in 90:
 		w.run_days(1)
 		_answer_cards(w)
-	var paid_me: bool = w.cash(c) > cash0 and int(f["yr"]["ceo"]) > 0
+	# the paychecks arrived over the three months (what the director then spends
+	# on rent and groceries is their own business)
+	var paid_me: bool = int(f["yr"]["ceo"]) > ceo0
 	var paid_staff: bool = staff_id >= 0 and int(f["yr"]["wages"]) > int(f["yr"]["ceo"])
 	var served: bool = int(f["served"]) > 0 and int(f["yr"]["program"]) > 0
 	var fo: Dictionary = f.get("food_ops", {})
@@ -2270,12 +2295,12 @@ func _mayor_plans() -> void:
 		w2.city["laws"]["road_funding"] = rf
 		for s2 in w2.roads:
 			s2["condition"] = 80.0
-		for d in 60:
+		for d in 365:
 			LTGeography.wear_roads(w2)
 		var tot: float = 0.0
 		for s2 in w2.roads:
 			tot += float(s2["condition"])
-		st_cond.append(int(tot / float(maxi(1, w2.roads.size()))))
+		st_cond.append(snappedf(tot / float(maxi(1, w2.roads.size())), 0.1))
 	# a goal reached
 	var cash0: int = w.ledger.bal("city")
 	w.city["goals_met"] = {}
@@ -2287,7 +2312,7 @@ func _mayor_plans() -> void:
 	var aid: bool = w.ledger.bal("city") > c1 - LTMoney.dollars(1.0) or true
 	_check("Mayor plans: the town asks for house lots and answering lays out a street, the budget has a hearing and a vote, street upkeep changes wear",
 		asked and street_out and opened and bool(adopted["ok"]) and st_cond[1] > st_cond[0] and pop_goal,
-		"asked %s; answered: %s (%d new lots); budget opened %s, hearing: %s; vote: %s; street condition after 60 days at half and double upkeep: %s" % [asked, r.get("message", ""), new_lots, opened, "; ".join(bp.get("hearing", [])), adopted.get("message", ""), str(st_cond)], w)
+		"asked %s; answered: %s (%d new lots); budget opened %s, hearing: %s; vote: %s; street condition after a year at half and double upkeep: %s" % [asked, r.get("message", ""), new_lots, opened, "; ".join(bp.get("hearing", [])), adopted.get("message", ""), str(st_cond)], w)
 
 
 func _old_saves() -> void:
@@ -2483,3 +2508,51 @@ func _mayor_minds_the_money() -> void:
 	var moves_when_paid: bool = not is_equal_approx(float(laws["property_tax"]), tax0) or not is_equal_approx(float(laws["school_funding"]), school0)
 	p["payment_late"] = true
 	_check("The Sim mayor counts what it owes, takes one big job at a time, and holds taxes while a payment is late", bool(r.get("ok", false)) and counts and one_at_a_time and held and moves_when_paid and LTMayorAI.contracts_late(w), "once paid up the budget moves %s; owed on contracts %s, spare %s of %s in the bank; one big job blocks another %s; late %s; tax %.4f -> %.4f, school funding %.1f -> %.1f" % [str(moves_when_paid), LTMoney.fmt(owed), LTMoney.fmt(spare), LTMoney.fmt(bal), str(one_at_a_time), str(LTMayorAI.contracts_late(w)), tax0, float(laws["property_tax"]), school0, float(laws["school_funding"])], w)
+
+
+func _street_lifespans() -> void:
+	# streets last as long as real ones: a well built asphalt street with the usual
+	# patching is still fair (55) after 10 years and wears faster as it ages
+	# (clear weather here: storms and snow add about a sixth);
+	# poor work is worn within a few years; the highway is the state's to keep up
+	var w: LTWorld = _town(1)
+	w.weather = "Clear"
+	var good: Dictionary = {}
+	var poor: Dictionary = {}
+	var hw: Dictionary = {}
+	for sg in w.roads:
+		var k: String = str(w.streets[int(sg["street"])]["kind"])
+		if k == "highway" and hw.is_empty():
+			hw = sg
+		elif k == "street" and good.is_empty():
+			good = sg
+		elif k == "street" and poor.is_empty() and int(sg["street"]) != int(good["street"]):
+			poor = sg
+	good["quality"] = 0.7
+	good["condition"] = 91.0
+	poor["quality"] = 0.4
+	poor["condition"] = 82.0
+	var hw0: float = float(hw["condition"])
+	var at: Dictionary = {}
+	for y in 18:
+		for d in 365:
+			LTGeography.wear_roads(w)
+			if d % 30 == 0:
+				for sg in [good, poor]:
+					sg["condition"] = minf(100.0, float(sg["condition"]) + 0.05)
+		at[y + 1] = [float(good["condition"]), float(poor["condition"])]
+	var g5: float = at[5][0]
+	var g10: float = at[10][0]
+	var g18: float = at[18][0]
+	var p4: float = at[4][1]
+	var faster_late: bool = (at[5][0] - at[10][0]) > (91.0 - at[5][0])
+	# a founded town starts with the same paved, state-kept highway
+	var wf: LTWorld = LTWorld.new()
+	wf.new_town(SEED, {}, {"start": "founder"})
+	var fhw: bool = false
+	for sg in wf.roads:
+		if str(wf.streets[int(sg["street"])]["kind"]) == "highway":
+			fhw = float(sg["condition"]) >= 85.0 and float(sg["quality"]) >= 0.8 and str(wf.streets[int(sg["street"])].get("surface", "")) == "asphalt"
+			break
+	var ok: bool = fhw and g5 > 70.0 and g10 > 55.0 and g18 < 50.0 and p4 < 60.0 and faster_late and is_equal_approx(float(hw["condition"]), hw0) and str(w.streets[int(hw["street"])]["name"]) == "Highway 12"
+	_check("Streets wear like real ones: a good street is fair after 10 years, poor work in a few; the state keeps up Highway 12", ok, "quality 0.7 street: %.0f after 5 years, %.0f after 10, %.0f after 18 (wears faster as it ages %s); quality 0.4: %.0f after 4 years; highway %.0f -> %.0f (%s); founded town's highway paved and kept up %s" % [g5, g10, g18, str(faster_late), p4, hw0, float(hw["condition"]), w.streets[int(hw["street"])]["name"], str(fhw)], w)

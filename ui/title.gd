@@ -535,7 +535,7 @@ func _legal(seed_v: int, county: String) -> String:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var q: Array = [["Northeast", "NE"], ["Northwest", "NW"], ["Southeast", "SE"], ["Southwest", "SW"]][rng.randi_range(0, 3)]
-	return "The %s Quarter (%s 1/4) of Section %d, Township %d North, Range %d West of the Sixth Principal Meridian, %s, State of Northland, containing 160 acres, more or less, lying along County Road 12." % [q[0], q[1], rng.randi_range(1, 36), rng.randi_range(95, 125), rng.randi_range(47, 79), county]
+	return "The %s Quarter (%s 1/4) of Section %d, Township %d North, Range %d West of the Sixth Principal Meridian, %s, State of Northland, containing 160 acres, more or less, lying along Highway 12." % [q[0], q[1], rng.randi_range(1, 36), rng.randi_range(95, 125), rng.randi_range(47, 79), county]
 
 
 func _grantors(seed_v: int) -> Array:
@@ -639,7 +639,7 @@ func _deed_body(v: VBoxContainer) -> void:
 		pr.add_child(_paper_btn("Survey another parcel", func():
 			d["seed"] = randi() % 999999 + 1
 			redo.call()))
-		v.add_child(_ink("Subject to easements, reservations and restrictions of record, and to the rights of the public in County Road 12.", 15))
+		v.add_child(_ink("Subject to easements, reservations and restrictions of record, and to the rights of the public in Highway 12.", 15))
 		v.add_child(_ink("Dated this %s." % _day_text(), 16))
 		# the sellers have already signed
 		var sg: HBoxContainer = HBoxContainer.new()
@@ -969,7 +969,7 @@ func _page_help() -> void:
 	body.add_child(card)
 	card.add_child(_rich("""[b]You are the mayor, not a god.[/b] You cannot place businesses or hire anyone. Sims decide where to live, what to build and what to start, and every big decision goes in their history with the reason.
 
-[b]Found the town.[/b] Draw roads off the county road; each one is a contract that builders bid on. Plot lots beside your roads and zone them. Settlers come, buy lots and build their own homes.
+[b]Found the town.[/b] Draw roads off the highway; each one is a contract that builders bid on. Plot lots beside your roads and zone them. Settlers come, buy lots and build their own homes.
 
 [b]Run it.[/b] Set taxes and laws, answer petitions, put schools, clinics and parks out to bid, and keep the budget in the black. At 25 residents the town incorporates; at 50 it elects a town board that votes on your laws.
 

@@ -20,7 +20,7 @@ static var _noise_seed: int = -1
 static var _noise: FastNoiseLite = null
 
 
-## Lays out the land from the map seed, keeping clear of the town and the county road.
+## Lays out the land from the map seed, keeping clear of the town and the highway.
 static func setup(w: LTWorld, map_seed: int, avoid: Rect2) -> void:
 	_find_road_z(w)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -50,7 +50,7 @@ static func setup(w: LTWorld, map_seed: int, avoid: Rect2) -> void:
 		lakes.append({"c": _inset(oc, rng.randf_range(180.0, 320.0), rng.randf_range(160.0, 260.0)), "rx": rng.randf_range(35.0, 60.0), "rz": rng.randf_range(28.0, 50.0), "name": "Mill Pond"})
 	var keep_out: Rect2 = avoid.grow(40.0)
 	var road_band: Rect2 = Rect2(0, MAP_H * 0.5 - 45.0, MAP_W, 90.0)
-	# shrink anything that would cover the town or the county road
+	# shrink anything that would cover the town or the highway
 	for guard in 30:
 		if not _ellipse_rect(forest["c"], forest["rx"], forest["rz"]).intersects(keep_out) and not _ellipse_rect(forest["c"], forest["rx"], forest["rz"]).intersects(road_band):
 			break
@@ -85,7 +85,7 @@ static func setup(w: LTWorld, map_seed: int, avoid: Rect2) -> void:
 ## The kind of country the map is, each harder in its own way and paying back
 ## in its own way:
 ## - prairie: easy flat land, strong farms, few visitors
-## - mountain town: a valley along the county road between peaks; little flat
+## - mountain town: a valley along the highway between peaks; little flat
 ##   land, costly roads, but mining and big tourism
 ## - lake country: lakes everywhere; bridges and lakefront land cost more, but
 ##   fishing, marinas and cabins
@@ -142,7 +142,7 @@ static func _pick_kind(w: LTWorld, map_seed: int, avoid: Rect2, keep_out: Rect2,
 	var forests: Array = [] if not forest_on else [tt0["forest"]]
 	match kind:
 		"mountain":
-			# peaks crowd a narrow valley along the county road from both sides
+			# peaks crowd a narrow valley along the highway from both sides
 			var valley: Rect2 = Rect2(avoid.get_center() - Vector2(230.0, 120.0), Vector2(460.0, 240.0))
 			var band: Rect2 = Rect2(0, road_z() - 70.0, MAP_W, 140.0)
 			clear = func(r: Rect2) -> bool:
@@ -229,7 +229,7 @@ static func forest_value(w: LTWorld, x: float, z: float) -> float:
 	if best <= -9.0:
 		return -1.0
 	var v: float = best + noise(w).get_noise_2d(x, z) * 0.45
-	# the county road and the railroad are cut through the trees
+	# the highway and the railroad are cut through the trees
 	if absf(z - float(tt.get("road_z", road_z()))) < 18.0 or (tt.has("rail_z") and bool(tt.get("rail_present", true)) and absf(z - float(tt["rail_z"])) < 14.0):
 		v = minf(v, -0.2)
 	return v
@@ -517,7 +517,7 @@ static func landmarks(w: LTWorld) -> Array:
 static var _road_z: float = MAP_H * 0.5
 
 
-## Where the county road runs across the map.
+## Where the highway runs across the map.
 static func road_z() -> float:
 	return _road_z
 
@@ -573,7 +573,7 @@ static func _make_landmarks(w: LTWorld, map_seed: int, avoid: Rect2) -> Array:
 			if near_road > 0.0:
 				p.y = road_z() + (-1.0 if rng.randf() < 0.5 else 1.0) * rng.randf_range(40.0, near_road)
 			if fits.call(p, gap, wooded_ok):
-				# face the county road, the way farmhouses and churches were set
+				# face the highway, the way farmhouses and churches were set
 				var e: Dictionary = {"kind": kind, "x": p.x, "z": p.y, "rot": 0.0 if p.y < road_z() else PI}
 				out.append(e)
 				got.append(e)
@@ -585,7 +585,7 @@ static func _make_landmarks(w: LTWorld, map_seed: int, avoid: Rect2) -> Array:
 		f["silos"] = rng.randi_range(1, 3)
 		f["barn"] = ["red", "red", "white", "gray"][rng.randi_range(0, 3)]
 		f["cattle"] = rng.randf() < 0.6
-	# the elevator stands on the rail siding by the county road
+	# the elevator stands on the rail siding by the highway
 	for tries in (80 if has_rail else 0):
 		var ex: float = rng.randf_range(120.0, MAP_W - 120.0)
 		var ep: Vector2 = Vector2(ex, rz + (14.0 if rz > road_z() else -14.0))
@@ -638,7 +638,7 @@ static func farm_roads(w: LTWorld) -> void:
 	tt["farm_roads"] = true
 	var marks: Array = landmarks(w)
 	var blocked: Dictionary = _lot_cells(w)
-	# the founder's own land along the county road: township roads keep to its edges
+	# the founder's own land along the highway: township roads keep to its edges
 	if bool(w.config.get("open_land", false)) and tt.has("avoid"):
 		var av: Array = tt["avoid"]
 		for cx in range(int(ceilf(float(av[0]) / 5.0)) + 1, int(floorf((float(av[0]) + float(av[2])) / 5.0))):

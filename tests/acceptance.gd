@@ -159,7 +159,7 @@ func _init() -> void:
 
 	# Summary
 	var out: Array = []
-	out.append("LIVING TOWN V1 SLICE ACCEPTANCE RUN")
+	out.append("NOUSOPOLIS V1 SLICE ACCEPTANCE RUN")
 	out.append("Generated %s by tests/acceptance.gd. Seed %d, %d days. Main run took %d ms." % [Time.get_datetime_string_from_system(), SEED, DAYS, ms_a])
 	out.append("")
 	var all_ok: bool = true

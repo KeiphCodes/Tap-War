@@ -1435,14 +1435,14 @@ func _welcome() -> void:
 	if LTMayorAI.is_on(w()):
 		var pl: Dictionary = w().player
 		_show_pages([
-			"[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the county road with %s to build a town. %s is %s." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)],
+			"[b]Welcome to %s, population 1.[/b]\n%s, %d, from %s, bought a stretch of prairie on the highway with %s to build a town. %s is %s." % [w().city["name"], pl["name"], int(pl["age"]), pl["hometown"], _money(int(w().mode["lottery"])), w().player_pronoun("subject").capitalize(), LTMayorAI.describe(pl)],
 			"[b]You are watching.[/b]\nThe Sim mayor decides everything: how the town is governed, where the roads and lots go, which contractors win, the taxes and the laws. Every decision goes in the town history with the reason.",
 			"[b]Take over any time[/b] from the [b]Menu[/b], and hand it back the same way. The Mayor tab shows the mayor seed if you want this person again.\nPress [b]%s[/b] or a faster speed key at the top to start." % _sl(3)])
 		return
 	if str(w().mode.get("start", "classic")) == "founder":
 		_show_pages([
-			"[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the county road with %s to build a town. For now you live in a camper." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"]))],
-			"[b]1. Roads.[/b] Use [b]Draw road[/b] on the right to lay out streets off the county road. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it.",
+			"[b]Welcome to %s, population 1.[/b]\n%s bought a stretch of prairie on the highway with %s to build a town. For now you live in a camper." % [w().city["name"], w().player["name"], _money(int(w().mode["lottery"]))],
+			"[b]1. Roads.[/b] Use [b]Draw road[/b] on the right to lay out streets off the highway. Each one is a draft contract: set the terms, press [b]Go live[/b], and contractors bid to build it.",
 			"[b]2. Lots.[/b] [b]Plot lots[/b] beside your roads and pick a zone. Settlers come, buy residential lots and build their own homes. Draft the mayor's house on the Projects tab and send it live.",
 			"[b]3. A town.[/b] At %d residents the town incorporates and city taxes begin%s. You cannot build businesses or hire anyone: settlers decide that, and every big decision is written in their history with the reason." % [LTFounder.INCORPORATE_AT, ", followed by your first election" if bool(w().mode.get("elections", false)) else ""],
 			"[b]Start time[/b] with [b]%s[/b] at the top, [b]%s[/b] for real time, or [b]Today[/b] to match your own date and clock. Help is in the [b]Menu[/b] at the top right." % [_sl(3), _sl(1)]])
@@ -1795,7 +1795,7 @@ func _tab_mayor() -> void:
 	var row: GridContainer = _cols(box, 2 if wide else 1)
 	# you
 	var you: VBoxContainer = _card(row, "You")
-	var where: String = "the mayor's house" if int(pl.get("home_lot", -1)) >= 0 else "a camper by the county road"
+	var where: String = "the mayor's house" if int(pl.get("home_lot", -1)) >= 0 else "a camper by the highway"
 	you.add_child(_rtl("[b]%s[/b] (%s), %d, from %s.\nMayor of %s, living in %s." % [pl["name"], {"they": "they/them", "he": "he/him", "she": "she/her"}.get(str(pl.get("pronouns", "they")), "they/them"), ww.player_age(), pl.get("hometown", "somewhere"), ww.city["name"], where]))
 	you.add_child(_rtl("[color=#556274]Game:[/color] %s, %s.%s" % ["founded from nothing" if str(ww.mode.get("start", "")) == "founder" else "Prairie Hollow", "elected mayor" if bool(ww.city.get("elections", false)) else "permanent mayor", "" if bool(ww.city.get("incorporated", true)) else " Not incorporated yet: %d of %d residents. The county taxes and serves the settlement until then." % [ww.residents(), LTFounder.INCORPORATE_AT]]))
 	you.add_child(_btn("Edit your profile", func(): show_profile(), "Your name, pronouns, age, hometown, color, and the town's name."))
@@ -1855,7 +1855,7 @@ func _tab_mayor() -> void:
 			rail += ("Spurs: %s." % ", ".join(spurs)) if not spurs.is_empty() else "No business has its own spur yet."
 		land.add_child(_rtl(rail))
 		if not named.is_empty():
-			land.add_child(_rtl("[color=#556274]Here before the town:[/color] %s, the railroad and the power line along the county road, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
+			land.add_child(_rtl("[color=#556274]Here before the town:[/color] %s, the railroad and the power line along the highway, windmills, lake cabins and a fire lookout on the mountain." % ", ".join(named)))
 
 
 # ================================================================ Budget
@@ -4332,7 +4332,7 @@ func _road_text(id: int) -> String:
 			built += ln
 	var t: String = "[font_size=19][b]%s[/b][/font_size]\n" % st["name"]
 	if str(st["kind"]) == "highway":
-		return t + "The county road. It runs edge to edge and the county keeps it up. Every trip out of town uses it.\n"
+		return t + "Northland State Highway 12: two lanes, one each way, with white edge lines and paved shoulders. It runs edge to edge, 55 mph out on the prairie and 30 through town. The state highway department keeps it up, not the city. Every trip out of town uses it.\n"
 	if str(st["kind"]) == "county":
 		var fm: Array = LTTerrain.landmarks(ww)
 		var fi: int = int(st.get("farm", -1))

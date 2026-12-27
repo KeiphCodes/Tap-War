@@ -125,9 +125,12 @@ static func _month(w: LTWorld) -> void:
 		e["health"] = clampf(hv + (idx - 1.0) * 0.08 + (0.6 - hv) * 0.05 + w.rng.randf_range(-0.04, 0.04), 0.0, 1.0)
 		# a big county employer closing is rare, about 1 to 3% of them a year;
 		# two in the same year is a bad year indeed, so the next waits
-		if float(e["health"]) < 0.15 and w.rng.randf() < 0.35 and w.day - int(r.get("last_failure_day", -9999)) > 365:
+		# besides failing in a bad year, a plant now and then closes for its own
+		# reasons (a buyout, an owner retiring, work moved away): about 1% a year
+		var fails: bool = (float(e["health"]) < 0.15 and w.rng.randf() < 0.35) or w.rng.randf() < 0.0008
+		if fails and w.day - int(r.get("last_failure_day", -9999)) > 365:
 			r["last_failure_day"] = w.day
-			_employer_fails(w, e)
+			_employer_fails(w, e, "the company failed in a bad year" if float(e["health"]) < 0.15 else ["the owners sold to a company that moved the work away", "the owner retired and nobody bought the business", "the parent company closed the plant to cut costs"][w.rng.randi_range(0, 2)])
 
 
 static func _phase_text(phase: String) -> String:
@@ -143,14 +146,14 @@ static func _phase_text(phase: String) -> String:
 	return "The county economy has settled."
 
 
-static func _employer_fails(w: LTWorld, e: Dictionary) -> void:
+static func _employer_fails(w: LTWorld, e: Dictionary, why: String = "the company failed in a bad year") -> void:
 	w.counters["employer_failures"] = int(w.counters.get("employer_failures", 0)) + 1
 	e["open"] = false
 	var hit: Array = []
 	for c in w.citizens:
 		if w.is_present(c) and str(c["job"]["kind"]) == "outside" and str(c["job"].get("employer_name", "")) == str(e["name"]):
 			hit.append(c["id"])
-			w.log_sim(c, "Lost the job as a %s when %s shut down. Reason: the company failed in a bad year." % [c["job"]["title"], e["name"]], true)
+			w.log_sim(c, "Lost the job as a %s when %s shut down. Reason: %s." % [c["job"]["title"], e["name"], why], true)
 			w.remember(c, "fired", -1, -30.0)
 			LTPeople.clear_job(w, c)
 			w.counters["layoffs"] = int(w.counters["layoffs"]) + 1

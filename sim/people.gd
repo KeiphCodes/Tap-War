@@ -253,8 +253,9 @@ static func make_family(w: LTWorld, adults: int, kids: int) -> Dictionary:
 		_relate(a, b, "spouse", 70.0, 75.0)
 		_relate(b, a, "spouse", 70.0, 75.0)
 	for k in kids:
-		var ka: int = clampi(w.rng.randi_range(0, 17), 0, maxi(0, wa - 20))
-		make_child(w, hid, last_name, ka, a, b)
+		var ka: int = kid_age(w, wa, 20)
+		if ka >= 0:
+			make_child(w, hid, last_name, ka, a, b)
 	for m in w.household_members(h):
 		_seed_finances(w, m)
 	return h
@@ -262,6 +263,17 @@ static func make_family(w: LTWorld, adults: int, kids: int) -> Dictionary:
 
 ## `settler` households are the ones who move to a brand new town to build a house:
 ## mostly younger couples and families, as on any real frontier.
+## A child's age from the parent's: most children are born while the mother is
+## between about 20 and 40, so a 26 year old has young children and a 44 year
+## old has teenagers. -1 when the parent is too young for any child at home.
+static func kid_age(w: LTWorld, parent_age: int, min_gap: int) -> int:
+	var lo: int = maxi(0, parent_age - 40)
+	var hi: int = mini(17, parent_age - min_gap)
+	if hi < lo:
+		return -1
+	return w.rng.randi_range(lo, hi)
+
+
 static func make_household(w: LTWorld, family_bias: bool, immigrant: bool, settler: bool = false) -> Dictionary:
 	var hid: int = w.households.size()
 	var h: Dictionary = {"id": hid, "members": [], "lot": -1, "unit": -1, "tenure": "none", "rent": 0, "rent_late": 0, "mortgage": -1, "pantry": 3.0, "car": true, "moved_in": w.day, "last_grocery": "", "shop_habit": -1, "evicted_day": -1}
@@ -290,19 +302,17 @@ static func make_household(w: LTWorld, family_bias: bool, immigrant: bool, settl
 		if w.rng.randf() < p_kids:
 			kids = [1, 1, 1, 2, 2, 2, 3, 4][w.rng.randi_range(0, 7)]
 		for k in kids:
-			var ka: int = w.rng.randi_range(0, 17)
-			if wa - ka < 20:
-				ka = maxi(0, wa - w.rng.randi_range(20, 30))
-			make_child(w, hid, last_name, ka, a, b)
+			var ka: int = kid_age(w, wa, 20)
+			if ka >= 0:
+				make_child(w, hid, last_name, ka, a, b)
 	elif roll < 56:
 		var sex: String = "F" if w.rng.randf() < 0.78 else "M"
 		var pa: int = w.rng.randi_range(22, 55)
 		var p: Dictionary = make_adult(w, hid, last_name, sex, pa)
 		for k in w.rng.randi_range(1, 2):
-			var ka2: int = w.rng.randi_range(0, 17)
-			if pa - ka2 < 19:
-				ka2 = maxi(0, pa - w.rng.randi_range(19, 30))
-			make_child(w, hid, last_name, ka2, p, {})
+			var ka2: int = kid_age(w, pa, 19)
+			if ka2 >= 0:
+				make_child(w, hid, last_name, ka2, p, {})
 	elif roll < 72:
 		var sx: String = "F" if w.rng.randf() < 0.5 else "M"
 		make_adult(w, hid, last_name, sx, w.rng.randi_range(19, 64))

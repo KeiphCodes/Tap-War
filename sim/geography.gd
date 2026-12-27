@@ -74,13 +74,19 @@ static func _road(w: LTWorld, name: String, kind: String, i0: int, j0: int, i1: 
 	if kind == "alley":
 		st["width"] = "alley"
 		st["surface"] = "gravel"
+	if kind == "highway":
+		# a state highway, paved and kept up by the state
+		st["surface"] = "asphalt"
+		for sid in st["segments"]:
+			w.roads[int(sid)]["condition"] = 88.0
+			w.roads[int(sid)]["quality"] = 0.85
 	return st
 
 
 ## Prairie Hollow at real scale: a grid of 100 meter blocks with an alley down
 ## the middle of each, homes on the north side, Main Street through the middle
 ## lined with narrow storefront lots, civic land and a park, and farmland on the
-## south edge. The county road comes in from both ends of Main Street.
+## south edge. State Highway 12 comes in from both ends of Main Street.
 static func build(w: LTWorld) -> void:
 	_init_survey(w)
 	var bx: int = int(w.config.get("town_blocks_x", 4))
@@ -89,9 +95,9 @@ static func build(w: LTWorld) -> void:
 	var oy: int = (MAP_ROWS - by * BLOCK) / 2 / BLOCK * BLOCK
 	var main_row: int = by / 2
 	var jm: int = oy + main_row * BLOCK
-	# the county road, edge to edge along Main Street's line
-	_road(w, "County Road 12", "highway", 0, jm, ox, jm)
-	_road(w, "County Road 12", "highway", ox + bx * BLOCK, jm, MAP_COLS, jm)
+	# the highway, edge to edge along Main Street's line
+	_road(w, "Highway 12", "highway", 0, jm, ox, jm)
+	_road(w, "Highway 12", "highway", ox + bx * BLOCK, jm, MAP_COLS, jm)
 	w.config["exit_node"] = find_node(w, 0, jm)
 	w.config["exit_nodes"] = [find_node(w, 0, jm), find_node(w, MAP_COLS, jm)]
 	# streets east to west, avenues north to south, alleys through each block
@@ -110,6 +116,8 @@ static func build(w: LTWorld) -> void:
 	# the land around the town: forest, mountain and lakes from the map seed
 	LTTerrain.setup(w, int(w.config["map_seed"]), Rect2(float(ox) * GRID, float(oy) * GRID, float(bx * BLOCK) * GRID, float(by * BLOCK) * GRID))
 	for s in w.roads:
+		if str(w.streets[int(s["street"])]["kind"]) == "highway":
+			continue   # the state's road, kept up by the state
 		s["condition"] = w.rng.randf_range(45.0, 85.0)
 		s["quality"] = w.rng.randf_range(0.45, 0.7)
 	for sid in w.streets[street_ids[main_row]]["segments"]:
@@ -280,7 +288,7 @@ static func travel_minutes(w: LTWorld, from_lot: int, to_lot: int) -> float:
 	var extra: float = 0.0
 	if from_lot < 0 or to_lot < 0:
 		extra = float(w.config["next_town_minutes"]) * (1.5 if w.weather == "Snow" else 1.0)
-		# the nearest way out of town: any end of the county road
+		# the nearest way out of town: any end of the highway
 		var lot_id: int = to_lot if from_lot < 0 else from_lot
 		var a: int = lot_access_node(w, lot_id)
 		var best: float = 1e9
@@ -504,8 +512,17 @@ static func wear_roads(w: LTWorld) -> void:
 			continue
 		if str(w.streets[int(s["street"])]["kind"]) == "county":
 			continue   # the township grades its gravel roads
+		if str(w.streets[int(s["street"])]["kind"]) == "highway":
+			continue   # the state highway department keeps its own road up
+		# Pavement wears slowly while it is sound and faster once it cracks and
+		# water gets in. A well built town street (quality 0.7) with ordinary
+		# patching is still fair (55 of 100) after about 12 years and poor (30)
+		# after about 17; poor work (0.4) is fair after 3 to 4 years. Real local
+		# asphalt streets last about 15 to 25 years before they need rebuilding.
 		var q: float = float(s["quality"])
-		var rate: float = (0.02 + (1.0 - q) * (1.0 - q) * 0.22) * street_crew
+		var cond: float = float(s["condition"])
+		var per_year: float = (1.2 + (1.0 - q) * (1.0 - q) * 8.0) * (1.0 + (100.0 - cond) / 40.0)
+		var rate: float = per_year / 365.0 * street_crew
 		var sf: String = str(w.streets[int(s["street"])].get("surface", "asphalt"))
 		if sf != "asphalt":
 			rate *= float(LTProjects.SURFACES[sf]["wear"])
@@ -628,7 +645,7 @@ static func _best_site(w: LTWorld, zones: Array, near_lots: Array) -> int:
 
 
 # ================================================================ open land (found a town)
-## A founded town starts as open prairie: only the county road crosses it. The
+## A founded town starts as open prairie: only the highway crosses it. The
 ## player draws streets and alleys on the survey grid (each a contract that goes
 ## out to bid) and plots lots of any size beside them.
 
@@ -640,12 +657,14 @@ static func build_open(w: LTWorld) -> void:
 	w.config["open_land"] = true
 	w.config["districts"] = [{"name": "Founders' Plat", "rows": [0, MAP_ROWS]}]
 	var jm: int = MAP_ROWS / 2
-	_road(w, "County Road 12", "highway", 0, jm, MAP_COLS, jm)
+	_road(w, "Highway 12", "highway", 0, jm, MAP_COLS, jm)
 	w.config["exit_node"] = find_node(w, 0, jm)
 	w.config["exit_nodes"] = [find_node(w, 0, jm), find_node(w, MAP_COLS, jm)]
-	# keep the middle of the county road open prairie for the first streets
+	# keep the middle of the highway open prairie for the first streets
 	LTTerrain.setup(w, int(w.config["map_seed"]), Rect2(float(MAP_COLS) * GRID * 0.5 - 300.0, float(MAP_ROWS) * GRID * 0.5 - 180.0, 600.0, 360.0))
 	for s in w.roads:
+		if str(w.streets[int(s["street"])]["kind"]) == "highway":
+			continue
 		s["condition"] = 75.0
 		s["quality"] = 0.6
 
@@ -803,7 +822,7 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 		LTProjects._apply_spec(pr)
 	r["street"] = int(street["id"])
 	if not reaches_exit(w, node_id(w, ax, ay)):
-		r["warning"] = "This road does not reach the county road yet, so nobody can drive to its lots. Join it to %s." % nearest_road_name(w, Vector2(float(ax + bx), float(ay + by)) * GRID * 0.5, int(street["id"]))
+		r["warning"] = "This road does not reach the highway yet, so nobody can drive to its lots. Join it to %s." % nearest_road_name(w, Vector2(float(ax + bx), float(ay + by)) * GRID * 0.5, int(street["id"]))
 		r["message"] = str(r.get("message", "")) + " " + str(r["warning"])
 	return r
 
@@ -812,7 +831,7 @@ static func plan_road(w: LTWorld, a: int, b: int, draft: bool = false, kind: Str
 ## player which road to join.
 static func nearest_road_name(w: LTWorld, at: Vector2, skip_street: int = -1) -> String:
 	var best: float = 1e12
-	var name: String = "the county road"
+	var name: String = "the highway"
 	for sg in w.roads:
 		if bool(sg.get("removed", false)) or bool(sg.get("planned", false)) or int(sg["street"]) == skip_street:
 			continue

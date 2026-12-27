@@ -97,9 +97,9 @@ static func _plan(w: LTWorld) -> Dictionary:
 	return w.player["plan"]
 
 
-## The town grows a block at a time north (or south) of the county road along Main
+## The town grows a block at a time north (or south) of the highway along Main
 ## Street: a cross street every 100 meters, an alley down each block if the mayor
-## likes order, and lots along them, storefronts on the county road.
+## likes order, and lots along them, storefronts on the highway.
 static func _plan_town(w: LTWorld, t: Dictionary) -> void:
 	if not bool(w.config.get("open_land", false)):
 		return
@@ -154,7 +154,7 @@ static func _plan_town(w: LTWorld, t: Dictionary) -> void:
 		if bool(ra.get("ok", false)):
 			made.append(ra)
 	pl["blocks"] = k
-	# lots: storefronts on the county road in the first block, homes after
+	# lots: storefronts on the highway in the first block, homes after
 	var lot_w: float = 15.0 if float(t["greed"]) > 65.0 else (25.0 if float(t["kindness"]) > 60.0 or float(t["ambition"]) > 65.0 else 20.0)
 	var x_lo: float = float(i0b - width_blocks * 10) * 10.0
 	var x_hi: float = float(i0b + width_blocks * 10) * 10.0

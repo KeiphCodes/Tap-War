@@ -322,6 +322,13 @@ static func succession(w: LTWorld, f: Dictionary) -> void:
 	ensure(w, f)
 	var did: int = director_id(f)
 	var d: Dictionary = w.cit(did) if did >= 0 else {}
+	# a hired director who took another job (or opened a business) has left the
+	# post, even if they still live in town: the board has to notice and hire
+	if did >= 0 and w.is_present(d) and LTNonprofit.is_org(f) and not bool(f.get("director_unpaid", false)) and not LTLife.plays(w, d) and did != int(f["founder"]):
+		if not (str(d["job"]["kind"]) == "nonprofit" and int(d["job"]["employer"]) == int(f["id"])):
+			replace_director(w, f, "%s left the job" % w.full_name(d))
+			did = -1
+			d = {}
 	if did >= 0 and w.is_present(d) and not LTJustice.in_jail(w, d):
 		return
 	if did >= 0 and did == int(f["founder"]):
@@ -337,6 +344,7 @@ static func succession(w: LTWorld, f: Dictionary) -> void:
 		f["director"] = -1
 		if f["board"].has(ch) and w.rng.randf() < 0.1:
 			f["director"] = ch
+			f["director_unpaid"] = true
 			LTFoundations._log(w, f, "%s, the board chair, will run the charity unpaid until it can hire." % w.full_name(w.cit(ch)))
 			elect_officers(w, f, true)
 		return
@@ -365,6 +373,7 @@ static func succession(w: LTWorld, f: Dictionary) -> void:
 	f["ceo_salary"] = salary
 	f["ceo_pay_day"] = w.day
 	f["director"] = int(best["id"])
+	f["director_unpaid"] = false
 	LTPeople.set_job(w, best, "nonprofit", int(f["id"]), "executive director", salary / 260, "management")
 	elect_officers(w, f, true)
 	LTFoundations._log(w, f, "The board voted %d to %d to hire %s as executive director at %s a year." % [int(r["yes"]), int(r["no"]), w.full_name(best), LTMoney.fmt(salary)])

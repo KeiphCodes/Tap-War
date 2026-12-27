@@ -158,6 +158,8 @@ static func severe_storm(w: LTWorld) -> void:
 	for s in w.roads:
 		if bool(s.get("planned", false)) or bool(s.get("removed", false)):
 			continue
+		if str(w.streets[int(s["street"])]["kind"]) == "highway":
+			continue   # the state's crews fix their own road
 		if w.rng.randf() < 0.1:
 			s["condition"] = maxf(0.0, float(s["condition"]) - w.rng.randf_range(1.0, 4.0))
 	w.dist_cache.clear()

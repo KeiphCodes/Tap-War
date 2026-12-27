@@ -234,7 +234,7 @@ func new_town(p_seed: int, p_config: Dictionary = {}, p_mode: Dictionary = {}) -
 	ledger.tracked["city"] = {"in": {}, "out": {}}
 	city["outside_at_start"] = ledger.bal("outside")
 	if str(mode["start"]) == "founder":
-		chronicle_add("%s bought a stretch of prairie on the county road with %s to build a town on, and parked a camper on it. Population: 1." % [player["name"], LTMoney.fmt(int(mode["lottery"]))], "town", true, [])
+		chronicle_add("%s bought a stretch of prairie on the highway with %s to build a town on, and parked a camper on it. Population: 1." % [player["name"], LTMoney.fmt(int(mode["lottery"]))], "town", true, [])
 	else:
 		chronicle_add("The town of %s begins. %d people in %d households, and %s. Most adults with jobs drive to work outside town. There is no grocery, no school, and no clinic." % [city["name"], alive_count(), households.size(), "Mayor %s" % player["name"] if bool(mode.get("autonomous", false)) else "you, the mayor"], "town", true, [])
 
@@ -819,6 +819,15 @@ func from_save(data: Dictionary, _version: int) -> Error:
 	LTCalendar.apply(config["calendar"])
 	if not city.has("incorporated"):
 		city["incorporated"] = true
+	# the road through town was "County Road 12" before it became a state highway
+	for st in streets:
+		if str(st.get("kind", "")) == "highway" and str(st.get("name", "")) == "County Road 12":
+			st["name"] = "Highway 12"
+			# the state repaved it when it took the road over
+			st["surface"] = "asphalt"
+			for sid in st["segments"]:
+				roads[int(sid)]["condition"] = maxf(88.0, float(roads[int(sid)]["condition"]))
+				roads[int(sid)]["quality"] = maxf(0.85, float(roads[int(sid)]["quality"]))
 	dist_cache.clear()
 	debt_index_dirty = true
 	_path_cache.clear()
