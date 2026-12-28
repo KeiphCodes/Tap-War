@@ -390,10 +390,12 @@ static func _month_budget(w: LTWorld) -> void:
 		w.city["spend_12m"] = int(float(w.city["spend_12m"]) * 12.0 / float(n))
 	_service_month(w)
 	w.city["month"] = _blank_month()
-	# trust in the city drifts toward how life is going and how services feel
+	LTMemory.monthly(w)
+	# trust in the city moves toward what people remember and how life is going
 	for c in w.citizens:
 		if w.is_present(c) and w.age_years(c) >= 16:
-			var target: float = LTPeople.happiness(c) * 0.6 - LTGov.trust_penalty(w) + safety_level(w) * 0.2 + (10.0 if has_service(w, "school") else 0.0) + (6.0 if has_service(w, "clinic") else 0.0) + (4.0 if has_service(w, "city_hall") else 0.0)
+			# built from what they remember the city doing, not only their mood
+			var target: float = LTMemory.trust_target(w, c)
 			c["trust_city"] = float(c["trust_city"]) + (target - float(c["trust_city"])) * 0.08
 	report_shortfalls(w)
 	if w.ledger.bal("city") < LTMoney.dollars(10000.0):
@@ -1083,6 +1085,8 @@ static func respond_petition(w: LTWorld, pid: int, response: String, act: Dictio
 		var c: Dictionary = w.cit(int(sid))
 		if w.is_present(c):
 			c["trust_city"] = clampf(float(c["trust_city"]) + trust_delta, 0.0, 100.0)
+			if trust_delta > 0.0:
+				w.remember(c, "petition_granted", int(p["id"]), LTMemory.CITY["petition_granted"])
 			w.log_sim(c, "The mayor answered the petition \"%s\": %s" % [p["title"], news], false)
 	for aid in p["affected"]:
 		if not p["signers"].has(aid):

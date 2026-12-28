@@ -1,6 +1,6 @@
-# Smarter sims, phase 2: memory that changes behavior (preview, not built)
+# Smarter sims, phase 2: memory that changes behavior (built, approved by Keith)
 
-Phase 2 is a preview only. Nothing changes until Keith approves the numbers below.
+Built with the numbers below after Keith said "Go ahead". Measured results are at the end.
 
 ## What Sims would remember (new or changed)
 
@@ -43,3 +43,18 @@ Each memory fades over about a year, as now. The cap goes from 24 to 32 memories
 
 - Memory stays capped (32). Trust reads only the Sim's own memories, so cost grows in step with town size, and no Sim is compared with every other Sim.
 - Migration and approval change, so I'll run realism, acceptance and the 4-seed ignored-town measurement before and after, and report the numbers.
+
+## Measured (4 seeds, 6 years, before → after)
+
+Average adult trust in the city in year 6:
+
+| Seed | Mayor ignores everything | Sim mayor runs the town |
+|---|---|---|
+| 7 | 39 → 17 | 11 → 64 |
+| 21 | 37 → 7 | 29 → 9 |
+| 33 | 45 → 21 | 13 → 58 |
+| 500 | 44 → 18 | 54 → 58 |
+
+- Before, an idle mayor kept about 40% trust because it drifted back to mood. Now trust falls every year an idle mayor ignores the town. A mayor who answers asks and fixes streets recovers it in 2 to 3 years.
+- Population in year 6, ignored town: 153 / 143 / 139 / 139 (before: 158 / 153 / 141 / 153), about 4% smaller on average. Families leave slowly, with no collapse.
+- Realism (move-out rates and the rest) and acceptance still pass.

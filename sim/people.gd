@@ -1579,7 +1579,7 @@ static func _monthly_migration(w: LTWorld) -> void:
 		for m in adults:
 			push += (60.0 - happiness(m)) * 0.6
 			push += (40.0 - float(m["needs"]["money_security"])) * 0.4
-			push += maxf(0.0, 40.0 - float(m["trust_city"])) * 0.3
+			push += maxf(0.0, 45.0 - float(m["trust_city"])) * 0.5
 			if str(m["job"]["kind"]) == "none":
 				push += 8.0
 			if bool(m["homeless"]):

@@ -208,7 +208,7 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	var bills: int = maxi(LTMoney.dollars(800.0), LTPeople.monthly_bills(w, h))
 	var spare: int = w.cash(c) - bills * 3
 	var mine: bool = LTLife.plays(w, c)
-	if spare < LTMoney.dollars(300.0) or (float(t["kindness"]) < 45.0 and not mine):
+	if spare < LTMoney.dollars(300.0) or (float(t["kindness"]) < 45.0 and not mine and not LTMemory.owes_help(w, c)):
 		return
 	var best: Dictionary = {}
 	var best_need: float = 0.0
@@ -217,11 +217,14 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 		var o: Dictionary = w.cit(int(k))
 		if not w.is_present(o) or w.age_years(o) < 18 or int(o["household"]) == int(c["household"]):
 			continue
-		if float(r["affection"]) < 55.0:
+		var helped: bool = LTMemory.helped_me(w, c, int(k))
+		if float(r["affection"]) < (40.0 if helped else 55.0) or (float(t["kindness"]) < 45.0 and not mine and not helped):
 			continue
 		var oh: Dictionary = w.hh(int(o["household"]))
 		var short: float = float(LTPeople.monthly_bills(w, oh)) - float(w.household_cash(oh))
 		var need: float = short / 100.0 + LTFinance.debt_stress(w, o) * 400.0
+		if helped:
+			need *= 1.5   # they were there for us
 		if need > best_need:
 			best_need = need
 			best = o
@@ -233,6 +236,9 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	if mine:
 		# the player hears about it about as often as a caring Sim would
 		chance = 0.35 * (float(r2["affection"]) / 100.0) * (1.5 if family else 0.7)
+	var paying_back: bool = LTMemory.helped_me(w, c, int(best["id"]))
+	if paying_back and not mine:
+		chance = maxf(chance, 0.05) * 2.0
 	if w.rng.randf() >= chance:
 		return
 	var amount: int = mini(int(best_need * 100.0), int(float(spare) * (0.25 if family else 0.12)))
@@ -249,7 +255,7 @@ static func _help_someone(w: LTWorld, c: Dictionary) -> void:
 	_count(w, "helped_someone")
 	w.remember(best, "helped", int(c["id"]), 25.0)
 	var who: String = "%s %s" % [str(r2["kind"]).replace("_", " "), best["first_name"]] if family else w.full_name(best)
-	w.log_sim(c, "%s %s %s to get through the month. Reason: %s." % ["Gave" if gift else "Lent", who, LTMoney.fmt(amount), "family looks after family" if family else "a friend in trouble"], true)
+	w.log_sim(c, "%s %s %s to get through the month. Reason: %s." % ["Gave" if gift else "Lent", who, LTMoney.fmt(amount), "returning the help they once gave" if paying_back else ("family looks after family" if family else "a friend in trouble")], true)
 	w.log_sim(best, "%s %s from %s to get through the month%s." % ["Got" if gift else "Borrowed", LTMoney.fmt(amount), w.full_name(c), "" if gift else ", to pay back over two years"], true)
 
 

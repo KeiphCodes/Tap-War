@@ -1592,6 +1592,9 @@ static func best_local_opening(w: LTWorld, c: Dictionary) -> Dictionary:
 	for b in w.businesses:
 		if str(b["status"]) != "open" or b["staff"].size() >= int(b["target_staff"]) or b["owners"].has(int(c["id"])):
 			continue
+		# most people do not go back to a boss who let them go
+		if not LTLife.plays(w, c) and LTMemory.let_go_by(w, c, int(b["id"])):
+			continue
 		var cfg: Dictionary = tcfg(str(b["type"]))
 		var v: float = float(b["wage"]) / 100.0 + float(c["skills"][str(cfg["skill"])]) * 0.3 + (float(b["reputation"]) - 50.0) * 0.2
 		if v > best_v:

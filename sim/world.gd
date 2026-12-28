@@ -609,7 +609,7 @@ func log_biz(b: Dictionary, text: String) -> void:
 func remember(c: Dictionary, kind: String, about: int, weight: float) -> void:
 	var mem: Array = c["memory"]
 	mem.append({"day": day, "kind": kind, "about": about, "weight": weight})
-	if mem.size() > 24:
+	if mem.size() > 32:
 		var weakest: int = 0
 		for i in mem.size():
 			if absf(float(mem[i]["weight"])) < absf(float(mem[weakest]["weight"])):

@@ -61,6 +61,7 @@ func _init() -> void:
 	_promised_asks()
 	_mayor_minds_the_money()
 	_free_time()
+	_memory_matters()
 	_street_lifespans()
 	_board_governs()
 	_growth_blocked()
@@ -2369,6 +2370,15 @@ func _ignored_asks() -> void:
 				t += float(c["trust_city"])
 				n += 1
 		return t / float(maxi(1, n))
+	# a lapse is remembered, so it is felt in what trust moves toward for a year
+	var target: Callable = func() -> float:
+		var t: float = 0.0
+		var n: int = 0
+		for c in w.citizens:
+			if w.is_present(c) and w.age_years(c) >= 18:
+				t += LTMemory.trust_target(w, c)
+				n += 1
+		return t / float(maxi(1, n))
 	var pull0: float = LTPeople.town_pull(w)
 	var t0: float = trust.call()
 	LTPlan._ignored(w)
@@ -2383,9 +2393,10 @@ func _ignored_asks() -> void:
 	var answered_free: bool = is_equal_approx(trust.call(), t1)
 	a.erase("answered_day")
 	a["day"] = w.day - 370
+	var g1: float = target.call()
 	LTPlan._ignored(w)
 	var lapsed: bool = str(a["status"]) == "lapsed"
-	var t2: float = trust.call()
+	var t2: float = target.call()
 	var told: bool = false
 	for c in w.chronicle.slice(-5):
 		if str(c["text"]).contains("does not listen"):
@@ -2396,8 +2407,8 @@ func _ignored_asks() -> void:
 		if str(x["id"]) == str(a["id"]):
 			reopened = true
 	var pen: float = LTPlan.ignored_penalty(w)
-	var ok: bool = fresh_same and t1 < t0 and pull1 < pull0 and answered_free and lapsed and t2 < t1 - 2.0 and told and not reopened and pen >= 3.0
-	_check("Ignored asks cost trust and appeal, then lapse", ok, "ask %s; trust %.1f, after 3 months unanswered %.1f, after a year %.1f (lapsed %s, news %s, asked again at once %s); pull %.1f to %.1f; answered asks cost nothing %s; appeal penalty now %.0f" % [a["id"], t0, t1, t2, lapsed, told, reopened, pull0, pull1, answered_free, pen], w)
+	var ok: bool = fresh_same and t1 < t0 and pull1 < pull0 and answered_free and lapsed and t2 < g1 - 12.0 and told and not reopened and pen >= 3.0
+	_check("Ignored asks cost trust and appeal, then lapse", ok, "ask %s; trust %.1f, after 3 months unanswered %.1f; trust target %.1f -> %.1f when it lapses after a year (lapsed %s, news %s, asked again at once %s); pull %.1f to %.1f; answered asks cost nothing %s; appeal penalty now %.0f" % [a["id"], t0, t1, g1, t2, lapsed, told, reopened, pull0, pull1, answered_free, pen], w)
 
 
 func _renamed_saves() -> void:
@@ -2451,6 +2462,15 @@ func _promised_asks() -> void:
 				t += float(c["trust_city"])
 				n += 1
 		return t / float(maxi(1, n))
+	# a lapse is remembered, so it is felt in what trust moves toward for a year
+	var target: Callable = func() -> float:
+		var t: float = 0.0
+		var n: int = 0
+		for c in w.citizens:
+			if w.is_present(c) and w.age_years(c) >= 18:
+				t += LTMemory.trust_target(w, c)
+				n += 1
+		return t / float(maxi(1, n))
 	a["day"] = w.day - 150
 	var r: Dictionary = w.apply_action({"kind": "defer_ask", "ask": str(a["id"])})
 	var again: Dictionary = w.apply_action({"kind": "defer_ask", "ask": str(a["id"])})
@@ -2459,14 +2479,16 @@ func _promised_asks() -> void:
 	var patient: bool = is_equal_approx(trust.call(), t0) and str(a["status"]) == "open"
 	var pen: float = LTPlan.ignored_penalty(w)
 	a["deferred_day"] = w.day - 370
+	var g0: float = target.call()
 	LTPlan._ignored(w)
-	var t1: float = trust.call()
-	var broken: bool = str(a["status"]) == "lapsed" and t0 - t1 >= 5.0
+	var g1: float = target.call()
+	# a broken promise is remembered harder than an ask left in silence (-25 against -18)
+	var broken: bool = str(a["status"]) == "lapsed" and g0 - g1 >= 18.0
 	var told: bool = false
 	for c in w.chronicle.slice(-4):
 		if str(c["text"]).contains("word is no good"):
 			told = true
-	_check("Asks promised for next year: a year's patience, then a broken promise costs more", bool(r["ok"]) and not bool(again["ok"]) and patient and pen < 4.0 and broken and told, "promise %s, twice refused %s; no trust lost inside the year %s, appeal cost %.1f (silence costs 4); a year on: lapsed %s, trust %.1f -> %.1f, news %s" % [str(r["ok"]), str(not bool(again["ok"])), str(patient), pen, str(str(a["status"]) == "lapsed"), t0, t1, str(told)], w)
+	_check("Asks promised for next year: a year's patience, then a broken promise costs more", bool(r["ok"]) and not bool(again["ok"]) and patient and pen < 4.0 and broken and told, "promise %s, twice refused %s; no trust lost inside the year %s, appeal cost %.1f (silence costs 4); a year on: lapsed %s, trust target %.1f -> %.1f, news %s" % [str(r["ok"]), str(not bool(again["ok"])), str(patient), pen, str(str(a["status"]) == "lapsed"), g0, g1, str(told)], w)
 
 
 func _mayor_minds_the_money() -> void:
@@ -2573,6 +2595,54 @@ func _free_time() -> void:
 	var ok: bool = visit_ok and out_ok and rest_ok and quiet_ok and chose == adults and kinds.size() >= 3 and same
 	_check("Free time: needs drive the day (lonely Sims see a friend, bored ones go out, tired ones rest), the same seed picks the same", ok,
 		"lonely: %s; bored: %s; tired: %s; nothing pressing: %s; %d of %d chose today, %d kinds; replay same %s" % [lonely["why"], bored["why"], "ok" if rest_ok else "no", me["free"]["why"], chose, adults, kinds.size(), str(same)], w)
+
+
+func _memory_matters() -> void:
+	# what Sims remember changes what they do: trust comes from the city's deeds
+	# and stays down for a year, a fired worker skips the boss who let them go,
+	# and a Sim helps back the one who helped them
+	var w: LTWorld = _town(20)
+	var a: Dictionary = _adult(w, func(c): return w.age_years(c) >= 25 and w.age_years(c) <= 60)
+	var b: Dictionary = {}
+	for c in w.citizens:
+		if w.is_present(c) and int(c["id"]) != int(a["id"]) and w.age_years(c) >= 25 and int(c["household"]) != int(a["household"]):
+			b = c
+			break
+	a["memory"].clear()
+	b["memory"].clear()
+	var t0: float = LTMemory.trust_target(w, a)
+	w.remember(a, "promise_broken", -1, LTMemory.CITY["promise_broken"])
+	w.remember(a, "ask_ignored", -1, LTMemory.CITY["ask_ignored"])
+	var t1: float = LTMemory.trust_target(w, a)
+	w.day += 180
+	var t_half: float = LTMemory.trust_target(w, a)
+	w.day += 400
+	var t_gone: float = LTMemory.trust_target(w, a)
+	w.day -= 580
+	var lower: bool = t1 < t0 - 35.0 and t_half < t0 - 20.0 and t_gone > t1 + 25.0
+	# a grant raises it
+	b["memory"].clear()
+	var g0: float = LTMemory.trust_target(w, b)
+	w.remember(b, "petition_granted", 1, LTMemory.CITY["petition_granted"])
+	var granted: bool = LTMemory.trust_target(w, b) > g0 + 10.0
+	# the boss who let them go
+	var biz: Dictionary = {}
+	for bz in w.businesses:
+		if str(bz["status"]) == "open" and str(bz["type"]) != "landlord":
+			biz = bz
+			break
+	var skip: bool = true
+	if not biz.is_empty():
+		biz["target_staff"] = biz["staff"].size() + 1
+		w.remember(a, "fired", int(biz["id"]), -25.0)
+		var after: Dictionary = LTEconomy.best_local_opening(w, a)
+		skip = int(after.get("id", -1)) != int(biz["id"]) or str(after.get("employer_kind", "")) != "business"
+	# helping back: b helped a once; now b is short and a is not especially kind
+	w.remember(a, "helped", int(b["id"]), 25.0)
+	var owes: bool = LTMemory.owes_help(w, a) and LTMemory.helped_me(w, a, int(b["id"])) and not LTMemory.helped_me(w, b, int(a["id"]))
+	var ok: bool = lower and granted and skip and owes
+	_check("Memory: trust comes from the city's deeds and lasts a year, fired workers skip that boss, Sims help back", ok,
+		"trust target %.0f -> %.0f after a broken promise and an ignored ask, %.0f half a year on, %.0f after it fades; a granted petition raises it %s; skips the boss who let them go %s; owes help %s" % [t0, t1, t_half, t_gone, str(granted), str(skip), str(owes)], w)
 
 
 func _street_lifespans() -> void:

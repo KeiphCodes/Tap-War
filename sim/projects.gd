@@ -891,6 +891,8 @@ static func _finish(w: LTWorld, p: Dictionary) -> void:
 		p["condition_at_finish"] = LTGeography.street_condition(w, int(p["street"]))
 		p["expected_repair_days"] = expected_days_to_repair(w, int(p["street"]))
 		_event(w, p, "At this quality the street should need repair again in about %d days." % int(p["expected_repair_days"]))
+		if not bool(p.get("private", false)):
+			LTMemory.street_fixed(w, int(p["street"]))
 	elif ptype == "remodel":
 		LTHomes.finish_remodel(w, p, w.lot(int(p["lot"])))
 	elif ptype == "expansion":

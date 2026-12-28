@@ -528,19 +528,18 @@ static func _ignored(w: LTWorld) -> void:
 				continue
 			a["status"] = "lapsed"
 			a["lapsed_day"] = w.day
-			hit = 6.0
 			w.chronicle_add("A year after the mayor promised %s for next year, nothing has happened. People say the mayor's word is no good." % str(a["title"]).to_lower(), "city", true, [])
-			for c in w.citizens:
-				if w.is_present(c) and w.age_years(c) >= 18:
-					c["trust_city"] = clampf(float(c["trust_city"]) - hit, 0.0, 100.0)
+			# remembered for about a year, so it weighs on trust that long
+			LTMemory.town_remembers(w, "promise_broken", -1, "Remembers that the mayor promised %s and did not deliver." % str(a["title"]).to_lower())
 			continue
 		if age < IGNORED_DAYS:
 			continue
 		if age >= LAPSE_DAYS:
 			a["status"] = "lapsed"
 			a["lapsed_day"] = w.day
-			hit = 4.0
 			w.chronicle_add("People have stopped asking the mayor for %s. At the cafe they say the mayor does not listen. (%s)" % [str(a["title"]).to_lower(), a["why"]], "city", true, [])
+			LTMemory.town_remembers(w, "ask_ignored", -1, "Remembers that the mayor never answered the town's ask for %s." % str(a["title"]).to_lower())
+			continue
 		elif age < IGNORED_DAYS + 31:
 			w.chronicle_add("Three months on, the town's ask for %s has no answer from the mayor. People are starting to notice." % str(a["title"]).to_lower(), "city", true, [])
 		for c in w.citizens:
