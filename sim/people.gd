@@ -570,6 +570,8 @@ static func morning(w: LTWorld, part: int = 0, parts: int = 1) -> void:
 			_work_day(w, c)
 		if LTJustice.in_jail(w, c):
 			continue
+		if age >= 13:
+			LTFreeTime.pick(w, c)
 		if (age >= 16 or LTLife.plays(w, c)) and (int(c["id"]) % 7 == w.day % 7 or bool(c.get("trigger", false))):
 			c["trigger"] = false
 			decide_weekly(w, c, age)
@@ -816,9 +818,14 @@ static func evening(w: LTWorld, part: int = 0, parts: int = 1) -> void:
 			if members.size() > 1:
 				n["social"] = float(n["social"]) + 4.0
 			var weekend: bool = LTCalendar.is_weekend(w.day)
-			n["fun"] = float(n["fun"]) + 4.0 + (8.0 if weekend else 0.0) + float(m["traits"]["sociability"]) / 50.0
-			if weekend and m["rel"].size() > 1:
-				n["social"] = float(n["social"]) + 6.0 + float(m["traits"]["sociability"]) / 25.0
+			n["fun"] = float(n["fun"]) + 4.0 + float(m["traits"]["sociability"]) / 50.0
+			if w.age_years(m) >= 13:
+				# what they chose to do with their free time today gives back the rest
+				LTFreeTime.apply(w, m)
+			else:
+				n["fun"] = float(n["fun"]) + (8.0 if weekend else 0.0)
+				if weekend and m["rel"].size() > 1:
+					n["social"] = float(n["social"]) + 6.0 + float(m["traits"]["sociability"]) / 25.0
 			var months_cover: float = float(cash_total) / maxf(float(bills), 1.0)
 			var target: float = clampf(25.0 + months_cover * 22.0, 0.0, 100.0)
 			if str(m["job"]["kind"]) != "none" or bool(m["retired"]):

@@ -2299,6 +2299,10 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 		var od: Dictionary = _outdoor_plan(c, hour)
 		if not od.is_empty():
 			return od
+	if (weekend or bool(c["retired"]) or kind == "none") and age >= 13:
+		var fp: Dictionary = _free_plan(c, hour, home, home_p, 14.5 + j, 18.0 + j)
+		if not fp.is_empty():
+			return fp
 	if weekend or int(c["sick_days"]) > 0 or (age < 5) or bool(c["retired"]) or kind == "none":
 		# an afternoon walk to the shops and back, otherwise around home
 		if age >= 5 and int(c["sick_days"]) == 0:
@@ -2325,6 +2329,10 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 	var d_out: float = _trip_hours(home_p, far, home, far_lot, by_car)
 	var going: String = "driving" if by_car else "walking"
 	var where: String = "work out of town" if outside and age >= 18 else ("school in the next town" if outside else work_name)
+	if hour >= back + d_out + 0.5 and age >= 13:
+		var fp2: Dictionary = _free_plan(c, hour, home, home_p, back + d_out + 0.5, 21.0)
+		if not fp2.is_empty():
+			return fp2
 	if hour < leave or hour >= back + d_out:
 		return _at_home(c, home, home_p, hour, hour > 6.5 and hour < 21.5)
 	if hour < leave + d_out:
@@ -2336,6 +2344,41 @@ func sim_plan(c: Dictionary, hour: float) -> Dictionary:
 	if outwork != "":
 		return _at_outdoor_work(int(c["id"]), dest, hour, outwork, span, work_name)
 	return _at_work(c, dest, hour, where)
+
+
+## Where today's free time takes the Sim between t0 and t1: what it chose that
+## morning (LTFreeTime), walked there and back. Empty when it stays around home.
+func _free_plan(c: Dictionary, hour: float, home: int, home_p: Vector3, t0: float, t1: float) -> Dictionary:
+	var fr: Dictionary = c.get("free", {})
+	if fr.is_empty() or int(fr.get("day", -1)) != w.day or hour < t0:
+		return {}
+	var what: String = str(fr["do"])
+	if what == "rest":
+		return {"pos": home_p, "visible": false, "car": false, "moving": false, "doing": "resting at home"} if hour < t1 else {}
+	var lot: int = int(fr.get("lot", -1))
+	if not ["visit", "out", "volunteer"].has(what) or lot < 0 or lot >= w.lots.size():
+		return {}
+	var cid: int = int(c["id"])
+	var place: String = str(fr["place"])
+	var spot: String = str(fr.get("spot", ""))
+	var kx: Transform3D = kit_xform(lot)
+	var dest: Vector3 = lot_center(lot) + Vector3(sin(float(cid)) * 4.0, 0, cos(float(cid)) * 4.0) if spot == "park" else kx * Vector3(-2.0 + float(cid % 5), 0, 5.0)
+	var d: float = _trip_hours(home_p, dest, home, lot, false)
+	if hour >= t1 + d:
+		return {}
+	var label: String = ("visiting %s" % place) if what == "visit" else ("volunteering at %s" % place) if what == "volunteer" else ("relaxing in %s" % place) if spot == "park" else ("at %s" % place)
+	if hour < t0 + d:
+		return _doing(_between(home_p, dest, (hour - t0) / d, false, home, lot), "walking to %s" % place)
+	if hour >= t1:
+		return _doing(_between(dest, home_p, (hour - t1) / d, false, lot, home), "walking home from %s" % place)
+	if spot == "park":
+		var pk: Dictionary = _potter(c, dest, hour, true)
+		pk["doing"] = label
+		return pk
+	if what == "visit" and str(w.lot(lot).get("use", "")) == "house" and _season != "Winter" and not ["Rain", "Storm", "Snow"].has(str(w.weather)):
+		# a nice evening: out on the friend's lawn chairs
+		return {"pos": kx * (_chair(w.lot(lot), 1) + Vector3(0, 0, 0.1)), "visible": true, "car": false, "moving": false, "pose": "sit", "face": lot_rot(w.lot(lot)), "doing": label}
+	return {"pos": dest, "visible": false, "car": false, "moving": false, "doing": label}
 
 
 ## How long a trip takes in game hours: by distance and by foot or car, and in
@@ -2381,17 +2424,19 @@ var _shores: Dictionary = {}
 var _trail_pts: Array = []
 
 
-## Free time outdoors, in two hour stretches: fishing from the lake shore, hiking
-## the trail up the mountain and back down, or in season, hunting at the forest edge.
+## Free time outdoors on a day off, when the Sim chose its hobby: fishing from the
+## lake shore, hiking the trail up the mountain and back down, or in season,
+## hunting at the forest edge.
 func _outdoor_plan(c: Dictionary, hour: float) -> Dictionary:
 	var tt: Dictionary = LTTerrain.t(w)
 	if tt.is_empty() or hour < 9.0 or hour > 17.0:
 		return {}
 	var cid: int = int(c["id"])
-	var block: int = int(hour / 2.0)
-	if _hash01(cid, block + w.day * 13, 21) > 0.45:
+	# the Sim chose its hobby for today's free time (LTFreeTime); no dice here
+	var fr: Dictionary = c.get("free", {})
+	if int(fr.get("day", -1)) != w.day or str(fr.get("do", "")) != "out":
 		return {}
-	match LTChoices.hobby_of(c):
+	match str(fr.get("spot", "")):
 		"fishing":
 			if tt["lakes"].is_empty():
 				return {}

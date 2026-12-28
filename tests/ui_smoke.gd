@@ -95,6 +95,27 @@ func _init() -> void:
 		hud.inspect("proj", int(p["id"]))
 	for d in w.debts.slice(0, 30):
 		hud.inspect("debt", int(d["id"]))
+	# the 3D view shows the free time a Sim chose, not a dice roll
+	var vc: Dictionary = {}
+	var vlot: int = -1
+	for c in w.citizens:
+		if w.is_present(c) and w.age_years(c) >= 25 and int(w.hh(int(c["household"]))["lot"]) >= 0:
+			vc = c.duplicate(true)
+			break
+	for l in w.lots:
+		if str(l["use"]) == "house" and int(l["id"]) != int(w.hh(int(vc["household"]))["lot"]):
+			vlot = int(l["id"])
+			break
+	var free_seen: String = ""
+	if not vc.is_empty() and vlot >= 0:
+		vc["retired"] = true
+		vc["sick_days"] = 0
+		vc["free"] = {"day": w.day, "do": "visit", "with": -1, "lot": vlot, "place": "Earl Test", "spot": "", "why": "Feeling lonely, going to see Earl this afternoon."}
+		free_seen = str(main.view.sim_plan(vc, 16.6).get("doing", ""))
+	print("free time in view: ", free_seen)
+	if not (free_seen.contains("Earl Test")):
+		fails += 1
+		push_error("the 3D view did not show the Sim's free time choice")
 	main.focus_sim(0)
 	main.focus_lot(w.lots.size() - 1)
 	hud.show_interrupt(w.chronicle.slice(maxi(0, w.chronicle.size() - 3)))

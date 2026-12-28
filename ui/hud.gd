@@ -3883,6 +3883,9 @@ func _sim_text(id: int) -> String:
 	elif str(job["kind"]) == "none":
 		jt += ", looking for %d days" % int(c["days_unemployed"])
 	t += "Work: %s.\n" % jt
+	var ft: String = LTFreeTime.line(ww, c) if bool(c["alive"]) and not bool(c["left_town"]) else ""
+	if ft != "":
+		t += "Today: %s\n" % ft
 	var doing: Array = []
 	if not c.get("side_job", {}).is_empty():
 		doing.append("extra work: %s until %s" % [c["side_job"].get("what", "extra shifts"), LTCalendar.short(int(c["side_job"]["until"]))])

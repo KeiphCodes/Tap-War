@@ -60,6 +60,7 @@ func _init() -> void:
 	_ignored_asks()
 	_promised_asks()
 	_mayor_minds_the_money()
+	_free_time()
 	_street_lifespans()
 	_board_governs()
 	_growth_blocked()
@@ -2508,6 +2509,70 @@ func _mayor_minds_the_money() -> void:
 	var moves_when_paid: bool = not is_equal_approx(float(laws["property_tax"]), tax0) or not is_equal_approx(float(laws["school_funding"]), school0)
 	p["payment_late"] = true
 	_check("The Sim mayor counts what it owes, takes one big job at a time, and holds taxes while a payment is late", bool(r.get("ok", false)) and counts and one_at_a_time and held and moves_when_paid and LTMayorAI.contracts_late(w), "once paid up the budget moves %s; owed on contracts %s, spare %s of %s in the bank; one big job blocks another %s; late %s; tax %.4f -> %.4f, school funding %.1f -> %.1f" % [str(moves_when_paid), LTMoney.fmt(owed), LTMoney.fmt(spare), LTMoney.fmt(bal), str(one_at_a_time), str(LTMayorAI.contracts_late(w)), tax0, float(laws["property_tax"]), school0, float(laws["school_funding"])], w)
+
+
+func _free_time() -> void:
+	# needs drive the day: a lonely Sim goes to see a friend, a bored one goes out,
+	# a worn out one rests, one who wants to feel useful helps out; the evening
+	# gives back what the choice gave, and the same seed picks the same way
+	var w: LTWorld = _town(30)
+	var me: Dictionary = {}
+	var pal: Dictionary = {}
+	for c in w.citizens:
+		if not w.is_present(c) or w.age_years(c) < 25 or w.age_years(c) > 60:
+			continue
+		for kk in c["rel"]:
+			var o: Dictionary = w.cit(int(kk))
+			if not o.is_empty() and w.is_present(o) and w.age_years(o) >= 18 and int(o["household"]) != int(c["household"]) and int(w.hh(int(o["household"]))["lot"]) >= 0 and str(c["rel"][kk].get("kind", "")) != "spouse":
+				me = c
+				pal = o
+				break
+		if not me.is_empty():
+			break
+	var n: Dictionary = me["needs"]
+	for k in n:
+		n[k] = 95.0
+	me["rel"][int(pal["id"])]["affection"] = 90.0
+	n["social"] = 20.0
+	LTFreeTime.pick(w, me)
+	var lonely: Dictionary = me["free"].duplicate()
+	var aff0: float = float(me["rel"][int(pal["id"])]["affection"])
+	var s0: float = float(n["social"])
+	LTFreeTime.apply(w, me)
+	var visit_ok: bool = str(lonely["do"]) == "visit" and int(lonely["with"]) == int(pal["id"]) and str(lonely["why"]).begins_with("Feeling lonely, going to see " + str(pal["first_name"])) and float(n["social"]) > s0 and float(me["rel"][int(pal["id"])]["affection"]) > aff0
+	n["social"] = 95.0
+	n["fun"] = 15.0
+	LTFreeTime.pick(w, me)
+	var bored: Dictionary = me["free"].duplicate()
+	var out_ok: bool = str(bored["do"]) == "out" or (str(bored["do"]) == "home" and str(bored["why"]).contains("weather"))
+	n["fun"] = 95.0
+	n["energy"] = 10.0
+	LTFreeTime.pick(w, me)
+	var rest_ok: bool = str(me["free"]["do"]) == "rest" and str(me["free"]["why"]).begins_with("Worn out")
+	n["energy"] = 95.0
+	LTFreeTime.pick(w, me)
+	var quiet_ok: bool = ["home", "family"].has(str(me["free"]["do"]))
+	# in a running town most adults chose something for today, and choices vary
+	var kinds: Dictionary = {}
+	var chose: int = 0
+	var adults: int = 0
+	w.run_days(1)
+	for c in w.citizens:
+		if w.is_present(c) and w.age_years(c) >= 13 and not LTJustice.in_jail(w, c):
+			adults += 1
+			if not LTFreeTime.line(w, c).is_empty():
+				chose += 1
+				kinds[str(c["free"]["do"])] = 1
+	# the same seed picks the same way
+	var wa: LTWorld = _town(12)
+	var wb: LTWorld = _town(12)
+	var same: bool = true
+	for i in wa.citizens.size():
+		if str(wa.citizens[i].get("free", {}).get("why", "")) != str(wb.citizens[i].get("free", {}).get("why", "")):
+			same = false
+	var ok: bool = visit_ok and out_ok and rest_ok and quiet_ok and chose == adults and kinds.size() >= 3 and same
+	_check("Free time: needs drive the day (lonely Sims see a friend, bored ones go out, tired ones rest), the same seed picks the same", ok,
+		"lonely: %s; bored: %s; tired: %s; nothing pressing: %s; %d of %d chose today, %d kinds; replay same %s" % [lonely["why"], bored["why"], "ok" if rest_ok else "no", me["free"]["why"], chose, adults, kinds.size(), str(same)], w)
 
 
 func _street_lifespans() -> void:

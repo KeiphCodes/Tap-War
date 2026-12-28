@@ -1,5 +1,5 @@
 NOUSOPOLIS SCENARIO CHECKS
-Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
+Generated 2026-12-28T00:44:59 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Elsie Thomas was charged with burglary. Case status: convicted. Sentence: fined $1,000, 78 days in the county jail. Job before: line cook, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 78 days in the county jail.
@@ -8,22 +8,22 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   Elsie Thomas and Gary Thomas divorced. Child support: $848 a month, owed by Gary Thomas, status after the payer's bankruptcy: 60 days late.
 
 [PASS] Addiction: a heavy habit costs money and health until the Sim chooses treatment, which lowers it
-  Elsie Thomas started with a drinking level of 75. After 120 days: level 3, went to treatment: true, cash $10,235 to $17,384.
+  Elsie Thomas started with a drinking level of 75. After 120 days: level 38, went to treatment: true, cash $10,235 to $14,851.
 
 [PASS] Pregnancy: about nine months, prenatal visits, a birth, and maternity leave
   Tina Garcia was due Oct 6, Y1. Children 0 to 1. On leave until Nov 17, Y1.
 
 [PASS] A Sim run clinic captures doctor visits that used to leave town
-  Thomas Family Clinic opened. Revenue so far $6,088. Medical spending kept in town recently: $2,927.
+  Thomas Family Clinic opened. Revenue so far $6,629. Medical spending kept in town recently: $3,179.
 
 [PASS] Supply chain: farm grain to the mill, flour to the bakery, bread to the grocery, all paid through the ledger
-  Farm Thomas Gardens revenue $3,202. Mill Gonzalez Grain and Feed revenue $694. Bakery Moore Bakery revenue $4,304. Grocery Williams Foods supplier: Thomas Gardens and Valley Wholesale.
+  Farm Thomas Gardens revenue $2,914. Mill Gonzalez Grain and Feed revenue $656. Bakery Moore Bakery revenue $4,166. Grocery Williams Foods supplier: Thomas Gardens and Valley Wholesale.
 
 [PASS] A chartered local bank lends to townspeople and the interest stays in town
   Thomas Savings Bank lent $1,257 to June Williams. Creditor on the record: Thomas Savings Bank. Paid back so far: $59.
 
 [PASS] Plotting land: the mayor lays a new street and an alley at the edge of town, contractors build them, and new lots on them reach the rest of town
-  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 7.4 minutes. The new street is done, condition 82.
+  "Build Prairie Street (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. "Build Alley 1 (100 m)" is drawn and out to bid until Jan 24, Y1. Award it on the Projects tab. Plotted 4 residential lots. Tap one to set its price and details. Lots 80 to 84. Travel from lot 0 to a new lot: 9.5 minutes. The new street is done, condition 83.
 
 [PASS] City bonds, bus service and the new laws all work, and a small town cannot charter a bank
   Bonds: Sold $100,000 in bonds at 3.8%. $595 a month for 20 years. Bus: riders paid $555 in fares. Health code: Passed. Food shops, bars, clinics, child care and the motel. Inspectors visit mo Bank charter for 61 people: The state will not charter a bank for a town under 120 people. The town has 61.
@@ -35,10 +35,10 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   Great Plains Meatpacking failed. 3 town Sims worked there and all are now looking for work.
 
 [PASS] Storms: ordinary thunderstorms only damage run down or cheap buildings, severe storms hit those far harder, owners and insurers pay real repair bills
-  Twenty ordinary thunderstorms: average loss 2.7 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 19.8 on weak, 3.2 on sound. Repairs paid: $115,338. Insurance claims: 27.
+  Twenty ordinary thunderstorms: average loss 2.7 condition points on weak buildings, 0.0 on sound ones. Four severe storms: 19.8 on weak, 3.2 on sound. Repairs paid: $115,352. Insurance claims: 27.
 
 [PASS] Saves carry every new system (cases, region, spend book, pregnancies, addictions) and continue identically
-  Hashes after 100 more days: 1284040109 and 1284040109.
+  Hashes after 100 more days: 3955596216 and 3955596216.
 
 [PASS] Every business type opens, runs for two months, and keeps the ledger balanced
   Opened: grocery, cafe, general_store, farm, construction, clinic, pharmacy, private_school, repair_shop, factory, warehouse, trucking, hotel, bar, childcare, funeral_home, law_office, real_estate, mill, bakery, newspaper, bank, outfitter, marina, campground, guide_service, sawmill, quarry, gold_mine. Could not open: none. Still open after 60 days: 29.
@@ -47,7 +47,7 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   Started with 1 resident, $1,000,000, no lots, and 1 road. Drew Main Street and Elm Street. Plotted 26 lots. Mayor's house on lot 25. Incorporated on day 292. Residents after two years: 57. Election: Sam Carter won the town's first election with 100% of the vote against Tina Clark. Milestones: ["paved", "first_settler", "incorporated", "home", "balanced", "pop_50", "first_business"]
 
 [PASS] Real calendar: day one is today's date, and the date to match is found exactly
-  Day one reads 12-27. The game day for today is 1. Forty days later it reads month 2 of 2027.
+  Day one reads 12-28. The game day for today is 1. Forty days later it reads month 2 of 2027.
 
 [PASS] Contracts and lot details: drawn roads are drafts until the mayor presses Go live; the mayor sets surface, width, sidewalks, lights, deadline and budget, and lot price and hold, and each one changes the outcome
   Draft stayed private for 19 days: true. After Go live: "Build Main Street (60 m)" is live. Contractors have until Feb 2, Y1 to bid., 3 bids. Fair price for 6 blocks: standard $74,000, concrete avenue with sidewalks and lights $172,419, gravel lane $29,600. Built: concrete avenue quality 63, 0.1 minutes a block; gravel lane quality 25, 0.1 minutes a block. Deadline 30 days: bids promised [20, 23, 24] days. Changing terms after bids: Contract updated: Two lane street, asphalt. Budget ceiling $107,300. The bids were for the old terms, so they were set aside and the contract is a draft again. Press Go live to send it back out to bid. Signed contract: The contract is signed. Its terms can no longer change. Lots: held lot kept by the city: true, half price lot sold: true.
@@ -65,7 +65,7 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   Without their own rooms or equipment: []. Balanced cafe serves 165 a day; one with seats crammed in serves 125 (60 seats, but the kitchen only keeps up with about 125 customers a day).
 
 [PASS] Town government: an elected board votes on laws and appointments, two terms and out, and ruling by decree costs the town's trust
-  Board of 3. School funding vote: Passed. 9 students. Their education grows faster each school day. The effect shows up years from now when they are adult Appointment: Mayor Sam Carter appointed Clara Peterson as finance officer. The finance officer keeps the city's b After two terms: John Lewis took over from Sam Carter. Decree: approval 62 to 47.
+  Board of 3. School funding vote: Passed. 9 students. Their education grows faster each school day. The effect shows up years from now when they are adult Appointment: Mayor Sam Carter appointed Clara Peterson as finance officer. The finance officer keeps the city's b After two terms: John Lewis took over from Sam Carter. Decree: approval 63 to 48.
 
 [PASS] Map landmarks: each map seed has farms and a country church, an elevator if it has a railroad, a lookout if it has a mountain, the same every time
   13 landmarks: ["farmstead", "church", "schoolhouse", "windmill", "ruin", "lookout"]. On water: 0.
@@ -89,43 +89,43 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   owed $120,000, received $120,000, bank town account now $0
 
 [PASS] Old saves: open businesses get the hardship gift once
-  new town flagged done: true; paid again on reload: $0; Thomas Rentals open: $0, Taylor Rentals open: $0, Lee Contracting open: $10,000, White Sawmill never_opened: $0, Peterson Coffee House never_opened: $0, White Trucking never_opened: $0, White Auto and Repair open: $10,000, Peterson Child Care open: $10,000
+  new town flagged done: true; paid again on reload: $0; Thomas Rentals open: $0, Taylor Rentals open: $0, Lee Contracting closed: $0, Hernandez Day Care open: $10,000, White Sawmill never_opened: $0, Peterson Cafe never_opened: $0, Lewis Inn never_opened: $0, Michael's Lumber never_opened: $0
 
 [PASS] Roads cross the railroad only at proper crossings; stations back onto the track
   along: Can't build that road: a road can't run along the railroad. The track's right of way is 15 meters each side; draw the road at least 23 meters from the track, or cross it straight across. | stop on: Can't build that road: a road can't stop on the railroad's right of way. Carry it all the way across the tracks, or end it at least 23 meters short. | cross: "Build Prairie Avenue (120 m)" is drawn as a draft. Tap it to write the contract, then press Go live to send it out to bid. This road does not reach the highway yet, so nobody can drive to its lots. Join it to Highway 12. (crossing cost true) | too close: Can't build that road: the railroad will not allow a new crossing within 200 meters of another one (the nearest is 100 meters away). Cross farther along, or use the existing crossing. | 250 m on: true | far station: A station has to stand right beside the track, with its platform on the railroad's land: this lot is 83 meters from the track. Pick a lot that backs onto the railroad (within 25 meters), or plot one there. | station site by the crossing works: true
 
 [PASS] Newspaper and city hall
-  paper The Prairie Hollow Times open open revenue $695; latest edition "The Prairie Hollow Times" edited by 17; early city hall: A town of 62 does not need a city hall yet. The council meets in the community room until the town reaches about 300 people.; hall built: true, record: Built and run from the city's general fund: property, sales and business taxes. ; second hall: The town already has a city hall.
+  paper The Prairie Hollow Times open open revenue $655; latest edition "The Prairie Hollow Times" edited by 17; early city hall: A town of 62 does not need a city hall yet. The council meets in the community room until the town reaches about 300 people.; hall built: true, record: Built and run from the city's general fund: property, sales and business taxes. ; second hall: The town already has a city hall.
 
 [PASS] Farm roads join the town
   new map 5 farm roads []; old save rerouted true, problems []; plotting over a farm road refused true; preset town 5 farm roads [], 5 farm families spent $103 in a week at 1 shops
 
 [PASS] Daily paper: news, jobs and crime, not people's private lives
-  60 editions, 22 with a front page story, 196 section stories; sections { "Jobs in the County": 60, "Sheriff\'s Log, Past Week": 9, "City Hall": 2, "Petitions Around Town": 4, "Business Report": 1, "Help Wanted": 0 }; private items printed []; today: The County Courier, 1 sections
+  60 editions, 23 with a front page story, 197 section stories; sections { "Jobs in the County": 60, "Sheriff\'s Log, Past Week": 8, "City Hall": 2, "Petitions Around Town": 4, "Business Report": 3, "Police Blotter": 2, "Help Wanted": 0 }; private items printed []; today: The County Courier, 1 sections
 
 [PASS] Foundations: a Sim's charity raises, gives, files, and can fail
-  board true, exempt true, raised $4,583 gave $1,904 to 5, medical bill cleared true, city grant true, embezzlement caught true ($226), revoked true after 28 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund
+  board true, exempt true, raised $4,571 gave $1,792 to 5, medical bill cleared true, city grant true, embezzlement caught true ($620), revoked true after 28 tries, grant refused true, closed true, disaster fund formed true Prairie Hollow Tornado Relief Fund
 
 [PASS] Life mode: live one Sim's life, decide, go on as family
   started true, mayor powers off true, application: no openings, classes true, early raise refused (You have been there 20 days. Most bosses will not talk raises before six months.), still in town true, rent: owner, card answered true, heir Gary Thomas (spouse was 1) card true, save and load true
 
 [PASS] Life mode b: born here, school, GED, college; a made newcomer; love, marriage, divorce; a business; mayor; town life
-  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance and Sons Building.), trouble card true, filed true (You filed. The race starts 60 days before the election, on Jun 26, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
+  born true, parents decide true, cards ["study", "activity", "teen_job"], effort hard, dropped true, GED true, college true, newcomer true, kids plan true, divorced true, dating true, married true, business true (You started Vance Builders.), trouble card true, filed true (You filed. The race starts 60 days before the election, on May 22, Y2.), on ballot true, won true, petition true, volunteer true, charity true, saved true
 
 [PASS] Life start of your own making: a child of any age in a town family, points under 10
   over budget refused true (That spends 440 points; you have 400.), child true, parent link true, points at 12 refused true (By 10 a child's nature is set; it rolls from the family.)
 
 [PASS] Life part c: buy land, build your own house, lay out your own business, run a charity by hand
-  traits hidden for a baby true, 3 of 8 for a child of 8; land true (You own Lot 57 (Mill Street, residential) now.); house true (Your plans are out to bid. Builders have until Feb 3, Y1; you pick the one you want., price list $282,650, bid Riverbend Contractors will build it for $375,424, about 53 days., moved in true, 10 guide lines); business true (bakery at Lot 13 (Main Street, commercial), leased from the city: preview true, You started Thomas Bakery.); charity You started Open Door Test Fund and filed the papers. named true, board joined true after 2 asks, treasurer June keeps the books now. The board can read the statements; an honest treasurer matters., supper 5 came. Raised $12 after costs., second refused The last one was 0 days ago. People need a breather; wait until Jun 1, Y1., rehoused true (Open Door Test Fund gave $1,330.), policy Giving policy: up to $800 a month to the people who need it most.
+  traits hidden for a baby true, 3 of 8 for a child of 8; land true (You own Lot 57 (Mill Street, residential) now.); house true (Your plans are out to bid. Builders have until Feb 3, Y1; you pick the one you want., price list $282,650, bid Riverbend Contractors will build it for $342,575, about 54 days., moved in true, 10 guide lines); business true (bakery at Lot 13 (Main Street, commercial), leased from the city: preview true, You started Thomas Bakery.); charity You started Open Door Test Fund and filed the papers. named true, board joined true after 1 asks, treasurer Gary keeps the books now. The board can read the statements; an honest treasurer matters., supper 5 came. Raised $14 after costs., second refused The last one was 0 days ago. People need a breather; wait until May 31, Y1., rehoused true (Open Door Test Fund gave $1,330.), policy Giving policy: up to $800 a month to the people who need it most.
 
 [PASS] Life work and money: benefits counted, jobs in the next town, a plan you understand, pay yourself
-  benefits $1,733 a month, 2 outside offers, took one true (You start as a line cook in the next town: $139 a day before the drive.); 2 good fits all profitable true, least share kept 51%, started true (You started Williams Builders.), investors 0%, owner pay drawn true
+  benefits $1,733 a month, 2 outside offers, took one true (You start as a farm hand in the next town: $156 a day before the drive.); 3 good fits all profitable true, least share kept 51%, started true (You started Williams Contracting.), investors 0%, owner pay drawn true
 
 [PASS] Life: found and run a nonprofit as its paid director, with staff, programs and grants
-  founded true (You founded Prairie Food Bank. Next: ask the board to set your pay, find a space, and hire when the money is there.), bad mission refused true, greedy pay refused true (The board said no. With $60,000 coming in a year, similar charities pay their director up to about $36,000; more would be an excess benefit the IRS can tax and the board members answer for.), pay true, took job true holds true, warehouse true, post true, hired true in 1 tries, in the paper true, paid me true ($8,749 this year), paid staff true, served 288 families, program $30,450, ncf grant true, coc refused true (HUD Continuum of Care (through the county) does not fund this kind of work.), lay off true, raise refused true (Your board sets your pay, once a year. Ask it on the Charity page.), ratio 76%; volunteers true (3 signed up to volunteer. Each gives about 8 hours a month.), health plan true, food out 20,198 lb and 16830 meals, board minutes true, reimbursement true, TEFAP true (Application in. The state inspects the warehouse and answers in about two and a half months.)
+  founded true (You founded Prairie Food Bank. Next: ask the board to set your pay, find a space, and hire when the money is there.), bad mission refused true, greedy pay refused true (The board said no. With $60,000 coming in a year, similar charities pay their director up to about $36,000; more would be an excess benefit the IRS can tax and the board members answer for.), pay true, took job true holds true, warehouse true, post true, hired true in 1 tries, in the paper true, paid me true ($8,749 this year), paid staff true, served 286 families, program $30,450, ncf grant true, coc refused true (HUD Continuum of Care (through the county) does not fund this kind of work.), lay off true, raise refused true (Your board sets your pay, once a year. Ask it on the Charity page.), ratio 76%; volunteers true (5 signed up to volunteer. Each gives about 8 hours a month.), health plan true, food out 20,024 lb and 16685 meals, board minutes true, reimbursement true, TEFAP true (Application in. The state inspects the warehouse and answers in about two and a half months.)
 
 [PASS] Sims: a Sim founds a nonprofit and runs it, with paid staff, grants and a program
-  founded true (Prairie Hollow Area Food Bank), director pay $44,000, holds the job true, staff 3, openings 0, space warehouse, grants ["ncf"], volunteers 7, food out 70,306 lb, served 1003, bank $52,551, in the news true
+  founded true (Prairie Hollow Area Food Bank), director pay $44,000, holds the job true, staff 3, openings 0, space warehouse, grants ["ncf"], volunteers 10, food out 72,303 lb, served 1033, bank $55,918, in the news true
 
 [PASS] Roads: a street one cell short of the highway is joined; one that is not joined is called out
   county road at y60 true; snapped true ("Build Main Street (150 m)" is drawn and out to bid until Jan 14, Y1. Award it on the Projects tab.); 2 of 2 lots reach the highway; 2 sold to settlers. Unjoined street warned true: This road does not reach the highway yet, so nobody can drive to its lots. Join it to Highway 12.. Cut off lots 2. News: 4 families looked for a place lately and went elsewhere. 2 house lots on Main Street have no finished road to the highway, so families cannot get to them. Join Main Street to Highway 12, or finish the road that does.. Next step first true, road step ticked false
@@ -140,31 +140,34 @@ Generated 2026-12-27T21:14:40 by tests/scenarios.gd.
   asked true; answered: "Build 3rd Avenue (100 m)" is drawn as a draft. Tap it to write the contract, then press Go live to send it out to bid. Plotted 8 residential lots along both sides of this block of 3rd Avenue. Tap one to set its price and details. (8 new lots); budget opened true, hearing: potholes on Main Street (46 of 100); the city spent $31,850 more than it took in last year; vote: The mayor adopted the budget.; street condition after a year at half and double upkeep: [76.0, 77.4]
 
 [PASS] Old saves: towns saved by the Dec 19 and Dec 22 builds load, run and save again
-  build_2026-12-19_classic: day 400, 108 people, then 126 people after 60 days, books balanced, saves again true; build_2026-12-19_founder: day 400, 24 people, then 30 people after 60 days, books balanced, saves again true; build_2026-12-19_life: day 230, 84 people, then 94 people after 60 days, books balanced, saves again true; build_2026-12-22_classic: day 400, 97 people, then 98 people after 60 days, books balanced, saves again true; build_2026-12-22_founder: day 400, 29 people, then 31 people after 60 days, books balanced, saves again true; build_2026-12-22_life: day 230, 74 people, then 81 people after 60 days, books balanced, saves again true
+  build_2026-12-19_classic: day 400, 108 people, then 128 people after 60 days, books balanced, saves again true; build_2026-12-19_founder: day 400, 24 people, then 30 people after 60 days, books balanced, saves again true; build_2026-12-19_life: day 230, 84 people, then 94 people after 60 days, books balanced, saves again true; build_2026-12-22_classic: day 400, 97 people, then 101 people after 60 days, books balanced, saves again true; build_2026-12-22_founder: day 400, 29 people, then 31 people after 60 days, books balanced, saves again true; build_2026-12-22_life: day 230, 74 people, then 81 people after 60 days, books balanced, saves again true
 
 [PASS] Saves from the Living Town folder carry over to Nousopolis
   copied 2 then 0; old autosave loads true; newer save kept true; old folder left as backup true
 
 [PASS] Ignored asks cost trust and appeal, then lapse
-  ask grocery; trust 50.7, after 3 months unanswered 49.7, after a year 45.7 (lapsed true, news true, asked again at once false); pull 0.9 to -3.1; answered asks cost nothing true; appeal penalty now 5
+  ask grocery; trust 50.8, after 3 months unanswered 49.8, after a year 45.8 (lapsed true, news true, asked again at once false); pull 0.9 to -3.1; answered asks cost nothing true; appeal penalty now 5
 
 [PASS] Asks promised for next year: a year's patience, then a broken promise costs more
-  promise true, twice refused true; no trust lost inside the year true, appeal cost 1.5 (silence costs 4); a year on: lapsed true, trust 50.7 -> 44.7, news true
+  promise true, twice refused true; no trust lost inside the year true, appeal cost 1.5 (silence costs 4); a year on: lapsed true, trust 50.8 -> 44.8, news true
 
 [PASS] The Sim mayor counts what it owes, takes one big job at a time, and holds taxes while a payment is late
   once paid up the budget moves true; owed on contracts $59,999, spare $73,557 of $144,961 in the bank; one big job blocks another true; late true; tax 0.0045 -> 0.0045, school funding 1.0 -> 1.1
+
+[PASS] Free time: needs drive the day (lonely Sims see a friend, bored ones go out, tired ones rest), the same seed picks the same
+  lonely: Feeling lonely, going to see Anna after work.; bored: Bored, going for a walk around town after work.; tired: ok; nothing pressing: Wants some fun, going for a walk around town after work.; 52 of 52 chose today, 5 kinds; replay same true
 
 [PASS] Streets wear like real ones: a good street is fair after 10 years, poor work in a few; the state keeps up Highway 12
   quality 0.7 street: 81 after 5 years, 69 after 10, 42 after 18 (wears faster as it ages true); quality 0.4: 56 after 4 years; highway 88 -> 88 (Highway 12); founded town's highway paved and kept up true
 
 [PASS] Charity boards: votes on members and pay, the director never keeps the books, and the board hires a successor
-  first board of 3 named by the founder true, staggered terms true; chair Vera Moore, treasurer Gary Thomas, director Hank Lewis; raise: The board voted 0 to 2 against a salary of $57,519. Similar charities this size pay about $57,519. A 19% raise is more than the board gives in a year.; founder gone true; new director true (Hank Lewis); last minutes: The board voted 3 to 0 to hire Hank Lewis as executive director at $48,000 a year.
+  first board of 3 named by the founder true, staggered terms true; chair Vera Moore, treasurer Gary Thomas, director Karen Hernandez; raise: The board voted 0 to 2 against a salary of $58,089. Similar charities this size pay about $58,089. A 21% raise is more than the board gives in a year.; founder gone true; new director true (Karen Hernandez); last minutes: The board voted 3 to 0 to hire Karen Hernandez as executive director at $48,000 a year.
 
 [PASS] Growth blocked: families turned away are counted and the mayor is told
   waiting 3 (was 0), news true, next step 3 families wanted to move in lately and found no lot. Plot a new street of house lots
 
 [PASS] City debt limits: no town borrows past its property and income, and a Sim mayor builds to the town's size
-  $5M asked: Prairie State Bank will lend at most $96,575 now. State law caps city debt at 5% of the taxable property in town ($4,549,121), and lenders keep payments under a quarter of regular income ($3,047 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $96,352. Sim mayor town after 2 years: 114 people, owes $0 of a $633,481 limit, cash $82,853, doctor on payroll false.
+  $5M asked: Prairie State Bank will lend at most $96,575 now. State law caps city debt at 5% of the taxable property in town ($4,549,121), and lenders keep payments under a quarter of regular income ($3,047 a month). Small loan: Borrowed $20,000 at 5.0%. Monthly payment $157 for 15 years. Room now $96,352. Sim mayor town after 2 years: 113 people, owes $0 of a $641,944 limit, cash $76,050, doctor on payroll false.
 
 [PASS] Property lines and the bank: owners combine and split lots (splits need the mayor), and the bank finds a program for buyers who have the down payment and the credit
   Merge: Lots 0 and 1 are now one lot. Split: Plat approved. Lot 1 was split; the new lot is 81. Conventional: conventional loan: $50,000 down, credit 760, payments 15% of income. FHA: FHA loan: $8,750 down, credit 590, payments 22% of income. Business: SBA 7(a) loan at 12.0%, 12% down, credit 665. Too little down: a bank loan needs 20% down, $40,000; a SBA 7(a) loan needs 10% down, $20,000; advice: save at least $20,000 to put into it.

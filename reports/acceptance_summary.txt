@@ -1,47 +1,44 @@
 NOUSOPOLIS V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-27T20:00:12 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 8529 ms.
+Generated 2026-12-28T00:40:18 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 12038 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
-  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 94, "transfers": 17603 }.
+  Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 104, "transfers": 19129 }.
 
 [PASS] At least one business was started by a Sim decision, with its start reason readable
-  4 businesses started by Sims. First: White Construction, opened day 44 by Wendy White. Reason in its history: "Opened by Wendy White from home on Lot 33 (Prairie Street, residential). Reason: the city and landlords hire outside builders for everything, construction skill is 62, expects about $7,024 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $38,442 of savings, a $10,127 bank loan at 9.5%. Run from home: a used truck, a trailer and tools, run from home."
+  2 businesses started by Sims. First: White and Sons Building, opened day 44 by Wendy White. Reason in its history: "Opened by Wendy White from home on Lot 33 (Prairie Street, residential). Reason: the city and landlords hire outside builders for everything, construction skill is 62, expects about $6,007 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $38,456 of savings, a $10,113 bank loan at 9.6%. Run from home: a used truck, a trailer and tools, run from home."
 
 [PASS] At least one debt spiral reached a realistic resolution (repaying the arrears, bankruptcy, charge off, or estate) with its paper trail
-  Debt #48: auto loan owed by Alice Hernandez to Prairie State Bank. Status: followed the debtor out of town.
-    Day 0: Opened: $16,016 of auto loan, secured by the vehicle owed to Prairie State Bank at 7.9%.
-    Day 213: Missed payment. Paid $200 of $323. Late fee added. Now 30 days late.
-    Day 244: Missed payment. Paid $172 of $323. Late fee added. Now 60 days late.
+  Debt #68: mortgage owed by Hannah Clark to Prairie State Bank. Status: current.
+    Day 141: Opened: $197,173 of mortgage, secured by the house owed to Prairie State Bank at 6.2%.
+    Day 141: The bank's construction loan became the mortgage when the family moved in.
+    Day 244: Missed payment. Paid $1,098 of $1,207. Late fee added. Now 30 days late.
     Day 274: Caught up. Back to current.
-    Day 305: Missed payment. Paid $200 of $323. Late fee added. Now 30 days late.
-    Day 329: The debtor moved out of town. The account went to an outside collector.
 
 [PASS] A petition came from real unmet need data, and the mayor's response measurably changed what happened next
   Petition: "We need a grocery store in town". Why: 30 of 30 households drive to the next town for groceries, about 105 minutes round trip, and the gas money leaves town. Started by John Lewis, 15 signatures, suggested site Lot 29 (Main Street, commercial).
-    With the response (run A): groceries: none. Sims who ran the numbers on the city's offer: 24 (Alice Gonzalez, John Lewis, Tina Garcia). Petition status: published. Signers' trust in the city: 63.0.
-    Without a response (run B, same seed): groceries: none. Sims who ran the numbers on the city's offer: 0. Petition status: submitted. Signers' trust in the city: 51.6.
+    With the response (run A): groceries: none. Sims who ran the numbers on the city's offer: 26 (Alice Gonzalez, John Lewis, Tina Garcia). Petition status: published. Signers' trust in the city: 63.5.
+    Without a response (run B, same seed): groceries: none. Sims who ran the numbers on the city's offer: 0. Petition status: submitted. Signers' trust in the city: 52.2.
 
 [PASS] A contract was bid, awarded, and built in stages, and its quality persists and sets the next repair need
-  Run A awarded the cheapest bid: Riverbend Contractors, quality 60, finished day 76, expected to need repair about 695 days later.
-    Run C awarded the best record instead: Prairie Road Builders, quality 75, finished day 75, expected to need repair about 1296 days later.
-    The street segments store the finished quality (0.60) and wear at a rate set by it. Paper trail of run A:
+  Run A awarded the cheapest bid: Riverbend Contractors, quality 58, finished day 77, expected to need repair about 639 days later.
+    Run C awarded the best record instead: Prairie Road Builders, quality 78, finished day 76, expected to need repair about 1519 days later.
+    The street segments store the finished quality (0.58) and wear at a rate set by it. Paper trail of run A:
       Day 3: The mayor sent it out to bid for 14 days on these terms: Standard. Budget ceiling $130,500.
       Day 17: Bidding closed with 3 bids.
       Day 17: Awarded to Riverbend Contractors for $105,382, 47 days promised. It was the cheapest bid.
       Day 30: Stage: laying the road base.
-      Day 48: Stage: paving.
-      Day 48: Change order for $19,876 from Riverbend Contractors: "unexpected ground conditions". It fits under the ceiling and was paid.
-      Day 71: Stage: striping and cleanup.
-      Day 76: The final walk-through found punch-list items (soft spots in the asphalt). Riverbend Contractors fixed them before handing it over.
-      Day 76: Finished. Quality 60 of 100 (grade C). Finished 12 days late. Cost $19,876 over the bid in change orders.
-      Day 76: At this quality the street should need repair again in about 695 days.
+      Day 49: Stage: paving.
+      Day 49: Change order for $23,923 from Riverbend Contractors: "unexpected ground conditions". It fits under the ceiling and was paid.
+      Day 72: Stage: striping and cleanup.
+      Day 77: Finished. Quality 58 of 100 (grade C). Finished 13 days late. Cost $23,923 over the bid in change orders.
+      Day 77: At this quality the street should need repair again in about 639 days.
   
 
 [PASS] Replaying the seed plus the logged mayor actions gives the same town
-  Run A hash 2992516224, replay hash 2992516224, 3 actions replayed.
+  Run A hash 1096809613, replay hash 1096809613, 3 actions replayed.
 
 [PASS] Saving on day 180 and loading the save reaches the same day 365 town
-  Save OK, load OK, loaded run hash 2992516224, straight run hash 2992516224.
+  Save OK, load OK, loaded run hash 1096809613, straight run hash 1096809613.
 
 [PASS] No em dashes in generated player facing text
   0 lines checked problems: []
@@ -49,7 +46,7 @@ Generated 2026-12-27T20:00:12 by tests/acceptance.gd. Seed 20261120, 365 days. M
 [PASS] Estate scenario: the estate pays in legal order, joint debt passes to the joint borrower, the mortgage travels with the house, children inherit no debt
   Elsie Thomas died owing a $20,646 loan beyond their cash, a joint card with Gary, and a mortgage.
     Estate record: assets $5,646, paid to creditors $0, unpaid $20,646, to heirs $0, the house and its $53,932 mortgage went to Gary
-    Unsecured loan: unpaid when the estate ran out. Joint card now owed by Gary Thomas. Mortgage now owed by Gary Thomas. Children's cash unchanged. Spouse cash before $12,733, after $10,280.
+    Unsecured loan: unpaid when the estate ran out. Joint card now owed by Gary Thomas. Mortgage now owed by Gary Thomas. Children's cash unchanged. Spouse cash before $12,747, after $10,294.
     
 
 [PASS] Bankruptcy scenario: liquidation discharges the card, the tax debt survives, the bank books the loss, and new credit is refused
@@ -61,108 +58,83 @@ NOUSOPOLIS RUN SUMMARY
 Town: Prairie Hollow. Seed 20261120. Day 365 (Monday, December 31, Year 1).
 
 PEOPLE
-  Population: 61 at start, 69 now.
-  Births 0, deaths 1, moved in 11, moved out 2, marriages 1.
-  Working age adults 46, employed 43, unemployment 6%, local jobs 4 (was 0).
-  Hires 47, layoffs 7, quits 49. Homeless now: 0. Evictions: 0.
-  Average happiness 83.3, approval of the city 69.4.
+  Population: 61 at start, 83 now.
+  Births 0, deaths 1, moved in 23, moved out 0, marriages 1.
+  Working age adults 55, employed 51, unemployment 7%, local jobs 3 (was 0).
+  Hires 56, layoffs 6, quits 60. Homeless now: 0. Evictions: 0.
+  Average happiness 85.6, approval of the city 71.1.
 
 BUSINESSES
-  Opened 3, closed 0, open now 5. Founding attempts that could not raise money: 7. Times a Sim looked and said no: 100.
-  - White Construction (construction, sole), opened day 44 by Wendy White. Open, 0 staff, cash $49,693, reputation 55.
-      Start reason: the city and landlords hire outside builders for everything, construction skill is 62, expects about $7,024 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $38,442 of savings, a $10,127 bank loan at 9.5%. Run from home: a used truck, a trailer and tools, run from home.
-  - Hernandez Child Care (childcare, sole), opened day 136 by Clara Peterson. Open, 2 staff, cash $0, reputation 59.
-      Start reason: the town spent $3,200 last month on child care out of town, teaching skill is 73, expects about $1,559 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $5,866 of savings, a $603 bank loan at 9.5%. Run from home: a licensed home daycare.
-  - Peterson Inn (hotel, sole), opened day 276 by Joshua Peterson. Open, 0 staff, cash $19,020, reputation 55.
-      Start reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 45, expects about $19,825 a month after costs. It cost $483,220 in all: a 2100 square foot building $381,150, equipment $81,000, opening stock $1,750, three months of cash to get started $19,020, license $300. Funded with $53,340 of savings, a $429,879 SBA 7(a) loan at 11.7%.
-  - Peterson Realty (real_estate, sole), opened day 364 by Daniel Peterson. Open, 0 staff, cash $270, reputation 55.
-      Start reason: the town spent $10,387 last month on help buying and selling houses out of town, finance skill is 45, expects about $3,469 a month after costs. It cost $3,470 in all: equipment $3,000, three months of cash to get started $270, license $200. Funded with $3,470 of savings. Run from home: a home office and a car.
+  Opened 2, closed 0, open now 4. Founding attempts that could not raise money: 6. Times a Sim looked and said no: 120.
+  - White and Sons Building (construction, sole), opened day 44 by Wendy White. Open, 0 staff, cash $53,524, reputation 55.
+      Start reason: the city and landlords hire outside builders for everything, construction skill is 62, expects about $6,007 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $38,456 of savings, a $10,113 bank loan at 9.6%. Run from home: a used truck, a trailer and tools, run from home.
+  - Johnson Day Care (childcare, sole), opened day 170 by Kenneth Johnson. Open, 2 staff, cash $0, reputation 57.
+      Start reason: the town spent $3,200 last month on child care out of town, teaching skill is 43, expects about $1,681 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $4,707 of savings, a $1,762 SBA microloan at 13.6%. Run from home: a licensed home daycare.
 
 DEBT AND CREDIT
-  Debt records: 85 total, 81 active, $3,882,144 owed now.
-  By status: current 80, paid off 2, followed the debtor out of town 2, 30 days late 1.
-  Loans made 5, denied 6. Paid off 0. Charged off 0. Repossessions 0. Foreclosures 0.
+  Debt records: 84 total, 82 active, $4,433,630 owed now.
+  By status: current 80, in collections 2, paid off 2.
+  Loans made 4, denied 6. Paid off 1. Charged off 0. Repossessions 1. Foreclosures 0.
   Bankruptcies 0 (liquidation 0, repayment plan 0). Estates settled 1.
   Prairie State Bank: lending tightness 0.20, losses in the last year about $0.
 
 CITY
-  City cash $184,454 (was $150,000). Income last 12 months $269,747, spending $232,604. Credit standing A.
-  Petitions 5. Projects finished 9. Protests 0. Thefts 0.
+  City cash $232,794 (was $150,000). Income last 12 months $322,451, spending $236,837. Credit standing A.
+  Petitions 5. Projects finished 12. Protests 0. Thefts 0.
   - Petition "We need a grocery store in town": 15 signers, status published.
   - Petition "Build a school here so our kids stop riding the bus for an hour": 11 signers, status submitted.
-  - Petition "We need a clinic close to home": 14 signers, status submitted.
-  - Petition "Fix Main Street": 27 signers, status submitted.
-  - Petition "We need more places to live that people can afford": 1 signers, status gathering.
-  - Project "Rebuild Highway 12": done, quality 60.
-  - Project "The Brown family's house": done, quality 78.
-  - Project "The Brown family's house": done, quality 74.
-  - Project "The Lee family's house": done, quality 85.
-  - Project "The Hanson family's house": building.
-  - Project "The Hernandez family: put in central air": done, quality 77.
-  - Project "The Hernandez family: add a home office": done, quality 79.
-  - Project "The Larson family's house": done, quality 72.
-  - Project "Plains Property Group: 4 unit apartment house": done, quality 76.
-  - Project "The Lopez family: build a back deck": done, quality 70.
-  - Project "Peterson Inn: a 2100 square foot building": building.
-  - Project "The Johnson family's house": building.
+  - Petition "We need a clinic close to home": 16 signers, status submitted.
+  - Petition "Fix Main Street": 30 signers, status submitted.
+  - Petition "Give the kids a park": 16 signers, status submitted.
+  - Project "Rebuild Highway 12": done, quality 58.
+  - Project "The White family's house": done, quality 79.
+  - Project "The Clark family's house": done, quality 53.
+  - Project "The Martinez family's house": done, quality 73.
+  - Project "The Harris family's house": done, quality 74.
+  - Project "The Peterson family: put in central air": done, quality 51.
+  - Project "The Smith family's house": done, quality 81.
+  - Project "The Fischer family's house": done, quality 82.
+  - Project "The Moore family's house": done, quality 77.
+  - Project "Plains Property Group: 4 unit apartment house": building.
+  - Project "The Lewis family: build a back deck": done, quality 74.
+  - Project "The Lee family: build a back deck": done, quality 81.
+  - Project "The Schmidt family's house": done, quality 81.
   - Project "The Peterson family: put in central air": building.
-  - Project "The Gonzalez family's house": building.
+  - Project "The White family: build a back deck": building.
+  - Project "The Lopez family's house": building.
   - Project "The Taylor family: put in central air": building.
-  - Project "The Lee family: redo the kitchen": building.
+  - Project "The Peterson family: build a back deck": building.
 
 MONEY CHECK
-  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 17603.
-  Across the town line this run: $806,997 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
+  Ledger: balanced. Sum of all accounts 0 cents (must be 0). Accounts below zero that should not be: 0. Transfers: 19129.
+  Across the town line this run: $525,145 more left town (imports, commutes, rent to outside owners against outside wages, pensions, exports).
 
 SAMPLE LIVES (last entries of their history logs)
-Clara Peterson, adult ordinary, 44. alive.
-  Day 162: Got seriously ill and needed care at County Medical Center, 34 minutes away.
-  Day 243: Paycheck from Hernandez Child Care came up short: $0 of $550.
-  Day 243: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 244: Hired at Hernandez Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 299: Paycheck from Hernandez Child Care came up short: $411 of $550.
-  Day 299: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 300: Hired at Hernandez Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 327: Paycheck from Hernandez Child Care came up short: $351 of $550.
-  Day 327: Left the job as child care worker. Reason: the paychecks stopped coming in full.
-  Day 328: Hired at Hernandez Child Care as a child care worker. Reason: kept looking and the owner picked them from the applicants.
-  Day 329: Left the job as child care worker. Reason: bought Hernandez Child Care.
-  Day 329: Bought Hernandez Child Care for $10,000 with $10,000 down. Reason: it makes about $266 a month and Clara knows the work.
+Kenneth Johnson, adult gambler, 52. alive.
+  Day 114: Applied for work again with no luck. Unemployed for 174 days.
+  Day 142: Started planning to open a child care. Reason: the town spent $3,200 last month on child care out of town, teaching skill is 43, expects about $1,344 a month after costs. Will look at the numbers again for a few weeks before deciding.
+  Day 170: Opened Johnson Day Care. the town spent $3,200 last month on child care out of town, teaching skill is 43, expects about $1,681 a month after costs. It cost $6,470 in all: equipment $5,000, opening stock $1,000, three months of cash to get started $270, license $200. Funded with $4,707 of savings, a $1,762 SBA microloan at 13.6%. Run from home: a licensed home daycare.
+  Day 258: Missed the credit card payment to Prairie State Bank (paid $0 of $133). The debt is now 30 days late.
+  Day 265: Missed the auto loan payment to Prairie State Bank (paid $0 of $104). The debt is now 30 days late.
+  Day 288: Missed the credit card payment to Prairie State Bank (paid $0 of $137). The debt is now 60 days late.
+  Day 295: Missed the auto loan payment to Prairie State Bank (paid $0 of $104). The debt is now 60 days late.
+  Day 319: Missed the credit card payment to Prairie State Bank (paid $0 of $141). The debt is now 90 days late.
+  Day 326: Missed the auto loan payment to Prairie State Bank (paid $0 of $104). The debt is now 90 days late.
+  Day 349: Missed the credit card payment to Prairie State Bank (paid $0 of $146). The debt is now in collections.
+  Day 356: Missed the auto loan payment to Prairie State Bank (paid $0 of $104). The debt is now in collections.
+  Day 356: The vehicle was repossessed by Prairie State Bank. The sale covered $1,800 of the debt.
 
-Daniel Peterson, adult ordinary, 48. alive.
-  Day 126: Started planning to open a repair shop. Reason: the town spent $4,677 last month on car and home repairs out of town, repair skill is 53, expects about $1,770 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 140: Looked at starting a lumber and decided against it. Reason: the start up cost of $491,720 is more than savings, family money, and what the bank would lend.
-  Day 169: Joined the volunteer fire department. Reason: a small town only has the fire crew it raises itself.
-  Day 175: Looked at starting a lumber and decided against it. Reason: 1 like it closed here in the last three years.
-  Day 224: Looked at starting a cafe and decided against it. Reason: 1 like it closed here in the last three years.
-  Day 273: Looked at starting a motel and decided against it. Reason: the start up cost of $483,220 is more than savings, family money, and what the bank would lend.
-  Day 280: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 26, expects about $4,460 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 294: Looked at starting a lumber and decided against it. Reason: 2 of them closed here in the last three years.
-  Day 322: Looked at starting a lumber and decided against it. Reason: 2 of them closed here in the last three years.
-  Day 336: Started planning to open a realty. Reason: the town spent $10,387 last month on help buying and selling houses out of town, finance skill is 45, expects about $3,563 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 364: Kept the job as factory worker while Peterson Realty gets going. Reason: it expects about $3,469 a month and the job pays about $3,919.
-  Day 364: Opened Peterson Realty. the town spent $10,387 last month on help buying and selling houses out of town, finance skill is 45, expects about $3,469 a month after costs. It cost $3,470 in all: equipment $3,000, three months of cash to get started $270, license $200. Funded with $3,470 of savings. Run from home: a home office and a car.
-
-Joshua Peterson, senior gambler, 66. alive.
-  Day 136: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 45, expects about $2,799 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 143: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 37, expects about $1,039 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 150: Started planning to open a lumber. Reason: the Elk Ridge State Forest is full of timber that leaves the county uncut, repair skill is 42, expects about $3,143 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 157: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 44, expects about $1,680 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 185: Tried to start a cafe and could not raise the money. The bank said no: a bank loan needs credit 674; the SBA 7(a) loan would need the business to earn 1.15 times the payments, the plan shows 0.59. The banker's advice: start smaller or show more income.
-  Day 192: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 37, expects about $1,130 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 220: Started planning to open a cafe. Reason: there is nowhere in town to sit down and eat, cooking skill is 44, expects about $1,113 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 227: Started planning to open a repair shop. Reason: the town spent $3,784 last month on car and home repairs out of town, repair skill is 42, expects about $1,159 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 234: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 45, expects about $10,041 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 241: Started planning to open a trucking. Reason: people here need freight and nobody local offers it, logistics skill is 37, expects about $1,701 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 248: Started planning to open a motel. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 45, expects about $7,447 a month after costs. Will look at the numbers again for a few weeks before deciding.
-  Day 276: Decided to start Peterson Inn and hired builders for the building. Reason: people here need rooms for visiting crews and travelers and nobody local offers it, management skill is 45, expects about $19,825 a month after costs. It cost $483,220 in all: a 2100 square foot building $381,150, equipment $81,000, opening stock $1,750, three months of cash to get started $19,020, license $300. Funded with $53,340 of savings, a $429,879 SBA 7(a) loan at 11.7%.
-
-Diane Taylor, adult ordinary, 49. alive.
-  Day 0: Owns Taylor Rentals, an apartment building on Lot 38 (Main Street, residential), with a commercial mortgage of $226,184.
-  Day 0: Works outside town as a office clerk and drives 36 minutes each way. Reason: there are no local jobs yet.
-  Day 22: Started a petition: "Build a school here so our kids stop riding the bus for an hour". Reason: 9 children ride a bus about 50 minutes each way to the county school. They come home tired and learn less.
-  Day 272: Got seriously ill and needed care at County Medical Center, 38 minutes away.
-  Day 291: Hiked to the top of Iron Hill.
-  Day 318: Hired builders to put in central air, about $7,500. Reason: the summers are hot.
+Wendy White, senior founder, 66. alive.
+  Day 0: Retired. Lives on a pension and savings.
+  Day 22: Studied the grocery the city asked for. It would cost about $369,742 to start and lose about $4,522 a month, even with the city's help, so passed: the bank read the business plan and did not see enough sales to cover the loan.
+  Day 22: Started planning to open a construction. Reason: the city and landlords hire outside builders for everything, construction skill is 62, expects about $2,050 a month after costs. Will look at the numbers again for a few weeks before deciding.
+  Day 44: Opened White and Sons Building. the city and landlords hire outside builders for everything, construction skill is 62, expects about $6,007 a month after costs. It cost $48,570 in all: equipment $45,000, opening stock $3,000, three months of cash to get started $270, license $300. Funded with $38,456 of savings, a $10,113 bank loan at 9.6%. Run from home: a used truck, a trailer and tools, run from home.
+  Day 46: Paid $165 of White and Sons Building's loan from personal savings. As a sole owner, the business debt is theirs too.
+  Day 74: Paid $165 of White and Sons Building's loan from personal savings. As a sole owner, the business debt is theirs too.
+  Day 91: Borrowed $5,000 more to keep White and Sons Building going. Reason: sure it will turn around.
+  Day 135: Paid $165 of White and Sons Building's loan from personal savings. As a sole owner, the business debt is theirs too.
+  Day 152: Paid $160 of White and Sons Building's loan from personal savings. As a sole owner, the business debt is theirs too.
+  Day 166: Paid $165 of White and Sons Building's loan from personal savings. As a sole owner, the business debt is theirs too.
+  Day 213: Borrowed $5,000 more to keep White and Sons Building going. Reason: sure it will turn around.
 
 RESULT: ALL GATES PASS
