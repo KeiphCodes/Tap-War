@@ -1,6 +1,6 @@
 # Nousopolis downloads
 
-Built from `main` (commit d1e8d3b).
+Built from `main` (commit 6bd7307).
 
 - Android: Nousopolis_Android.apk. Open it on the phone and allow "install unknown apps" for your browser or Files app when asked.
   Nousopolis installs as its own app. If the old Living Town app is on the phone, it stays there with its towns; uninstall it once you are done with them.
