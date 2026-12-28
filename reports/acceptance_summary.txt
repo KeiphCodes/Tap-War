@@ -1,5 +1,5 @@
 NOUSOPOLIS V1 SLICE ACCEPTANCE RUN
-Generated 2026-12-28T00:40:18 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 12038 ms.
+Generated 2026-12-28T03:14:41 by tests/acceptance.gd. Seed 20261120, 365 days. Main run took 14990 ms.
 
 [PASS] 365 daily ticks complete with the ledger balanced every day (no mystery money)
   Day 365 reached. Final audit: { "ok": true, "sum": 0, "negatives": [], "accounts": 104, "transfers": 19129 }.

@@ -10,7 +10,7 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	for card in main.hud.root.get_children():
-		if card is PanelContainer and card != main.hud.top_bar and card != main.hud.left and card != main.hud.rail and card != main.hud.right and card != main.hud.notice and card != main.hud.tool_bar and card != main.hud.steps_card and card != main.hud.feed_card:
+		if card is PanelContainer and card != main.hud.top_bar and card != main.hud.left and card != main.hud.rail and card != main.hud.right and card != main.hud.notice and card != main.hud.tool_bar and card != main.hud.steps_card and card != main.hud.feed_card and card != main.hud.bot_bar and card != main.hud.follow_bar:
 			card.queue_free()
 	main.new_town(20261120, {"start": "founder", "elections": true, "real_calendar": true})
 	await process_frame
@@ -197,5 +197,31 @@ func _init() -> void:
 	if lw.day != d0:
 		fails += 1
 		push_error("Pause during Turbo let days keep running")
+	# the phone layout: sections along the bottom, one panel at a time, one speed key
+	main.settings["layout"] = "phone"
+	await process_frame
+	await process_frame
+	var ph: Node = main.hud
+	ph._show_tab("City")
+	await process_frame
+	var one_a: bool = ph.left.visible and not ph.right.visible
+	ph.inspect("sim", int(main.world.citizens[0]["id"]))
+	await process_frame
+	var one_b: bool = ph.right.visible and not ph.left.visible
+	ph.build_btn.emit_signal("pressed")
+	await process_frame
+	var tools_ok: bool = ph.tool_bar.visible
+	var phone_ok: bool = ph.phone and ph.bot_bar.visible and not ph.rail.visible and ph.speed_one.visible and not (ph.speed_btns[2] as Button).visible and one_a and one_b and tools_ok
+	print("phone layout: ", phone_ok, " (one panel ", one_a, "/", one_b, ", build tools ", tools_ok, ")")
+	if not phone_ok:
+		fails += 1
+		push_error("the phone layout did not come up right")
+	main.settings["layout"] = "computer"
+	await process_frame
+	await process_frame
+	if ph.phone or not ph.rail.visible or not ph.tool_bar.visible:
+		fails += 1
+		push_error("the computer layout did not come back")
+	main.settings["layout"] = "auto"
 	print("UI SMOKE %s: day %d, %d Sims inspected, %d lots, newspaper editions %d, ledger %s" % ["OK" if fails == 0 else "FAIL (%d checks)" % fails, w.day, shown, w.lots.size(), w.city["newspapers"].size(), w.ledger.audit()["ok"]])
 	quit(0)

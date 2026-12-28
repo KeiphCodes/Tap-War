@@ -45,7 +45,7 @@ var slot: int = 1
 var demo: bool = false
 const SLOTS: int = 3
 const SETTINGS_PATH: String = "user://settings.cfg"
-var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true, "ui_size": -1, "perf": false}
+var settings: Dictionary = {"sound": true, "volume": 0.8, "graphics": 1, "stop_level": 1, "steps": true, "daynight": true, "ui_size": -1, "perf": false, "layout": "auto"}
 ## The speed meter in the corner, made when the setting is on.
 var perf: LTPerfMeter = null
 ## Button and text size: normal, large, larger. Phones start at large, where a
@@ -116,6 +116,13 @@ func apply_settings() -> void:
 	var us: int = int(settings.get("ui_size", -1))
 	if us < 0:
 		us = 1 if OS.has_feature("mobile") else 0
+		# a phone: the largest size, about 530 tall, which keeps every key at
+		# least 48 dp and lets the phone layout take over
+		if OS.has_feature("mobile"):
+			var ss: Vector2i = DisplayServer.screen_get_size()
+			var dpi: float = maxf(1.0, float(DisplayServer.screen_get_dpi()))
+			if float(mini(ss.x, ss.y)) / dpi < 3.9:
+				us = 2
 	if bool(settings.get("perf", false)) and perf == null and is_inside_tree():
 		perf = LTPerfMeter.new()
 		add_child(perf)

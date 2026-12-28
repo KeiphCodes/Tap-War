@@ -25,6 +25,17 @@ const TOP_H: int = 66
 const TOOL_H: int = 66
 ## The build tools stand in a column down the right edge.
 const TOOL_COL_W: int = 176
+## Phone layout: a bottom bar of sections, one panel at a time, one speed key.
+const BOT_H: int = 64
+var phone: bool = false
+var bot_bar: PanelContainer
+var bot_btns: Array = []
+var build_btn: Button
+var speed_one: MenuButton
+var sheet_head: HBoxContainer
+var sheet_close: Button
+var tools_open: bool = false
+var _top_hide: Array = []
 const TOAST_LANE: float = 44.0   # the strip along the bottom for messages when no map shows
 
 var main: Node
@@ -55,6 +66,11 @@ func _mark_tab() -> void:
 			(rail_btns[k] as Button).set_pressed_no_signal(k == gi and left.visible)
 	if sub_row != null:
 		sub_row.visible = pages.size() > 1
+		if sheet_head != null:
+			sheet_head.visible = pages.size() > 1 or phone
+	for k in bot_btns.size():
+		if is_instance_valid(bot_btns[k]):
+			(bot_btns[k] as Button).set_pressed_no_signal(k == gi and left.visible)
 var tab_boxes: Dictionary = {}
 var right: PanelContainer
 var inspect_text: RichTextLabel
@@ -88,6 +104,7 @@ func setup(p_main: Node) -> void:
 	_build_right()
 	_build_feed()
 	_build_tools()
+	_build_bottom()
 	_build_steps()
 	# a notice card that stops time but never blocks the rest of the screen
 	notice = PanelContainer.new()
@@ -425,6 +442,7 @@ func _build_top() -> void:
 	top_bar.add_child(hb)
 	var tg: Button = _icon_key("panel-left", _toggle_panels, "Show or hide the side sheet and the detail panel")
 	hb.add_child(tg)
+	_top_hide.append(tg)
 	var names: VBoxContainer = VBoxContainer.new()
 	names.add_theme_constant_override("separation", -2)
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -456,6 +474,7 @@ func _build_top() -> void:
 	lbl_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 	lbl_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chips.add_child(lbl_stats)
+	_top_hide.append(lbl_stats)
 	var speed_icons: Array = ["pause", "clock", "eye", "play", "fast-forward", "zap"]
 	for i in main.SPEEDS.size():
 		var sp: Dictionary = main.SPEEDS[i]
@@ -476,10 +495,37 @@ func _build_top() -> void:
 		b.toggle_mode = true
 		speed_btns.append(b)
 		hb.add_child(b)
+	# on a phone the speeds fold into one key: tap it to pick
+	speed_one = MenuButton.new()
+	speed_one.flat = false
+	speed_one.icon = LTPal.icon("play")
+	speed_one.tooltip_text = "Pick a speed"
+	speed_one.add_theme_font_override("font", LTPal.font("bold"))
+	_bar_key(speed_one)
+	speed_one.custom_minimum_size = Vector2(120, 48)
+	var spm: PopupMenu = speed_one.get_popup()
+	spm.add_theme_font_size_override("font_size", 22)
+	spm.add_theme_constant_override("v_separation", 20)
+	spm.add_theme_constant_override("item_start_padding", 18)
+	spm.add_theme_constant_override("item_end_padding", 28)
+	for i in range(1, main.SPEEDS.size()):
+		spm.add_item("%s  (%s)" % [str(main.SPEEDS[i]["name"]), _speed_label(main.SPEEDS[i])], i)
+	spm.add_item("Today: match my date and clock", 99)
+	spm.id_pressed.connect(func(i):
+		if i == 99:
+			show_toast(main.match_real_time())
+		elif i == 5:
+			_ask_turbo()
+		else:
+			main.set_speed(i)
+		_fit_speed_keys())
+	speed_one.visible = false
+	hb.add_child(speed_one)
 	var today: Button = _btn("Today", func(): show_toast(main.match_real_time()), "Fast forward (only forward) until the town's date and clock match yours, then run live.")
 	today.icon = null
 	_bar_key(today)
 	hb.add_child(today)
+	_top_hide.append(today)
 	# the things you do now and then live in one menu, so the bar has room for big keys
 	var menu: MenuButton = MenuButton.new()
 	menu.flat = false
@@ -491,7 +537,7 @@ func _build_top() -> void:
 	pm.add_theme_constant_override("v_separation", 18)
 	pm.add_theme_constant_override("item_start_padding", 16)
 	pm.add_theme_constant_override("item_end_padding", 24)
-	for it in ["Save", "Load", "New town", "Your profile", "Sound: on", "Show next steps", "Take over as mayor", "Stop time: major events", "Main menu", "Help"]:
+	for it in ["Save", "Load", "New town", "Your profile", "Sound: on", "Show next steps", "Take over as mayor", "Stop time: major events", "Main menu", "Help", "Layout: automatic"]:
 		pm.add_item(it)
 	pm.id_pressed.connect(_on_menu)
 	menu_popup = pm
@@ -729,6 +775,14 @@ func _on_menu(id: int) -> void:
 			show_toast(["The two fastest speeds now stop only for decisions waiting on you: petitions, bids, variances, lot splits, a budget crisis, elections.", "The two fastest speeds stop for your decisions and for big events: businesses opening and closing, tornadoes, a major employer closing, milestones, and the Sims you watch.", "The two fastest speeds stop for every important event, including each business opening and closing, storms and bankruptcies."][lv])
 		9:
 			_show_tab("Help")
+		10:
+			var order: Array = ["auto", "phone", "computer"]
+			var cur: String = str(main.settings.get("layout", "auto"))
+			var nxt: String = order[(maxi(0, order.find(cur)) + 1) % order.size()]
+			main.settings["layout"] = nxt
+			main.save_settings()
+			refresh_menu()
+			show_toast({"auto": "Layout: automatic. Phones get the phone layout, tablets and computers the full one.", "phone": "Layout: phone. Sections along the bottom, one panel at a time.", "computer": "Layout: computer. The full layout with the rail and the tool column."}[nxt])
 		6:
 			if w().mode.has("life"):
 				show_toast("You live as one Sim here. You would need to win an election to run the town.")
@@ -747,6 +801,7 @@ func refresh_menu() -> void:
 		return
 	var auto: bool = bool(w().mode.get("autonomous", false))
 	menu_popup.set_item_text(7, main.STOP_LEVELS[main.stop_level()])
+	menu_popup.set_item_text(10, "Layout: %s" % {"auto": "automatic", "phone": "phone", "computer": "computer"}.get(str(main.settings.get("layout", "auto")), "automatic"))
 	menu_popup.set_item_text(0, "Save (slot %d)" % int(main.slot))
 	menu_popup.set_item_text(4, "Sound: off" if main.sound != null and main.sound.muted else "Sound: on")
 	menu_popup.set_item_disabled(6, not auto)
@@ -804,10 +859,21 @@ func _build_left() -> void:
 	lv.add_theme_constant_override("separation", 8)
 	left.add_child(lv)
 	# a section's pages as chips; old code still names tabs one by one
+	sheet_head = HBoxContainer.new()
+	sheet_head.alignment = BoxContainer.ALIGNMENT_END
+	lv.add_child(sheet_head)
 	sub_row = HFlowContainer.new()
 	sub_row.add_theme_constant_override("h_separation", 7)
 	sub_row.add_theme_constant_override("v_separation", 7)
-	lv.add_child(sub_row)
+	sub_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_head.add_child(sub_row)
+	sheet_close = _icon_key("x", func():
+		_collapsed = true
+		left.visible = false
+		_mark_tab(), "Close")
+	sheet_close.custom_minimum_size = Vector2(52, 52)
+	sheet_close.visible = false
+	sheet_head.add_child(sheet_close)
 	for i in TABS.size():
 		var tb: Button = Button.new()
 		tb.text = str(TABS[i])
@@ -860,6 +926,13 @@ func _on_rail(gi: int) -> void:
 
 ## The left edge of the open map: right of the sheet, or right of the rail.
 func _left_edge() -> float:
+	if phone:
+		var pw: float = float(left_w)
+		if left.visible:
+			pw = maxf(pw, left.size.x)
+		elif right.visible:
+			pw = maxf(pw, right.size.x)
+		return float(EDGE) + ((pw + EDGE) if left.visible or right.visible else 0.0)
 	# the sheet's real width: a wide card inside can stretch it past left_w
 	return float(EDGE + RAIL_W + EDGE) + ((maxf(float(left_w), left.size.x) + EDGE) if left.visible else 0.0)
 
@@ -1019,6 +1092,133 @@ func _set_tool(t: String) -> void:
 		show_toast({"road": "Drag to draw a straight street or alley on the survey grid.", "plot": "Tap a street to plot lots along both sides of that block, or drag a rectangle up against a road.", "unplot": "Tap an empty city lot to take it back."}[t])
 
 
+## The phone's bottom bar: the six sections and Build.
+func _build_bottom() -> void:
+	bot_bar = PanelContainer.new()
+	bot_bar.anchor_left = 0.0
+	bot_bar.anchor_right = 1.0
+	bot_bar.anchor_top = 1.0
+	bot_bar.anchor_bottom = 1.0
+	bot_bar.offset_left = EDGE
+	bot_bar.offset_right = -EDGE
+	bot_bar.offset_top = -EDGE - BOT_H
+	bot_bar.offset_bottom = -EDGE
+	var bsb: StyleBoxFlat = LTPal.box(LTPal.BAR, 14, Color(0, 0, 0, 0), 0)
+	bsb.content_margin_left = 6
+	bsb.content_margin_right = 6
+	bsb.content_margin_top = 4
+	bsb.content_margin_bottom = 4
+	bsb.shadow_color = Color(0.1, 0.2, 0.35, 0.14)
+	bsb.shadow_size = 10
+	bot_bar.add_theme_stylebox_override("panel", bsb)
+	root.add_child(bot_bar)
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	bot_bar.add_child(hb)
+	for gi in GROUPS.size():
+		var g: Array = GROUPS[gi]
+		var b: Button = _bottom_key(str(g[0]), str(g[1]))
+		b.pressed.connect(func(): _on_rail(gi))
+		bot_btns.append(b)
+		hb.add_child(b)
+	build_btn = _bottom_key("Build", "hammer")
+	build_btn.pressed.connect(func():
+		tools_open = not tools_open
+		tool_bar.visible = tools_open
+		build_btn.set_pressed_no_signal(tools_open)
+		if not tools_open:
+			_set_tool("look"))
+	hb.add_child(build_btn)
+	bot_bar.visible = false
+
+
+func _bottom_key(text: String, icon_name: String) -> Button:
+	var b: Button = Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = true
+	b.text = text
+	b.icon = LTPal.icon(icon_name)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(48, 54)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_override("font", LTPal.font("bold"))
+	b.add_theme_constant_override("icon_max_width", 22)
+	LTPal.style_key(b, 10, 2, 4)
+	return b
+
+
+## Phone layout on a phone (or when chosen in the menu); the full layout otherwise.
+func _want_phone() -> bool:
+	if main == null:
+		return false
+	var mode: String = str(main.settings.get("layout", "auto"))
+	if mode == "phone":
+		return true
+	if mode == "computer":
+		return false
+	return root.size.y < 620.0 or root.size.x < 1000.0
+
+
+func _apply_layout() -> void:
+	rail.visible = not phone
+	bot_bar.visible = phone
+	for c in _top_hide:
+		(c as Control).visible = not phone
+	speed_one.visible = phone
+	for i in range(1, speed_btns.size()):
+		(speed_btns[i] as Button).visible = not phone
+	sheet_close.visible = phone
+	tools_open = false
+	build_btn.set_pressed_no_signal(false)
+	tool_bar.visible = not phone
+	if phone:
+		right.anchor_left = 0.0
+		right.anchor_right = 0.0
+		right.grow_horizontal = Control.GROW_DIRECTION_END
+		if left.visible and right.visible:
+			right.visible = false
+	else:
+		left.offset_left = EDGE + RAIL_W + EDGE
+		left.offset_right = left.offset_left + left_w
+		left.offset_top = TOP_H + EDGE
+		right.anchor_left = 1.0
+		right.anchor_right = 1.0
+		right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		right.offset_left = -RIGHT_W - TOOL_COL_W - 16
+		right.offset_right = -TOOL_COL_W - 16
+		right.offset_top = TOP_H + 6
+		left_w = LEFT_W
+		if feed_card != null:
+			feed_card.offset_bottom = -10
+			feed_card.offset_top = -10
+	_mark_tab()
+	refresh_top()
+	refresh_tab()
+
+
+## Where the phone's panels sit: the open one on the left, the map on the right,
+## the build tools (when open) down the right edge above the bottom bar.
+func _place_phone() -> void:
+	var vw: float = root.size.x
+	var sw: int = clampi(int(vw * 0.53), 320, maxi(320, int(vw) - 240))
+	if sw != left_w:
+		var big: bool = absi(sw - left_w) > 60
+		left_w = sw
+		if big:
+			refresh_tab()
+	left.offset_left = EDGE
+	left.offset_right = EDGE + left_w
+	left.offset_top = TOP_H + EDGE
+	right.offset_left = EDGE
+	right.offset_right = EDGE + left_w
+	right.offset_top = TOP_H + EDGE
+	if feed_card != null:
+		feed_card.offset_bottom = -float(BOT_H + EDGE * 2) - 4.0
+		feed_card.offset_top = feed_card.offset_bottom
+
+
 func _build_feed() -> void:
 	# one news lane: a card along the bottom of the open map, never over a panel
 	feed_card = PanelContainer.new()
@@ -1110,14 +1310,24 @@ func _process(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
+	var wp: bool = _want_phone()
+	if wp != phone:
+		phone = wp
+		_apply_layout()
+	if phone:
+		_place_phone()
 	# the dashboard takes about 60% of the screen, less when the detail panel is open
 	var vw: float = root.size.x
 	var avail: int = int(vw) - TOOL_COL_W - RAIL_W - 48 - ((RIGHT_W + 8) if right.visible else 0)
-	if avail < LEFT_W and right.visible and left.visible:
+	if phone:
+		pass
+	elif avail < LEFT_W and right.visible and left.visible:
 		left.visible = false
 		_mark_tab()
 	# the side sheet takes about 37% of the screen and leaves the town in view
 	var want: int = clampi(int(vw * 0.37), LEFT_W, maxi(LEFT_W, avail))
+	if phone:
+		want = left_w
 	if want != left_w:
 		var big_change: bool = absi(want - left_w) > 60
 		left_w = want
@@ -1148,10 +1358,13 @@ func _process(delta: float) -> void:
 		feed_card.visible = fw > 320.0 and feed_box.get_child_count() > 0 and not notice.visible and not (turbo_card != null and is_instance_valid(turbo_card))
 	# when the panels leave no open map, messages get a lane of their own along
 	# the bottom of the screen, so a toast never sits on a tab, card or button
-	var lane: float = 0.0 if fw >= 380.0 else TOAST_LANE
+	var lane: float = 0.0 if fw >= 380.0 or phone else TOAST_LANE
 	for pnl in [left, rail, right, tool_bar]:
 		if pnl != null:
-			pnl.offset_bottom = -8.0 - lane
+			pnl.offset_bottom = -8.0 - lane - ((BOT_H + EDGE) if phone else 0.0)
+	if bot_bar != null:
+		bot_bar.offset_top = -EDGE - BOT_H - lane
+		bot_bar.offset_bottom = -EDGE - lane
 	if toast != null:
 		var tw: float = minf(600.0, fw - 24.0)
 		var tx: float = fs.x + (fw - tw) * 0.5
@@ -1166,12 +1379,15 @@ func _process(delta: float) -> void:
 		toast.offset_right = tx + tw
 		toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		toast.offset_bottom = (-20.0 - (feed_card.size.y if feed_card.visible else 0.0)) if lane == 0.0 else -6.0
+		if phone:
+			# above the bottom bar, across the open map
+			toast.offset_bottom = -float(BOT_H + EDGE * 2) - 10.0 - (feed_card.size.y if feed_card.visible else 0.0)
 		toast.offset_top = toast.offset_bottom
 
 
 ## Whether a screen point is over one of the panels, so the map leaves it alone.
 func over_panel(p: Vector2) -> bool:
-	for c in [left, rail, right, top_bar, tool_bar, notice, steps_card]:
+	for c in [left, rail, right, top_bar, tool_bar, notice, steps_card, bot_bar]:
 		if c != null and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(p):
 			return true
 	return false
@@ -1180,6 +1396,10 @@ func over_panel(p: Vector2) -> bool:
 ## The open stretch of map between the panels: [left edge, right edge].
 func free_span() -> Vector2:
 	var vw: float = root.size.x
+	if phone:
+		var pl: float = _left_edge()
+		var pr: float = vw - ((TOOL_COL_W + 16.0) if tool_bar.visible else float(EDGE))
+		return Vector2(pl, maxf(pl + 200.0, pr))
 	var l: float = _left_edge()
 	# the detail panel's real edge: on a small screen it can be wider than RIGHT_W
 	var r: float = vw - TOOL_COL_W - 16.0 - ((RIGHT_W + 8.0) if right.visible else 0.0)
@@ -1538,6 +1758,9 @@ func refresh_top() -> void:
 	chip_cash.text = _money(ww.ledger.bal("city"))
 	chip_cash.tooltip_text = "The city's cash"
 	chip_appr.text = appr
+	if phone:
+		chip_people.text = str(pop)
+		chip_appr.text = "%d%%" % int(LTCivic.approval(ww)) if ww.alive_count() > 0 else "-"
 	# the same count as Businesses open on the Business page
 	var shops: int = ww.open_businesses().size()
 	lbl_stats.text = "%s, %s · %d %s" % [LTCalendar.season(ww.day), str(ww.weather).to_lower(), shops, "business" if shops == 1 else "businesses"]
@@ -1548,6 +1771,10 @@ func refresh_top() -> void:
 ## On a narrow screen (a tablet at large buttons) only the running speed keeps
 ## its words; the others show their icon, so the bar never runs off the edge.
 func _fit_speed_keys() -> void:
+	if speed_one != null:
+		var shown: int = main.speed if main.speed > 0 else clampi(_resume_speed, 1, main.SPEEDS.size() - 1)
+		speed_one.text = "%s ▾" % _speed_label(main.SPEEDS[shown])
+		speed_one.button_pressed = main.speed > 0
 	var narrow: bool = root.size.x < 1320.0
 	for i in speed_btns.size():
 		var b: Button = speed_btns[i]
@@ -3655,6 +3882,9 @@ func inspect(kind: String, id: int, show: bool = true) -> void:
 	inspect_id = id
 	if show:
 		right.visible = true
+		if phone:
+			left.visible = false
+			_mark_tab()
 		# looking at something closes the welcome card
 		notice.visible = false
 	_clear(inspect_actions)
@@ -4605,6 +4835,8 @@ func _edit_lots(ids: Array, changes: Dictionary) -> void:
 
 
 func _show_tab(name: String) -> void:
+	if phone:
+		right.visible = false
 	left.visible = true
 	_collapsed = false
 	notice.visible = false

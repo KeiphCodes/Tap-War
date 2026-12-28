@@ -1,5 +1,5 @@
 NOUSOPOLIS REALISM CHECK
-Generated 2026-12-28T00:57:01 by tests/realism.gd.
+Generated 2026-12-28T03:30:17 by tests/realism.gd.
 
 Weather, 1000 simulated years:
 [PASS] Thunderstorm days a year: 38.99  (allowed 30.00 to 50.00; real: about 40 on the northern plains)
@@ -13,31 +13,31 @@ Weather, 1000 simulated years:
 County economy, 100 simulated years:
 [PASS] Major county employers that close, per employer per year (%): 1.00 from 6 closures in 600 employer-years, judged by how likely this count is at real rates  (allowed 0.50 to 4.00; real: about 1 to 3% of large plants a year)
 
-3 towns of about 747 people each (567 adults, 415 workers, 340 homes, 135 renting, 20 businesses), 9 simulated town-years in all (seeds 77, 177, 277, 3 years each after a year to settle):
+3 towns of about 736 people each (559 adults, 409 workers, 341 homes, 137 renting, 20 businesses), 9 simulated town-years in all (seeds 77, 177, 277, 3 years each after a year to settle):
 Starting population: 709 people.
 [PASS] Share of people under 10 (%): 14.25  (allowed 9.00 to 16.00; real: about 12 in the US)
 [PASS] Share of people 60 and over (%): 24.68  (allowed 17.00 to 32.00; real: about 24 in the US, more in rural towns)
-[PASS] Births per 1,000 people a year: 12.64, 95% range 9.95 to 15.62 from 85 events  (allowed 7.00 to 15.00; real: about 11 in the US)
-[PASS] Deaths per 1,000 people a year: 9.67, 95% range 7.32 to 12.30 from 65 events  (allowed 6.00 to 14.00; real: about 9 in the US, 11 to 13 in older rural counties)
-[PASS] Marriages per 1,000 people a year: 6.54, 95% range 4.61 to 8.76 from 44 events  (allowed 2.50 to 9.00; real: 6.1)
-[PASS] Divorces per 1,000 people a year: 2.23, 95% range 1.10 to 3.65 from 15 events  (allowed 0.60 to 4.50; real: 2.4)
-[PASS] Property crimes per 1,000 people a year: 13.68, 95% range 10.89 to 16.77 from 92 events  (allowed 6.00 to 22.00; real: about 19 in the US, 10 to 15 in small towns)
-[PASS] Burglaries per 1,000 people a year: 2.38, 95% range 1.21 to 3.83 from 16 events  (allowed 0.80 to 5.00; real: about 3)
-[PASS] Assaults with injury per 1,000 people a year: 2.68, 95% range 1.44 to 4.20 from 18 events  (allowed 0.80 to 5.00; real: about 2 to 4)
-[PASS] Work injuries per 100 workers a year: 2.84, 95% range 2.30 to 3.43 from 106 events  (allowed 1.00 to 5.00; real: 2.7 (BLS))
-[PASS] New depression cases per 100 adults a year: 3.37, 95% range 2.87 to 3.91 from 172 events  (allowed 1.00 to 6.00; real: about 3)
-[PASS] Bankruptcies per 1,000 adults a year: 0.20, 95% range 0.00 to 0.96 from 1 events, too few for a range, so judged by how likely this count is at real rates  (allowed 0.00 to 3.00; real: about 1 in the US)
-[PASS] Foreclosures per 1,000 homes a year: 0.00, 95% range 0.00 to 0.63 from 0 events, too few for a range, so judged by how likely this count is at real rates  (allowed 0.50 to 4.50; real: about 2 to 3)
-[PASS] Eviction filings per 100 renting households a year: 1.72, 95% range 0.98 to 2.61 from 21 events  (allowed 0.30 to 7.00; real: about 3 to 4 nationally, 1 to 2 in many rural counties)
-[PASS] Evictions carried out per 100 renting households a year: 0.57, 95% range 0.15 to 1.16 from 7 events  (allowed 0.00 to 4.00; real: about 1 to 2 of those filings end in a move out order)
-[PASS] Building fires per 1,000 homes a year (expected): 2.66  (allowed 0.50 to 6.00; real: about 2.5 home fires plus some businesses)
-[INFO] Building fires per 1,000 homes a year (these town-years): 1.63  (people: about 2.5, plus some businesses)
-[PASS] Layoffs per 100 workers a year: 15.68, 95% range 14.41 to 17.00 from 586 events  (allowed 6.00 to 20.00; real: about 13 (all layoffs and discharges, JOLTS))
-[PASS] Sims taking extra work, per 1,000 adults a year: 49.95, 95% range 43.82 to 56.45 from 255 events  (allowed 25.00 to 110.00; real: about 50 to 80 take a second job)
-[PASS] Sims starting night classes, per 1,000 adults a year: 36.43, 95% range 31.20 to 42.04 from 186 events  (allowed 10.00 to 50.00; real: about 20 to 40 adult learners)
-[PASS] Sims joining a volunteer group, per 1,000 adults a year: 54.06, 95% range 47.68 to 60.82 from 276 events  (allowed 20.00 to 150.00; real: about a quarter of adults volunteer)
-[PASS] Sims helping family or friends with money, per 1,000 adults a year: 26.05, 95% range 21.62 to 30.85 from 133 events  (allowed 10.00 to 300.00; real: common: about a third of adults help someone over a year)
-[PASS] Sims who start caring for an aging parent, per 1,000 adults a year: 17.63, 95% range 13.99 to 21.65 from 90 events  (allowed 6.00 to 28.00; real: about 10 to 20)
-[PASS] Business closures per 100 businesses a year: 16.07, 95% range 10.32 to 22.84 from 30 events  (allowed 4.00 to 20.00; real: about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new)
+[PASS] Births per 1,000 people a year: 11.77, 95% range 9.16 to 14.68 from 78 events  (allowed 7.00 to 15.00; real: about 11 in the US)
+[PASS] Deaths per 1,000 people a year: 13.28, 95% range 10.51 to 16.35 from 88 events  (allowed 6.00 to 14.00; real: about 9 in the US, 11 to 13 in older rural counties)
+[PASS] Marriages per 1,000 people a year: 6.49, 95% range 4.55 to 8.72 from 43 events  (allowed 2.50 to 9.00; real: 6.1)
+[PASS] Divorces per 1,000 people a year: 2.42, 95% range 1.23 to 3.89 from 16 events  (allowed 0.60 to 4.50; real: 2.4)
+[PASS] Property crimes per 1,000 people a year: 12.38, 95% range 9.70 to 15.35 from 82 events  (allowed 6.00 to 22.00; real: about 19 in the US, 10 to 15 in small towns)
+[PASS] Burglaries per 1,000 people a year: 1.96, 95% range 0.90 to 3.32 from 13 events  (allowed 0.80 to 5.00; real: about 3)
+[PASS] Assaults with injury per 1,000 people a year: 2.87, 95% range 1.58 to 4.45 from 19 events  (allowed 0.80 to 5.00; real: about 2 to 4)
+[PASS] Work injuries per 100 workers a year: 3.04, 95% range 2.48 to 3.65 from 112 events  (allowed 1.00 to 5.00; real: 2.7 (BLS))
+[PASS] New depression cases per 100 adults a year: 3.29, 95% range 2.79 to 3.83 from 166 events  (allowed 1.00 to 6.00; real: about 3)
+[PASS] Bankruptcies per 1,000 adults a year: 1.39, 95% range 0.36 to 2.80 from 7 events  (allowed 0.00 to 3.00; real: about 1 in the US)
+[PASS] Foreclosures per 1,000 homes a year: 0.33, 95% range 0.00 to 1.59 from 1 events, too few for a range, so judged by how likely this count is at real rates  (allowed 0.50 to 4.50; real: about 2 to 3)
+[PASS] Eviction filings per 100 renting households a year: 1.29, 95% range 0.66 to 2.08 from 16 events  (allowed 0.30 to 7.00; real: about 3 to 4 nationally, 1 to 2 in many rural counties)
+[PASS] Evictions carried out per 100 renting households a year: 0.81, 95% range 0.31 to 1.46 from 10 events  (allowed 0.00 to 4.00; real: about 1 to 2 of those filings end in a move out order)
+[PASS] Building fires per 1,000 homes a year (expected): 2.63  (allowed 0.50 to 6.00; real: about 2.5 home fires plus some businesses)
+[INFO] Building fires per 1,000 homes a year (these town-years): 3.58  (people: about 2.5, plus some businesses)
+[PASS] Layoffs per 100 workers a year: 17.90, 95% range 16.54 to 19.32 from 660 events  (allowed 6.00 to 20.00; real: about 13 (all layoffs and discharges, JOLTS))
+[PASS] Sims taking extra work, per 1,000 adults a year: 57.35, 95% range 50.74 to 64.35 from 289 events  (allowed 25.00 to 110.00; real: about 50 to 80 take a second job)
+[PASS] Sims starting night classes, per 1,000 adults a year: 39.10, 95% range 33.64 to 44.94 from 197 events  (allowed 10.00 to 50.00; real: about 20 to 40 adult learners)
+[PASS] Sims joining a volunteer group, per 1,000 adults a year: 52.39, 95% range 46.07 to 59.09 from 264 events  (allowed 20.00 to 150.00; real: about a quarter of adults volunteer)
+[PASS] Sims helping family or friends with money, per 1,000 adults a year: 21.04, 95% range 17.03 to 25.42 from 106 events  (allowed 10.00 to 300.00; real: common: about a third of adults help someone over a year)
+[PASS] Sims who start caring for an aging parent, per 1,000 adults a year: 12.70, 95% range 9.59 to 16.19 from 64 events  (allowed 6.00 to 28.00; real: about 10 to 20)
+[PASS] Business closures per 100 businesses a year: 16.06, 95% range 10.22 to 22.97 from 29 events  (allowed 4.00 to 20.00; real: about 8 to 10 for settled firms; about 20 in a business's first year, and this town's are mostly new)
 
 RESULT: ALL RATES REALISTIC
