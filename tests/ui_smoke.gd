@@ -50,6 +50,41 @@ func _init() -> void:
 		ev.call("move", mid + Vector2(0, 25.0 * (k + 1)), Vector2(0, 25))
 	ev.call("up", mid + Vector2(0, 150))
 	var road_drawn: bool = main.world.streets.size() > streets0
+	# one finger holds and starts a road, then a second finger lands: the map moves and no road is left
+	var streets1: int = main.world.streets.size()
+	var touch: Callable = func(i: int, pos: Vector2, down: bool) -> void:
+		var t := InputEventScreenTouch.new()
+		t.index = i
+		t.position = pos
+		t.pressed = down
+		vw._unhandled_input(t)
+	var drag2: Callable = func(i: int, pos: Vector2, rel: Vector2) -> void:
+		var d := InputEventScreenDrag.new()
+		d.index = i
+		d.position = pos
+		d.relative = rel
+		vw._unhandled_input(d)
+	touch.call(0, mid, true)
+	ev.call("down", mid)
+	await create_timer(0.45).timeout
+	await process_frame
+	var two_started: bool = vw._tool_drag_on
+	ev.call("move", mid + Vector2(0, 30), Vector2(0, 30))
+	var p1: Vector2 = mid + Vector2(150, 0)
+	touch.call(1, p1, true)
+	var cam1: Vector3 = vw.g_target
+	for k in 6:
+		drag2.call(0, mid + Vector2(0, 30 + 20 * (k + 1)), Vector2(0, 20))
+		drag2.call(1, p1 + Vector2(0, 20 * (k + 1)), Vector2(0, 20))
+		ev.call("move", mid + Vector2(0, 30 + 20 * (k + 1)), Vector2(0, 20))
+	touch.call(1, p1 + Vector2(0, 120), false)
+	ev.call("up", mid + Vector2(0, 150))
+	touch.call(0, mid + Vector2(0, 150), false)
+	var two_ok: bool = two_started and vw.g_target.distance_to(cam1) > 1.0 and main.world.streets.size() == streets1 and not vw._tool_drag_on
+	print("road tool: two fingers pan %s and leave no road (%d -> %d streets)" % [str(two_ok), streets1, main.world.streets.size()])
+	if not two_ok:
+		fails += 1
+		push_error("road tool: a second finger must cancel drawing and move the map")
 	main.hud._set_tool("look")
 	print("road tool: quick drag pans %s, hold then drag draws %s (hold started %s; %s)" % [str(panned), str(road_drawn), str(started), main.hud.toast.text])
 	if not (panned and road_drawn):
