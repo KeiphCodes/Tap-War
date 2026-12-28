@@ -18,6 +18,43 @@ func _init() -> void:
 	print("road: ", main.act({"kind": "plan_road", "a": n.call(70, 60), "b": n.call(70, 54)})["message"])
 	print("plot: ", main.act({"kind": "plot_lots", "x0": 707.5, "z0": 552.0, "x1": 787.5, "z1": 592.0, "zone": "residential", "width": 20.0})["message"])
 	main.act({"kind": "define_project", "ptype": "mayor_house", "target": 0})
+	# the road tool: a quick drag moves the map, a hold then drag draws a road
+	var vw: Node = main.view
+	main.hud._set_tool("road")
+	var mid: Vector2 = Vector2(main.get_viewport().get_visible_rect().size) * Vector2(0.62, 0.5)
+	var ev: Callable = func(kind: String, pos: Vector2, rel: Vector2 = Vector2.ZERO) -> void:
+		if kind == "move":
+			var m := InputEventMouseMotion.new()
+			m.position = pos
+			m.relative = rel
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT
+			vw._unhandled_input(m)
+		else:
+			var b := InputEventMouseButton.new()
+			b.button_index = MOUSE_BUTTON_LEFT
+			b.pressed = kind == "down"
+			b.position = pos
+			vw._unhandled_input(b)
+	var streets0: int = main.world.streets.size()
+	var cam0: Vector3 = vw.g_target
+	ev.call("down", mid)
+	for k in 6:
+		ev.call("move", mid + Vector2(20.0 * (k + 1), 0), Vector2(20, 0))
+	ev.call("up", mid + Vector2(120, 0))
+	var panned: bool = vw.g_target.distance_to(cam0) > 1.0 and main.world.streets.size() == streets0
+	ev.call("down", mid)
+	await create_timer(0.45).timeout
+	await process_frame
+	var started: bool = vw._tool_drag_on
+	for k in 6:
+		ev.call("move", mid + Vector2(0, 25.0 * (k + 1)), Vector2(0, 25))
+	ev.call("up", mid + Vector2(0, 150))
+	var road_drawn: bool = main.world.streets.size() > streets0
+	main.hud._set_tool("look")
+	print("road tool: quick drag pans %s, hold then drag draws %s (hold started %s; %s)" % [str(panned), str(road_drawn), str(started), main.hud.toast.text])
+	if not (panned and road_drawn):
+		fails += 1
+		push_error("road tool: a quick drag must move the map and a hold then drag must draw")
 	for t in ["road", "plot", "unplot", "look"]:
 		main.hud._set_tool(t)
 		main.view._ta = Vector3(700.0, 0, 560.0)

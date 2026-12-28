@@ -78,6 +78,13 @@ var plot_zone: String = "residential"
 var _tool_a: Vector2i = Vector2i.ZERO
 var _tool_b: Vector2i = Vector2i.ZERO
 var _tool_drag_on: bool = false
+# with a build tool on, a quick drag moves the map; holding still a moment first
+# draws (the way map apps tell a pan from a long press)
+const HOLD_MS: int = 300
+const MOVE_PX: float = 10.0
+var _tool_wait: bool = false
+var _tool_panning: bool = false
+var _press_ms: int = 0
 var preview_mi: MeshInstance3D
 var grid_mi: MeshInstance3D
 var road_labels: Node3D
@@ -2840,6 +2847,7 @@ func animate(delta: float, hour: float, watch: bool) -> void:
 		audio["crowd"] = lerpf(float(audio["crowd"]), clampf(float(walkers) / 15.0, 0.0, 1.0), clampf(delta, 0.0, 1.0))
 	_move_wildlife(delta)
 	_camera_keys(delta)
+	_tool_hold_check()
 
 
 ## Puts a Sim (or a crew hand) where the plan says, facing the way they go,
@@ -3081,11 +3089,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press_pos = mb.position
+				_tool_panning = false
 				if tool != "look":
-					_tool_start(mb.position)
+					# wait: a quick drag pans, a hold then drag draws, a tap taps
+					_tool_wait = _touches.size() <= 1
+					_press_ms = Time.get_ticks_msec()
 			else:
 				if tool != "look":
-					_tool_end(mb.position)
+					if _tool_drag_on:
+						_tool_end(mb.position)
+					elif _tool_wait and _press_pos.distance_to(mb.position) < MOVE_PX:
+						# a tap: open what is under it, plot a street, or take back a lot
+						_tool_start(_press_pos)
+						_tool_end(mb.position)
+					_tool_wait = false
+					_tool_panning = false
 				elif _press_pos.distance_to(mb.position) < 8.0 and _touches.size() <= 1:
 					_pick(mb.position)
 		_clamp_goals()
@@ -3098,12 +3116,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE or (mm.button_mask & MOUSE_BUTTON_MASK_LEFT and Input.is_key_pressed(KEY_SHIFT)):
 			_pan(mm.relative)
 		elif mm.button_mask & MOUSE_BUTTON_MASK_LEFT and tool != "look":
-			_tool_drag(mm.position)
+			if _tool_drag_on:
+				_tool_drag(mm.position)
+			else:
+				if _tool_wait and _press_pos.distance_to(mm.position) >= MOVE_PX:
+					# moved before the hold: this drag moves the map
+					_tool_wait = false
+					_tool_panning = true
+				# a finger's drag is panned from the touch event, so it is not counted twice
+				if _tool_panning and mm.device != InputEvent.DEVICE_ID_EMULATION:
+					_pan(mm.relative)
 		_clamp_goals()
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
 		if st.pressed:
 			_touches[st.index] = st.position
+			if _touches.size() >= 2:
+				# a second finger means pinch or turn the map, never draw
+				_tool_cancel()
 		else:
 			_touches.erase(st.index)
 		_pinch = {}
@@ -3111,7 +3141,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sd: InputEventScreenDrag = event
 		_touches[sd.index] = sd.position
 		if _touches.size() == 1:
-			if tool == "look":
+			if tool == "look" or _tool_panning:
 				_pan(sd.relative)
 		elif _touches.size() >= 2:
 			# two fingers: pinch to zoom, twist to turn, move together to pan
@@ -3133,7 +3163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func set_tool(t: String) -> void:
 	tool = t
-	_tool_drag_on = false
+	_tool_cancel()
 	if grid_mi != null:
 		grid_mi.visible = t != "look"
 	if preview_mi != null:
@@ -3164,6 +3194,26 @@ var road_kind: String = "street"
 var plot_width: float = 0.0
 var _ta: Vector3 = Vector3.ZERO
 var _tb: Vector3 = Vector3.ZERO
+
+
+## A build tool press held still long enough starts drawing where it began.
+func _tool_hold_check() -> void:
+	if not _tool_wait or tool == "look":
+		return
+	if Time.get_ticks_msec() - _press_ms >= HOLD_MS:
+		_tool_wait = false
+		_tool_start(_press_pos)
+		if _tool_drag_on:
+			Input.vibrate_handheld(25)
+
+
+func _tool_cancel() -> void:
+	_tool_wait = false
+	_tool_panning = false
+	if _tool_drag_on:
+		_tool_drag_on = false
+		if preview_mi != null:
+			preview_mi.visible = false
 
 
 func _tool_start(screen: Vector2) -> void:

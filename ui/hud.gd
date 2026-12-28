@@ -1010,8 +1010,8 @@ func _build_tools() -> void:
 	sc.add_child(hb)
 	var tips: Dictionary = {
 		"look": "Tap lots, roads and people to see them. Drag to move the map.",
-		"road": "Drag along the survey grid to draw a straight street or alley. It starts as a draft contract: set its terms, press Go live, and contractors bid to build it.",
-		"plot": "Tap a street to plot lots along both sides of that block. Or drag a rectangle beside a road for land of any size. Pick a lot width to cut a long strip into several lots.",
+		"road": "Drag to move the map. To draw, hold a moment where the street starts, then drag along the survey grid for a straight street or alley. It starts as a draft contract: set its terms, press Go live, and contractors bid to build it.",
+		"plot": "Tap a street to plot lots along both sides of that block. Or hold a moment, then drag a rectangle beside a road for land of any size. A quick drag moves the map. Pick a lot width to cut a long strip into several lots.",
 		"unplot": "Tap an empty lot the city still owns to return it to prairie.",
 	}
 	for t in [["look", "Look"], ["road", "Draw road"], ["plot", "Plot lots"], ["unplot", "Remove lot"]]:
@@ -1089,7 +1089,7 @@ func _set_tool(t: String) -> void:
 	width_opt.visible = t == "plot"
 	road_opt.visible = t == "road"
 	if t != "look":
-		show_toast({"road": "Drag to draw a straight street or alley on the survey grid.", "plot": "Tap a street to plot lots along both sides of that block, or drag a rectangle up against a road.", "unplot": "Tap an empty city lot to take it back."}[t])
+		show_toast({"road": "Hold, then drag to draw a straight street or alley. A quick drag moves the map.", "plot": "Tap a street to plot lots along both sides of that block, or hold, then drag a rectangle up against a road. A quick drag moves the map.", "unplot": "Tap an empty city lot to take it back."}[t])
 
 
 ## The phone's bottom bar: the six sections and Build.

@@ -1,5 +1,5 @@
 NOUSOPOLIS SCENARIO CHECKS
-Generated 2026-12-28T15:07:58 by tests/scenarios.gd.
+Generated 2026-12-28T21:57:31 by tests/scenarios.gd.
 
 [PASS] Crime goes to court: a charge, a trial, a verdict, and a sentence with a record
   Elsie Thomas was charged with burglary. Case status: convicted. Sentence: fined $1,000, 78 days in the county jail. Job before: line cook, job now: none. Trail: Charged with burglary: broke into a neighbor's home (test). / Guilty. Fined $1,000, 78 days in the county jail.
