@@ -269,6 +269,27 @@ func _init() -> void:
 	if lw.day != d0:
 		fails += 1
 		push_error("Pause during Turbo let days keep running")
+	# the player's own apartment building: the designer opens with the building, the price and the bank
+	var me_c: Dictionary = LTLife.me(main.world)
+	if not me_c.is_empty():
+		var alot: Dictionary = {}
+		for x in main.world.lots:
+			if str(x["use"]) == "empty" and ["residential", "mixed"].has(str(x["zone"])):
+				alot = x
+				break
+		if not alot.is_empty():
+			var was: Array = [alot["owner_kind"], alot["owner_id"]]
+			alot["owner_kind"] = "sim"
+			alot["owner_id"] = int(me_c["id"])
+			main.hud._apt_designer(int(alot["id"]), 0)
+			await process_frame
+			main.hud._apt_designer(int(alot["id"]), 40)
+			await process_frame
+			var pv: Dictionary = LTApartments.player_preview(main.world, me_c, int(alot["id"]), 40)
+			print("apartment designer: %s; bank: %s" % [LTApartments.text(pv["spec"]) if bool(pv["ok"]) else str(pv["message"]), ("yes" if bool(pv["finance"]["ok"]) else str(pv["finance"]["why"])) if bool(pv["ok"]) else "-"])
+			main.hud._life_close_shell()
+			alot["owner_kind"] = was[0]
+			alot["owner_id"] = was[1]
 	# the phone layout: sections along the bottom, one panel at a time, one speed key
 	main.settings["layout"] = "phone"
 	await process_frame

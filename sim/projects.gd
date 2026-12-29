@@ -199,7 +199,12 @@ static func define_project(w: LTWorld, ptype: String, target: int, ceiling: int,
 		# about a month of site work plus a day for every 60 square feet
 		p["raw_days"] = 30 + sqft / 60
 		p["sqft"] = sqft
-	if ptype == "apartments" and int(p["lot"]) >= 0 and str(owner.get("kind", "")) != "apt_dev":
+	if ptype == "apartments" and int(p["lot"]) >= 0 and owner.has("apt_spec"):
+		# a Sim's own design, already sized and financed
+		p["apt"] = owner["apt_spec"]
+		owner.erase("apt_spec")
+		p["raw_days"] = LTApartments.build_days(p["apt"])
+	elif ptype == "apartments" and int(p["lot"]) >= 0 and str(owner.get("kind", "")) != "apt_dev":
 		# the city builds for whoever is waiting, at fair rents; a company builds to its owner's taste
 		var atr: Dictionary = {"kindness": 62, "discipline": 58, "greed": 40, "ambition": 50, "sociability": 55}
 		var aname: String = "the city"
@@ -215,7 +220,7 @@ static func define_project(w: LTWorld, ptype: String, target: int, ceiling: int,
 		var aspec: Dictionary = LTApartments.design(w, w.lot(int(p["lot"])), {"traits": atr, "name": aname})
 		p["apt"] = aspec
 		p["raw_cost"] = LTApartments.cost(aspec)
-		p["raw_days"] = 30 + LTApartments.sqft(aspec) / 60
+		p["raw_days"] = LTApartments.build_days(aspec)
 	p["spec"] = default_spec(ptype)
 	_apply_spec(p)
 	if ceiling > 0:

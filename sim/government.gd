@@ -27,7 +27,7 @@ const LEANS: Dictionary = {
 	"welfare": {"kindness": 0.6, "greed": -0.4, "discipline": -0.2}, "fire_funding": {"discipline": 0.4},
 	"license_fee": {"greed": -0.3}, "building_code": {"discipline": 0.4, "intelligence": 0.2, "greed": -0.3},
 	"health_code": {"discipline": 0.4, "intelligence": 0.2}, "pollution_rule": {"kindness": 0.4, "intelligence": 0.2, "greed": -0.4},
-	"zoning_density": {"ambition": 0.3, "greed": 0.2, "discipline": -0.2}, "rent_cap": {"kindness": 0.5, "greed": -0.6},
+	"zoning_density": {"ambition": 0.3, "greed": 0.2, "discipline": -0.2}, "height_limit": {"ambition": 0.3, "greed": 0.2, "discipline": -0.1, "kindness": -0.1}, "rent_cap": {"kindness": 0.5, "greed": -0.6},
 	"late_fee_cap": {"greed": 0.3, "kindness": -0.3}, "bus_service": {"kindness": 0.4, "ambition": 0.2},
 	"bank_charter": {"ambition": 0.4}, "transfer_tax": {"greed": -0.4}, "lot_coverage": {"ambition": 0.2, "discipline": -0.2},
 	"mining": {"greed": 0.5, "kindness": -0.3, "ambition": 0.3},

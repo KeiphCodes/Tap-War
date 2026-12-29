@@ -910,6 +910,8 @@ static func act_c(w: LTWorld, c: Dictionary, a: Dictionary) -> Dictionary:
 			return list_land(w, c, int(a.get("lot", -1)), int(a.get("price", 0)))
 		"build_home":
 			return build_home(w, c, int(a.get("lot", -1)), a.get("spec", {}), bool(a.get("loan", false)))
+		"build_apts":
+			return LTApartments.player_build(w, c, int(a.get("lot", -1)), int(a.get("homes", 4)))
 		"plan_biz":
 			return start_mine(w, c, a.get("plan", {}))
 		"fdn":

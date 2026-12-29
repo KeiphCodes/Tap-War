@@ -6291,6 +6291,7 @@ func _life_land(box: VBoxContainer, ww: LTWorld, c: Dictionary) -> void:
 			continue
 		if ["residential", "mixed"].has(str(l["zone"])):
 			row.add_child(_btn("Design a house", func(): _house_designer(lid, {}), "Lay it out room by room. The guide shows what your family needs."))
+			row.add_child(_btn("Build apartments", func(): _apt_designer(lid, 0), "An apartment building to rent out, as tall as the homes need, the lot holds and the law allows."))
 		if l.has("for_sale"):
 			row.add_child(_btn("Unlist", func():
 				_life_act({"do": "list_land", "lot": lid, "price": 0})
@@ -6412,6 +6413,62 @@ func _lot_owner_name(ww: LTWorld, l: Dictionary) -> String:
 			var o: Dictionary = ww.cit(int(l["owner_id"]))
 			return "the %s family" % str(o["last_name"]) if not o.is_empty() else "the owner"
 	return "the owner"
+
+
+## The player's apartment building: pick how many homes, see the building, the
+## price and what the bank says. Height follows from the homes, the lot and the law.
+func _apt_designer(lot_id: int, homes: int) -> void:
+	var ww: LTWorld = w()
+	var c: Dictionary = LTLife.me(ww)
+	if homes <= 0:
+		homes = maxi(4, int(round(float(LTApartments.demand(ww)["total"]) * 0.8)) + 2)
+	var pv: Dictionary = LTApartments.player_preview(ww, c, lot_id, homes)
+	var outer: VBoxContainer = _life_card_shell()
+	outer.add_child(_lbl("Apartments on %s" % LTGeography.lot_label(ww, lot_id), 18, LTPal.ACCENT_TEXT))
+	if not bool(pv["ok"]):
+		outer.add_child(_lbl(str(pv["message"]), 14))
+		outer.add_child(_btn("Close", func(): _life_close_shell()))
+		return
+	var spec: Dictionary = pv["spec"]
+	var f: Dictionary = pv["finance"]
+	outer.add_child(_lbl("%d households in town are looking for a place to rent. The bank counts rent only on homes it expects to fill." % int(pv["looking"]), 13, LTPal.SUB))
+	var vb: VBoxContainer = _life_scroll(outer)
+	var hb: VBoxContainer = _card(vb, "How many homes", "Up to %d on a lot under the zoning law." % int(pv["cap"]))
+	var steps: HFlowContainer = HFlowContainer.new()
+	for dlt in [-50, -10, -2, 2, 10, 50]:
+		var nh: int = clampi(homes + int(dlt), 4, int(pv["cap"]))
+		var bb: Button = _btn(("%+d" % int(dlt)), func(): _apt_designer(lot_id, nh))
+		bb.disabled = nh == homes
+		steps.add_child(bb)
+	hb.add_child(_lbl("%d homes" % spec["units"].size(), 16))
+	hb.add_child(steps)
+	if str(pv["note"]) != "":
+		hb.add_child(_lbl(str(pv["note"]), 13, LTPal.SUB))
+	var bc: VBoxContainer = _card(vb, "The building", LTApartments.text(spec))
+	bc.add_child(_rtl("Why: " + "; ".join(spec["why"])))
+	var lines: Array = []
+	for pr in LTApartments.price_list(spec):
+		lines.append("%s  [color=#1b2433]%s[/color]" % [pr[0], _money(LTMoney.dollars(float(pr[1])))])
+	bc.add_child(_rtl("\n".join(lines)))
+	bc.add_child(_rtl("Rents %s. About %d months to build once a crew starts." % [LTApartments.rent_range(spec), maxi(1, int(round(float(pv["days"]) / 30.0)))]))
+	var mc: VBoxContainer = _card(vb, "Paying for it", "")
+	var need: int = int(float(f["price"]) * 1.3)
+	var own: int = maxi(int(f["down"]), int(float(need) * float(f["down_share"])))
+	if bool(f["ok"]):
+		mc.add_child(_rtl("Price about [b]%s[/b], with 30%% held for bids and overruns. The bank would say yes: %s. The bank expects about %d of %d homes to rent, so the rents cover the payment %.2f times. You put in [b]%s[/b]; you have %s." % [_money(int(f["price"])), f["program"], int(f["filled"]), int(f["n"]), float(f["cover"]), _money(own), _money(ww.cash(c))]))
+	else:
+		mc.add_child(_rtl("Price about [b]%s[/b]. [color=#c62828]The bank would say no: %s.[/color]" % [_money(int(f["price"])), f["why"]]))
+	var br: HFlowContainer = HFlowContainer.new()
+	br.add_theme_constant_override("h_separation", 8)
+	outer.add_child(br)
+	var go: Button = _btn("Build it", func():
+		var r: Dictionary = _life_act({"do": "build_apts", "lot": lot_id, "homes": homes})
+		if bool(r["ok"]):
+			_life_close_shell()
+			refresh_all())
+	go.disabled = not bool(f["ok"]) or ww.cash(c) < own
+	br.add_child(go)
+	br.add_child(_btn("Close", func(): _life_close_shell()))
 
 
 func _house_designer(lot_id: int, spec_in: Dictionary) -> void:

@@ -61,6 +61,7 @@ func _init() -> void:
 	_promised_asks()
 	_mayor_minds_the_money()
 	_free_time()
+	_tall_buildings()
 	_memory_matters()
 	_street_lifespans()
 	_board_governs()
@@ -2595,6 +2596,41 @@ func _free_time() -> void:
 	var ok: bool = visit_ok and out_ok and rest_ok and quiet_ok and chose == adults and kinds.size() >= 3 and same
 	_check("Free time: needs drive the day (lonely Sims see a friend, bored ones go out, tired ones rest), the same seed picks the same", ok,
 		"lonely: %s; bored: %s; tired: %s; nothing pressing: %s; %d of %d chose today, %d kinds; replay same %s" % [lonely["why"], bored["why"], "ok" if rest_ok else "no", me["free"]["why"], chose, adults, kinds.size(), str(same)], w)
+
+
+func _tall_buildings() -> void:
+	# a building rises as high as its homes need on the lot, within the height
+	# limit and zoning law, and only when the bank sees renters to fill it
+	var w: LTWorld = _town(20)
+	var l: Dictionary = {}
+	for x in w.lots:
+		if str(x["zone"]) == "residential" and LTGeography.lot_area(x) < 3000.0 and (l.is_empty() or LTGeography.lot_area(x) > LTGeography.lot_area(l)):
+			l = x.duplicate(true)
+	l["use"] = "empty"
+	var tr: Dictionary = {"kindness": 50, "greed": 50, "discipline": 50, "ambition": 50, "sociability": 50}
+	w.city["laws"]["zoning_density"] = 200
+	w.city["laws"]["height_limit"] = 3
+	var low: Dictionary = LTApartments.design(w, l, {"traits": tr, "name": "T", "want": 120})
+	w.city["laws"]["height_limit"] = 30
+	var tall: Dictionary = LTApartments.design(w, l, {"traits": tr, "name": "T", "want": 120})
+	var per_home_low: float = float(LTApartments.cost(low)) / float(low["units"].size())
+	var per_home_tall: float = float(LTApartments.cost(tall)) / float(tall["units"].size())
+	var shaped: bool = int(low["stories"]) <= 3 and int(tall["stories"]) >= 9 and str(tall["style"]) == "tower" and tall["amenities"].has("garage") and per_home_tall > per_home_low
+	var slow: bool = LTApartments.build_days(tall) > 540
+	# the bank: a town with a few renters looking says no to a tower, with the reason
+	var c: Dictionary = _adult(w, func(x): return bool(x["credit"]["has_file"]))
+	var no: Dictionary = LTApartments.finance(w, c, tall, 0)
+	var said: bool = not bool(no["ok"]) and str(no["why"]).contains("expects only about")
+	# a town where many households need a place: the bank counts them and says yes
+	var n0: int = 0
+	for h in w.households:
+		if n0 < 160 and int(h["lot"]) >= 0 and not w.household_members(h).is_empty():
+			h["lot"] = -1
+			n0 += 1
+	var yes: Dictionary = LTApartments.finance(w, c, tall, 0)
+	var ok: bool = shaped and slow and said and int(yes["filled"]) > int(no["filled"])
+	_check("Tall buildings: as high as the homes, lot and law allow, priced for height, and only with renters to fill them", ok,
+		"120 homes wanted: %d stories under a 3 story limit (%d homes), %d stories under 30 (%s, %d homes, %s, %d days); per home %s vs %s; bank with %d looking: %s; with %d more households needing homes the bank counts %d filled (cover %.2f, ok %s)" % [int(low["stories"]), low["units"].size(), int(tall["stories"]), tall["style"], tall["units"].size(), "garage" if tall["amenities"].has("garage") else "lot", LTApartments.build_days(tall), LTMoney.fmt(int(per_home_tall)), LTMoney.fmt(int(per_home_low)), int(no["filled"]), no["why"], n0, int(yes["filled"]), float(yes["cover"]), str(yes["ok"])], w)
 
 
 func _memory_matters() -> void:

@@ -19,7 +19,7 @@ const LAWS: Dictionary = {
 	"building_code": {"label": "Building code (0 loose, 1 standard, 2 strict)", "min": 0.0, "max": 2.0, "step": 1.0},
 	"health_code": {"label": "Health code inspections (0 none, 1 standard, 2 strict)", "min": 0.0, "max": 2.0, "step": 1.0},
 	"pollution_rule": {"label": "Pollution rules (0 none, 1 strict)", "min": 0.0, "max": 1.0, "step": 0.25},
-	"zoning_density": {"label": "Homes allowed per apartment lot", "min": 4, "max": 8, "step": 2},
+	"zoning_density": {"label": "Homes allowed per apartment lot", "min": 4, "max": 200, "step": 2},
 	"rent_cap": {"label": "Most a landlord may raise rent each year", "min": 0.0, "max": 0.15, "step": 0.01, "pct": true},
 	"late_fee_cap": {"label": "Most a lender may charge as a late fee", "min": 1000, "max": 3500, "step": 500, "money": true},
 	"bus_service": {"label": "Bus to the county seat (0 none, 1 weekdays)", "min": 0.0, "max": 1.0, "step": 1.0},
